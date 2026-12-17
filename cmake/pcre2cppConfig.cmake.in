@@ -2,75 +2,50 @@
 
 include(CMakeFindDependencyMacro)
 
-find_dependency(pcre2 REQUIRED)
-if(pcre2_FOUND)
-    add_library(@PROJECT_NAMESPACE@pcre2-8_imported INTERFACE IMPORTED)
-    if(TARGET pcre2-8)
-        target_link_libraries(@PROJECT_NAMESPACE@pcre2-8_imported INTERFACE pcre2-8)
-    else()
-        target_compile_definitions(@PROJECT_NAMESPACE@pcre2-8_imported INTERFACE PCRE2CPP_DISABLE_UTF8)
-    endif()
+# mstd (finds fmt itself) and PCRE2: installed together with pcre2cpp or separately (PCRE2CPP_*_EXTERNAL)
+find_dependency(mstd @PCRE2CPP_MSTD_VERSION@ CONFIG)
+find_dependency(PCRE2 @PCRE2CPP_PCRE2_VERSION@ CONFIG)
 
-    add_library(@PROJECT_NAMESPACE@pcre2-16_imported INTERFACE IMPORTED)
-    if(TARGET pcre2-16)
-        target_link_libraries(@PROJECT_NAMESPACE@pcre2-16_imported INTERFACE pcre2-16)
-    else()
-        target_compile_definitions(@PROJECT_NAMESPACE@pcre2-16_imported INTERFACE PCRE2CPP_DISABLE_UTF16)
-    endif()
-
-    add_library(@PROJECT_NAMESPACE@pcre2-32_imported INTERFACE IMPORTED)
-    if(TARGET pcre2-32)
-        target_link_libraries(@PROJECT_NAMESPACE@pcre2-32_imported INTERFACE pcre2-32)
-    else()
-        target_compile_definitions(@PROJECT_NAMESPACE@pcre2-32_imported INTERFACE PCRE2CPP_DISABLE_UTF32)
-    endif()
+if(NOT TARGET pcre2cpp::pcre2cpp)
+	include(${CMAKE_CURRENT_LIST_DIR}/pcre2cppTargets.cmake)
 endif()
 
-find_dependency(mstd REQUIRED)
-if(mstd_FOUND AND NOT TARGET @PROJECT_NAMESPACE@mstd_imported)
-    add_library(@PROJECT_NAMESPACE@mstd_imported INTERFACE IMPORTED)
-    target_link_libraries(@PROJECT_NAMESPACE@mstd_imported INTERFACE mstd::mstd)
-endif()
+# every component is an INTERFACE target which enables one option of pcre2cpp (pcre2cpp::<component>), modules creates
+# pcre2cpp::modules from the installed module interface (compiled in the project that uses it: CMake 3.28+, Ninja or
+# Visual Studio, a compiler with C++20 modules)
+set(_pcre2cpp_components no_assert_on_release exceptions no_utf8 no_utf16 no_utf32 modules)
+set(_pcre2cpp_no_assert_on_release_define PCRE2CPP_DISABLE_ASSERT_ON_RELEASE)
+set(_pcre2cpp_exceptions_define PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+set(_pcre2cpp_no_utf8_define PCRE2CPP_DISABLE_UTF8)
+set(_pcre2cpp_no_utf16_define PCRE2CPP_DISABLE_UTF16)
+set(_pcre2cpp_no_utf32_define PCRE2CPP_DISABLE_UTF32)
 
-if(NOT TARGET @PROJECT_NAMESPACE@@PROJECT_NAME@)
-    include(${CMAKE_CURRENT_LIST_DIR}/@PROJECT_NAME@Targets.cmake)
-endif()
+foreach(_comp ${pcre2cpp_FIND_COMPONENTS})
+	if(NOT _comp IN_LIST _pcre2cpp_components)
+		set(pcre2cpp_FOUND FALSE)
+		set(pcre2cpp_NOT_FOUND_MESSAGE "Unsupported component: ${_comp}")
+		break()
+	endif()
 
-set(@PROJECT_NAME@_components NO_UTF8 NO_UTF16 NO_UTF32 CXX20 NO_ASSERT_ON_RELEASE EXCEPTIONS)
+	set(pcre2cpp_${_comp}_FOUND TRUE)
+	if(TARGET pcre2cpp::${_comp})
+		continue()
+	endif()
 
-foreach(comp ${@PROJECT_NAME@_FIND_COMPONENTS})
-    if (NOT comp IN_LIST @PROJECT_NAME@_components)
-        set(@PROJECT_NAME@_NOT_FOUND_MESSAGE "Unsupported components: ${comp}")
-        set(@PROJECT_NAME@_FOUND FALSE)
-        break()
-    endif()
-
-    set(comp_target "@PROJECT_NAMESPACE@${comp}")
-
-    if(NOT TARGET ${comp_target})
-        add_library(${comp_target} INTERFACE IMPORTED)
-
-        if (comp STREQUAL "NO_UTF8")
-            target_compile_definitions(${comp_target} INTERFACE PCRE2CPP_DISABLE_UTF8)
-        elseif(comp STREQUAL "NO_UTF16")
-            target_compile_definitions(${comp_target} INTERFACE PCRE2CPP_DISABLE_UTF16)
-        elseif(comp STREQUAL "UTF32")
-            target_compile_definitions(${comp_target} INTERFACE PCRE2CPP_DISABLE_UTF32)
-        elseif(comp STREQUAL "CXX20")
-            target_compile_definitions(${comp_target} INTERFACE PCRE2CPP_ENABLE_CXX20
-                                                                MSTD_ENABLE_CXX20
-            )
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_FEATURES cxx_std_20
-            )
-        elseif(comp STREQUAL "NO_ASSERT_ON_RELEASE")
-            target_compile_definitions(${comp_target} INTERFACE PCRE2CPP_DISABLE_ASSERT_ON_RELEASE
-                                                                MSTD_DISABLE_ASSERT_ON_RELEASE
-            )
-        elseif(comp STREQUAL "EXCEPTIONS")
-            set_target_properties(${comp_target} PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS
-            )
-        endif()
-    endif()
+	if(_comp STREQUAL "modules")
+		set(_pcre2cpp_module_dir "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@/pcre2cpp/module")
+		set_source_files_properties(${_pcre2cpp_module_dir}/pcre2cpp.mpp PROPERTIES LANGUAGE CXX)
+		add_library(pcre2cpp_modules STATIC)
+		add_library(pcre2cpp::modules ALIAS pcre2cpp_modules)
+		target_sources(pcre2cpp_modules PUBLIC
+			FILE_SET CXX_MODULES BASE_DIRS ${_pcre2cpp_module_dir} FILES ${_pcre2cpp_module_dir}/pcre2cpp.mpp
+		)
+		target_compile_features(pcre2cpp_modules PUBLIC cxx_std_20)
+		target_link_libraries(pcre2cpp_modules PUBLIC pcre2cpp::pcre2cpp)
+	else()
+		add_library(pcre2cpp::${_comp} INTERFACE IMPORTED)
+		set_target_properties(pcre2cpp::${_comp} PROPERTIES INTERFACE_COMPILE_DEFINITIONS ${_pcre2cpp_${_comp}_define})
+	endif()
 endforeach()
+
+check_required_components(pcre2cpp)

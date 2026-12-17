@@ -1,0 +1,59 @@
+name: Release
+
+# push a tag vX.Y.Z (the same version as in CMakeLists.txt, config.hpp and CHANGELOG.md) to publish a GitHub release;
+# a tag with "-" (v2.1.0-rc1) is a pre-release
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          BASE="${VERSION%%-*}"
+          CMAKE_VERSION=$(sed -nE 's/^\s*VERSION ([0-9]+\.[0-9]+\.[0-9]+)\s*$/\1/p' CMakeLists.txt | head -1)
+          part() { sed -nE "s/.*#define PCRE2CPP_VERSION_$1 +([0-9]+).*/\1/p" src/include/pcre2cpp/config.hpp; }
+          HEADER_VERSION="$(part MAJOR).$(part MINOR).$(part PATCH)"
+          echo "tag: $VERSION, CMakeLists.txt: $CMAKE_VERSION, config.hpp: $HEADER_VERSION"
+          if [ "$BASE" != "$CMAKE_VERSION" ] || [ "$BASE" != "$HEADER_VERSION" ]; then
+            echo "::error::Tag version differs from CMakeLists.txt or config.hpp"; exit 1
+          fi
+          grep -qx "## $BASE" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $BASE' section"; exit 1; }
+          grep -q "pcre2cpp@$BASE" README.md || { echo "::error::README.md does not use version $BASE"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      # headers, the module interface, CMake package, PCRE2 (static, all widths), mstd and fmt
+      - name: Package
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCRE2CPP_BUILD_TESTS=OFF -DPCRE2CPP_BUILD_EXAMPLES=OFF \
+            -DPCRE2CPP_INSTALL=ON -DPCRE2CPP_ENABLE_CLANG_FORMAT=OFF
+          cmake --build build
+          cmake --install build --prefix "pcre2cpp-$VERSION"
+          cp LICENSE LICENSE_PCRE2 README.md CHANGELOG.md "pcre2cpp-$VERSION/"
+          tar -czf "pcre2cpp-$VERSION-linux-x64.tar.gz" "pcre2cpp-$VERSION"
+          zip -qr "pcre2cpp-$VERSION-linux-x64.zip" "pcre2cpp-$VERSION"
+      # one header with every header of pcre2cpp (PCRE2 and mstd are still needed)
+      - name: Single header
+        run: |
+          python3 tools/single_header/make_single_header.py src/include/pcre2cpp/pcre2cpp.hpp "pcre2cpp-$VERSION-single-header.hpp"
+          g++ -std=c++17 -fsyntax-only -include "pcre2cpp-$VERSION-single-header.hpp" -I "pcre2cpp-$VERSION/include" \
+            -x c++ /dev/null
+      - name: Release notes
+        run: awk -v header="## $BASE" '$0 == header { found = 1; next } found && /^## / { exit } found' CHANGELOG.md > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: notes.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            pcre2cpp-${{ env.VERSION }}-linux-x64.tar.gz
+            pcre2cpp-${{ env.VERSION }}-linux-x64.zip
+            pcre2cpp-${{ env.VERSION }}-single-header.hpp

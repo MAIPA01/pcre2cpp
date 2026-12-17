@@ -1,155 +1,67 @@
-if(DEFINED _COVERAGE_REPORT_HELPER_INCLUDED)
-    return()
-endif()
-set(_COVERAGE_REPORT_HELPER_INCLUDED TRUE)
+include_guard(GLOBAL)
 
-function(setup_coverage_report)
-    # CHECK COMPILER VERSION
+# adds target coverage_report_<TEST_TARGET> which runs TEST_TARGET (and EXE_TARGETS) and generates
+# source based coverage report of the code they use (sources of tests are ignored)
+function(pcre2cpp_setup_coverage_report)
+	cmake_parse_arguments(PARSE_ARGV 0 COVERAGE "" "TEST_TARGET;FORMAT;OUTPUT_DIR" "EXE_TARGETS")
 
+	if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		message(FATAL_ERROR "Coverage report requires clang (llvm-cov), current compiler: ${CMAKE_CXX_COMPILER_ID}")
+	endif()
 
-    # CHECK IF PROGRAMS EXISTS
-    find_program(LLVM_PROFDATA llvm-profdata REQUIRED)
-    find_program(LLVM_COV llvm-cov REQUIRED)
+	if(NOT DEFINED COVERAGE_TEST_TARGET OR NOT TARGET ${COVERAGE_TEST_TARGET})
+		message(FATAL_ERROR "Please provide explicitly TEST_TARGET which is a target.")
+	endif()
 
-    set(options CLEAN_TEMP)
-    set(oneValueArgs TEST_TARGET FORMAT OUTPUT_DIR)
-    set(multiValueArgs EXE_TARGETS)
+	# real path of compiler (e.g. /usr/bin/clang++-18 -> /usr/lib/llvm-18/bin/clang) is next to llvm tools
+	get_filename_component(LLVM_BIN_DIR ${CMAKE_CXX_COMPILER} REALPATH)
+	get_filename_component(LLVM_BIN_DIR ${LLVM_BIN_DIR} DIRECTORY)
+	find_program(LLVM_PROFDATA NAMES llvm-profdata HINTS ${LLVM_BIN_DIR} REQUIRED)
+	find_program(LLVM_COV NAMES llvm-cov HINTS ${LLVM_BIN_DIR} REQUIRED)
 
-    cmake_parse_arguments(PARSE_ARGV 0 COVERAGE "${options}" "${oneValueArgs}" "${multiValueArgs}")
+	if(NOT DEFINED COVERAGE_FORMAT)
+		set(COVERAGE_FORMAT html)
+	endif()
 
-    # CHECK IF TEST TARGET WAS PROVIEDED
-    if(NOT DEFINED COVERAGE_TEST_TARGET)
-        message(FATAL_ERROR "Please provide explicitly TEST_TARGET.")
-    # CHECK IF TEST TARGET IS TARGET
-    elseif(NOT TARGET ${COVERAGE_TEST_TARGET})
-        message(FATAL_ERROR "TEST_TARGET must be a TARGET.")
-    endif()
+	if(NOT DEFINED COVERAGE_OUTPUT_DIR)
+		set(COVERAGE_OUTPUT_DIR ${CMAKE_BINARY_DIR}/coverage_report)
+	endif()
 
-    # CHECK IF TEST TARGET IS EXECUTABLE
-    get_target_property(TEST_TARGET_TYPE ${COVERAGE_TEST_TARGET} TYPE)
-    if(NOT TEST_TARGET_TYPE STREQUAL "EXECUTABLE")
-        message(FATAL_ERROR "TEST_TARGET must be an EXECUTABLE Target")
-    endif()
+	set(EXE_TARGETS ${COVERAGE_TEST_TARGET} ${COVERAGE_EXE_TARGETS})
+	set(PROFDATA_FILE ${COVERAGE_OUTPUT_DIR}/coverage.profdata)
+	set(RUN_COMMANDS "")
+	set(PROFRAWS "")
+	set(EXE_FILES "")
 
-    # DEFAULT FORMAT
-    if(NOT DEFINED COVERAGE_FORMAT)
-        set(COVERAGE_FORMAT html)
-    endif()
+	foreach(EXE_TARGET ${EXE_TARGETS})
+		get_target_property(TARGET_TYPE ${EXE_TARGET} TYPE)
+		if(NOT TARGET_TYPE STREQUAL "EXECUTABLE")
+			message(FATAL_ERROR "${EXE_TARGET} must be an EXECUTABLE target")
+		endif()
 
-    # DEFAULT OUTPUT_DIR
-    if(NOT DEFINED COVERAGE_OUTPUT_DIR)
-        set(COVERAGE_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/coverage_report)
-    endif()
+		target_compile_options(${EXE_TARGET} PRIVATE -fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc)
+		target_link_options(${EXE_TARGET} PRIVATE -fprofile-instr-generate)
 
-    if(NOT EXISTS ${COVERAGE_OUTPUT_DIR})
-        file(MAKE_DIRECTORY ${COVERAGE_OUTPUT_DIR})
-    endif()
+		set(PROFRAW ${COVERAGE_OUTPUT_DIR}/${EXE_TARGET}.profraw)
+		list(APPEND PROFRAWS ${PROFRAW})
+		list(APPEND EXE_FILES -object $<TARGET_FILE:${EXE_TARGET}>)
+		list(APPEND RUN_COMMANDS COMMAND ${CMAKE_COMMAND} -E env LLVM_PROFILE_FILE=${PROFRAW} $<TARGET_FILE:${EXE_TARGET}>)
+	endforeach()
 
-    # PROFDATA FILE PATH VARIABLE
-    set(PROFDATA_FILE "${COVERAGE_OUTPUT_DIR}/coverage.profdata")
-    file(TO_NATIVE_PATH ${PROFDATA_FILE} PROFDATA_FILE)
-
-    # SETUP TARGETS LIST
-    set(EXE_TARGETS "${COVERAGE_EXE_TARGETS};${COVERAGE_UNPARSED_ARGUMENTS}")
-    foreach(EXE_TARGET ${EXE_TARGETS})
-        if(NOT TARGET ${EXE_TARGET})
-            message(FATAL_ERROR "EXE_TARGET must be a TARGET.")
-        endif()
-
-        get_target_property(TARGET_TYPE ${EXE_TARGET} TYPE)
-        if(NOT TARGET_TYPE STREQUAL "EXECUTABLE")
-            message(FATAL_ERROR "EXE_TARGET must be an EXECUTABLE Target")
-        endif()
-    endforeach()
-
-    set(EXE_TARGETS "${COVERAGE_TEST_TARGET};${EXE_TARGETS}")
-
-    set(COVERAGE_TARGET_NAME coverage_report_${COVERAGE_TEST_TARGET})
-
-    # CREATE TARGET
-    add_custom_target(${COVERAGE_TARGET_NAME}
-        COMMAND rm -rf "${COVERAGE_OUTPUT_DIR}/*"
-        COMMENT "Generating coverage report (format: ${COVERAGE_FORMAT}) in ${COVERAGE_OUTPUT_DIR}"
-        WORKING_DIRECTORY ${COVERAGE_OUTPUT_DIR}
-        DEPENDS ${EXE_TARGETS}
-        VERBATIM
-    )
-
-    # LIST OF PROFRAWS FOR EACH TARGET
-    set(TARGETS_PROFRAWS "")
-    set(TARGETS_EXECS "")
-    foreach(TARGET_NAME ${EXE_TARGETS})
-        # GET BINARY_DIR OF TARGET
-        get_target_property(TARGET_BINARY_DIR ${TARGET_NAME} BINARY_DIR)
-
-        # GET EXE FILE
-        set(EXE_FILE "$<TARGET_FILE:${TARGET_NAME}>")
-
-        list(APPEND TARGETS_EXECS ${EXE_FILE})
-
-        # SET TARGET_PROFRAW PATH
-        set(TARGET_PROFRAW "${TARGET_BINARY_DIR}/${TARGET_NAME}.profraw")
-        file(TO_NATIVE_PATH ${TARGET_PROFRAW} TARGET_PROFRAW)
-
-        # APPEND TO LIST
-        list(APPEND TARGETS_PROFRAWS ${TARGET_PROFRAW})
-
-        # ADD COMMAND
-        add_custom_command(TARGET ${COVERAGE_TARGET_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E env LLVM_PROFILE_FILE=${TARGET_PROFRAW} ${EXE_FILE}
-            COMMENT "Running ${TARGET_NAME} to generate ${PROFRAW_TESTS}"
-            WORKING_DIRECTORY ${TARGET_BINARY_DIR}
-            VERBATIM
-        )
-    endforeach()
-
-    # ADD MERGE COMMAND
-    list(JOIN TARGETS_PROFRAWS " " PROFRAWS_TO_MERGE)
-    add_custom_command(TARGET ${COVERAGE_TARGET_NAME} POST_BUILD
-        COMMAND ${LLVM_PROFDATA} merge -sparse -instr -output=${PROFDATA_FILE} ${PROFRAWS_TO_MERGE}
-        COMMENT "Merging coverage data into ${PROFDATA_FILE}"
-        WORKING_DIRECTORY ${COVERAGE_OUTPUT_DIR}
-        VERBATIM
-    )
-
-    # ADD GENERATE REPORT COMMAND
-    get_target_property(TEST_TARGET_SOURCE_DIR ${COVERAGE_TEST_TARGET} SOURCE_DIR)
-    file(RELATIVE_PATH TEST_TARGET_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR} ${TEST_TARGET_SOURCE_DIR})
-    file(TO_NATIVE_PATH ${TEST_TARGET_SOURCE_DIR} TEST_TARGET_SOURCE_DIR)
-    set(TEST_FILES_REGEX ".*[\\\\\\\/]${TEST_TARGET_SOURCE_DIR}[\\\\\\\/].*")
-
-    add_custom_command(TARGET ${COVERAGE_TARGET_NAME} POST_BUILD
-        COMMAND ${LLVM_COV} show ${TARGETS_EXECS}
-        -instr-profile=${PROFDATA_FILE} 
-        -format=${COVERAGE_FORMAT} 
-        -output-dir=${COVERAGE_OUTPUT_DIR} 
-        -ignore-filename-regex=${TEST_FILES_REGEX} 
-        -show-mcdc -show-line-counts -show-expansions 
-        -show-instantiations -show-regions -show-line-counts-or-regions 
-        -show-directory-coverage -use-color --show-branches percent
-        COMMENT "Generating '${COVERAGE_FORMAT}' report..."
-        WORKING_DIRECTORY ${COVERAGE_OUTPUT_DIR}
-        VERBATIM
-    )
-
-    # CLEAN TEMP
-    if(${COVERAGE_CLEAN_TEMP})
-        foreach(PROFRAW ${TARGETS_PROFRAWS})
-            get_filename_component(PROFRAWS_DIR ${PROFRAW} DIRECTORY)
-
-            add_custom_command(TARGET ${COVERAGE_TARGET_NAME} POST_BUILD
-                COMMAND rm ${PROFRAW}
-                COMMENT "Cleaning profraw file (${PROFRAW})..."
-                WORKING_DIRECTORY ${PROFRAWS_DIR}
-                VERBATIM
-            )
-        endforeach()
-
-        add_custom_command(TARGET ${COVERAGE_TARGET_NAME} POST_BUILD
-            COMMAND rm ${PROFDATA_FILE}
-            COMMENT "Cleaning profdata file (${PROFDATA_FILE})..."
-            WORKING_DIRECTORY ${COVERAGE_OUTPUT_DIR}
-            VERBATIM
-        )
-    endif()
+	add_custom_target(coverage_report_${COVERAGE_TEST_TARGET}
+		COMMAND ${CMAKE_COMMAND} -E rm -rf ${COVERAGE_OUTPUT_DIR}
+		COMMAND ${CMAKE_COMMAND} -E make_directory ${COVERAGE_OUTPUT_DIR}
+		${RUN_COMMANDS}
+		COMMAND ${LLVM_PROFDATA} merge -sparse -output=${PROFDATA_FILE} ${PROFRAWS}
+		COMMAND ${LLVM_COV} show ${EXE_FILES} -instr-profile=${PROFDATA_FILE} -format=${COVERAGE_FORMAT}
+			-output-dir=${COVERAGE_OUTPUT_DIR} -ignore-filename-regex=[\\\\/]tests[\\\\/]|[\\\\/]examples[\\\\/]|[\\\\/]benchmarks[\\\\/]|[\\\\/]third_party[\\\\/]|[\\\\/]_deps[\\\\/]
+			-show-mcdc -show-line-counts-or-regions -show-expansions -show-instantiations -show-directory-coverage
+			-show-branches=percent
+		COMMAND ${LLVM_COV} report ${EXE_FILES} -instr-profile=${PROFDATA_FILE}
+			-ignore-filename-regex=[\\\\/]tests[\\\\/]|[\\\\/]examples[\\\\/]|[\\\\/]benchmarks[\\\\/]|[\\\\/]third_party[\\\\/]|[\\\\/]_deps[\\\\/]
+		DEPENDS ${EXE_TARGETS}
+		WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+		COMMENT "Generating coverage report (format: ${COVERAGE_FORMAT}) in ${COVERAGE_OUTPUT_DIR}"
+		VERBATIM
+	)
 endfunction()

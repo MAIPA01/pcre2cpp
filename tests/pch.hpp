@@ -1,7 +1,94 @@
 #pragma once
-#ifndef _PCRE2CPP_TEST_PCH_HPP_
-	#define _PCRE2CPP_TEST_PCH_HPP_
+#ifndef _PCRE2CPP_TESTS_PCH_HPP_
+#define _PCRE2CPP_TESTS_PCH_HPP_
 
-	#include <pcre2cpp/pcre2cpp.hpp>
+#include <pcre2cpp/pcre2cpp.hpp>
 
+#include <gtest/gtest.h>
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace pcre2cpp::test {
+	/// @brief UTF type as a type (parameter of typed tests).
+	template<utf_type Utf>
+	struct utf_constant {
+		static constexpr utf_type Value = Utf;
+	};
+
+	/// @brief Every enabled UTF type.
+	using all_utf_types = ::testing::Types<
+#if _PCRE2CPP_HAS_UTF8
+	  utf_constant<utf_type::Utf8>
+#if _PCRE2CPP_HAS_UTF16 || _PCRE2CPP_HAS_UTF32
+	  ,
 #endif
+#endif
+#if _PCRE2CPP_HAS_UTF16
+	  utf_constant<utf_type::Utf16>
+#if _PCRE2CPP_HAS_UTF32
+	  ,
+#endif
+#endif
+#if _PCRE2CPP_HAS_UTF32
+	  utf_constant<utf_type::Utf32>
+#endif
+	>;
+
+	/// @brief Names of the typed tests: utf8, utf16, utf32.
+	struct utf_type_names {
+		template<class T>
+		static std::string GetName(int /*index*/) {
+			return "utf" + std::to_string(static_cast<int>(T::Value));
+		}
+	};
+
+	/// @brief String type of a UTF type.
+	template<utf_type Utf>
+	using string_t = typename utils::pcre2_data<Utf>::string_type;
+
+	/// @brief ASCII text as a string of a UTF type.
+	template<utf_type Utf>
+	[[nodiscard]] string_t<Utf> str(const std::string_view ascii) {
+		return utils::widen_ascii<typename string_t<Utf>::value_type>(ascii);
+	}
+
+	/// @brief Text of any UTF type as UTF-8 (messages of failed expectations).
+	template<class Char>
+	[[nodiscard]] std::string utf8(const std::basic_string<Char>& text) {
+		return utils::to_utf8(std::basic_string_view<Char>(text));
+	}
+
+	/// @brief True when pcre2cpp_assert writes messages (not with PCRE2CPP_DISABLE_ASSERT_ON_RELEASE in release builds).
+	inline constexpr bool AssertsLog =
+#if _PCRE2CPP_HAS_ASSERTS && !(defined(NDEBUG) && defined(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE))
+	  true;
+#else
+	  false;
+#endif
+
+	/// @brief Runs a function and returns what it wrote to stderr (messages of failed asserts).
+	template<class Func>
+	[[nodiscard]] std::string capture_stderr(const Func& func) {
+		::testing::internal::CaptureStderr();
+		func();
+		return ::testing::internal::GetCapturedStderr();
+	}
+} // namespace pcre2cpp::test
+
+/// @brief Expects that the statement fails an assert with the message (asserts mode) or throws EXCEPTION (exceptions mode).
+#if _PCRE2CPP_HAS_EXCEPTIONS
+#define PCRE2CPP_EXPECT_MISUSE(statement, exception, message) EXPECT_THROW(statement, exception)
+#else
+#define PCRE2CPP_EXPECT_MISUSE(statement, exception, message)                                            \
+		do {                                                                                             \
+			const std::string captured = ::pcre2cpp::test::capture_stderr([&]() -> void { statement; }); \
+				if constexpr (::pcre2cpp::test::AssertsLog) {                                            \
+					EXPECT_NE(captured.find(message), std::string::npos) << captured;                    \
+				}                                                                                        \
+				else { EXPECT_TRUE(captured.empty()) << captured; }                                      \
+	} while (false)
+#endif
+
+#endif // _PCRE2CPP_TESTS_PCH_HPP_

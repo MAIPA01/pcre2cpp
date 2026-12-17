@@ -1,337 +1,272 @@
-# pcre2cpp
+# pcre2cpp - PCRE2 C++ wrapper
 
-**pcre2cpp** is a C++ wrapper for the PCRE2 (Perl Compatible Regular Expressions) library written in C. It provides an
-object-oriented interface for the original PCRE2 library, while maintaining the same functionality and
-behavior. [DOCS](https://maipa01.github.io/pcre2cpp/html "Documentation")
+[![CI](https://github.com/MAIPA01/pcre2cpp/actions/workflows/ci.yml/badge.svg)](https://github.com/MAIPA01/pcre2cpp/actions/workflows/ci.yml)
+[![Documentation](https://github.com/MAIPA01/pcre2cpp/actions/workflows/docs.yml/badge.svg)](https://maipa01.github.io/pcre2cpp/)
+[![Coverage](https://img.shields.io/endpoint?url=https://maipa01.github.io/pcre2cpp/coverage/badge.json)](https://maipa01.github.io/pcre2cpp/coverage/)
+[![Version](https://img.shields.io/github/v/tag/MAIPA01/pcre2cpp?sort=semver&label=version)](https://github.com/MAIPA01/pcre2cpp/tags)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause%20%2B%20attribution-blue)](LICENSE)
+![C++](https://img.shields.io/badge/C%2B%2B-17%20%7C%2020%20%7C%2023-00599C?logo=cplusplus)
+![Modules](https://img.shields.io/badge/C%2B%2B20%20modules-import%20pcre2cpp-00599C)
+![CMake](https://img.shields.io/badge/CMake-3.23%2B-064F8C?logo=cmake)
+![Header only](https://img.shields.io/badge/header--only-yes-success)
+![PCRE2](https://img.shields.io/badge/PCRE2-10.47-blue)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
+![Compilers](https://img.shields.io/badge/compilers-GCC%20%7C%20Clang%20%7C%20Apple%20Clang%20%7C%20MSVC%20%7C%20clang--cl-lightgrey)
 
-## Features
+## About
 
-- Object-oriented interface to PCRE2 10.47.
-- Compatible with C++17 and newer.
-- Easy to use regular expression matching with built-in result capturing.
+**pcre2cpp** is a C++ wrapper of the [PCRE2](https://github.com/PCRE2Project/pcre2) (Perl Compatible Regular
+Expressions) library written in C. It provides an object-oriented interface to PCRE2 with the same functionality and
+behavior: compiled patterns, matches with groups (by index and by name), all matches of a text, compile and match
+options, in UTF-8, UTF-16 and UTF-32. [Documentation](https://maipa01.github.io/pcre2cpp/ "Documentation"),
+[coverage report](https://maipa01.github.io/pcre2cpp/coverage/ "Coverage")
 
 ## Requirements
 
-- C++17 or newer.
-- CMAKE 3.30 or newer
+- **C++ Standard**: **C++17** or newer. The newest available standard is detected automatically, the API is the same.
+- **Supported Platforms**: **Windows, macOS and Linux** - tested with GCC, Clang, Apple Clang, MSVC and clang-cl.
+- **Dependencies**: [PCRE2](https://github.com/PCRE2Project/pcre2) 10.47 and [mstd](https://github.com/MAIPA01/mstd)
+  2.1.2 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
+  and `PCRE2CPP_MSTD_EXTERNAL`).
+- **CMake**: 3.23+ (3.28+ for C++ modules).
+
+pcre2cpp is a header-only library, so `pcre2cpp::pcre2cpp` is an `INTERFACE` target which links PCRE2 (`PCRE2::8BIT`,
+`PCRE2::16BIT`, `PCRE2::32BIT`, static or shared like `BUILD_SHARED_LIBS`). Only the optional C++ module is compiled
+(`pcre2cpp::modules`, static library).
 
 ## Options
 
 ### Compilation defines options
 
-You can enable option using `#define option_name` or use cmake `set(option_name ON CACHE BOOL)`
+You can enable an option using `#define option_name` or the CMake option `set(option_name ON CACHE BOOL "")`
 
-| Cmake option/C++ define Name            | Description                                    | Default |
-|:----------------------------------------|:-----------------------------------------------|:-------:|
-| `PCRE2CPP_ENABLE_CXX20`                 | Enables C++20 features                         |   OFF   |
-| `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE`    | Disables assert on release builds              |   OFF   |
-| `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` | Changes every assert to exceptions in pcre2cpp |   OFF   |
-| `PCRE2CPP_DISABLE_UTF8`                 | Disables UTF-8 support                         |   OFF   |
-| `PCRE2CPP_DISABLE_UTF16`                | Disables UTF-16 support                        |   OFF   |
-| `PCRE2CPP_DISABLE_UTF32`                | Disables UTF-32 support                        |   OFF   |
+| CMake option/C++ define name            | Description                                                         | Default |
+|:----------------------------------------|:--------------------------------------------------------------------|:-------:|
+| `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE`    | makes every assert of pcre2cpp `(void)0` in release builds (NDEBUG) |   OFF   |
+| `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` | throws exceptions instead of asserts                                |   OFF   |
+| `PCRE2CPP_DISABLE_UTF8`                 | disables UTF-8 support (8-bit PCRE2 library)                        |   OFF   |
+| `PCRE2CPP_DISABLE_UTF16`                | disables UTF-16 support (16-bit PCRE2 library)                      |   OFF   |
+| `PCRE2CPP_DISABLE_UTF32`                | disables UTF-32 support (32-bit PCRE2 library)                      |   OFF   |
 
-There is additional define if you want to use pcre2 as shared library insted of static `PCRE2CPP_SHARED_LIB`. In cmake
-project its value depends on `BUILD_SHARED_LIBS` option
+Asserts (`pcre2cpp_assert`) report wrong use of pcre2cpp (a pattern which cannot be compiled, a group which does not
+exist): they write a message to stderr and stop in the debugger in debug builds (`_DEBUG`), the function returns an
+empty value then. With `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` the same checks throw `regex_exception` and
+`match_result_exception`.
 
 ### External libraries options
 
-If you want to use external libraries not installed by project using CPM
+If you want to use installed libraries instead of the ones downloaded with CPM
 
-| Cmake option Name         | Description                                                      | Default |
-|:--------------------------|:-----------------------------------------------------------------|:-------:|
-| `PCRE2CPP_MSTD_EXTERNAL`  | Uses users own mstd library (tested and compatible with: 1.5.6)  |   OFF   |
-| `PCRE2CPP_PCRE2_EXTERNAL` | Uses users own pcre2 library (tested and compatible with: 10.47) |   OFF   |
+| CMake option name         | Description                                                                 | Default |
+|:--------------------------|:----------------------------------------------------------------------------|:-------:|
+| `PCRE2CPP_PCRE2_EXTERNAL` | Use an installed PCRE2 (find_package, tested and compatible version: 10.47) |   OFF   |
+| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 2.1.2)  |   OFF   |
 
 ### Project developing options
 
-These options are used while testing or changing code in project
+These options are used while testing or changing code in the project
 
-| Cmake option Name              | Description                                            |          Default          |
-|:-------------------------------|:-------------------------------------------------------|:-------------------------:|
-| `PCRE2CPP_BUILD_TESTS`         | Build tests                                            | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_BUILD_BENCHMARK`     | Build benchmark                                        | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_BUILD_COVERAGE`      | Enable coverage reporting                              | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_BUILD_DOCUMENTATION` | Build documentation                                    | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_BUILD_EXAMPLES`      | Build examples                                         | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_ENABLE_CLANG_TIDY`   | Enables clang-tidy checks                              | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_INSTALL`             | Enables installation of this project                   | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_INSTALL_TEST`        | This is only to test if installation of pcre2cpp works |            OFF            |
-
-## Benchmarks
-
-### Compilation (10,000 iterations)
-
-| No.     | std::regex (ms) | PCRE2 (ms)  | pcre2cpp (ms) |
-|:--------|:---------------:|:-----------:|:-------------:|
-| **1.**  |     72,9598     | **16,1092** |    18,5241    |
-| **2.**  |     57,5480     | **15,6274** |    18,1612    |
-| **3.**  |     57,0869     | **15,7417** |    18,3947    |
-| **4.**  |     57,3934     | **15,6203** |    18,6631    |
-| **5.**  |     44,9840     | **15,2435** |    18,5194    |
-| **6.**  |     57,6100     | **15,5350** |    18,3712    |
-| **7.**  |     43,8009     | **15,6640** |    17,8529    |
-| **8.**  |     57,7913     | **15,6265** |    18,1389    |
-| **9.**  |     59,1878     | **15,5679** |    18,3997    |
-| **10.** |     57,9911     | **15,4088** |    18,0916    |
-
-| regex          |  Avg (ms)   |            Overhead (ms)             | Per Iteration Avg (ms) |     Per Iteration Overhead (ms)     |
-|:---------------|:-----------:|:------------------------------------:|:----------------------:|:-----------------------------------:|
-| **std::regex** |   56,6353   | $${\color{green}{\text{-38,3236}}}$$ |         0,0057         | $${\color{green}{\text{-0,0038}}}$$ |
-| **PCRE2**      | **15,6144** |   $${\color{red}{\text{2,6973}}}$$   |       **0,0016**       |  $${\color{red}{\text{0,0003}}}$$   |
-| **pcre2cpp**   |   18,3117   |                  -                   |         0,0018         |                  -                  |
-
-### Match (10,000 iterations)
-
-| No.     | std::regex (ms) | PCRE2 (ms) | pcre2cpp (ms) |
-|:--------|:---------------:|:----------:|:-------------:|
-| **1.**  |    200,0510     | **7,6231** |    7,6295     |
-| **2.**  |    210,2780     | **7,7943** |    8,0054     |
-| **3.**  |    197,5870     |   7,9984   |  **7,7851**   |
-| **4.**  |    198,2510     | **7,6498** |    8,0657     |
-| **5.**  |    199,3080     |   8,0307   |  **7,7707**   |
-| **6.**  |    199,4860     |   7,9415   |  **7,8639**   |
-| **7.**  |    197,2080     |   8,0802   |  **7,9928**   |
-| **8.**  |    197,3450     | **7,7989** |    8,1371     |
-| **9.**  |    200,0030     | **7,9187** |    8,2530     |
-| **10.** |    197,8760     | **7,9905** |    8,2095     |
-
-| regex          |  Avg (ms)  |             Overhead (ms)             | Per Iteration Avg (ms) |     Per Iteration Overhead (ms)     |
-|:---------------|:----------:|:-------------------------------------:|:----------------------:|:-----------------------------------:|
-| **std::regex** |  199,7393  | $${\color{green}{\text{-191,7680}}}$$ |         0,0200         | $${\color{green}{\text{-0,0192}}}$$ |
-| **PCRE2**      | **7,8826** |   $${\color{red}{\text{0,0887}}}$$    |       **0,0008**       | $${\color{green}{\text{0,0000}}}$$  |
-| **pcre2cpp**   |   7,9713   |                   -                   |       **0,0008**       |                  -                  |
-
-### Match with all results (10,000 iterations)
-
-| No.     | std::regex (ms) | PCRE2 (ms)  | pcre2cpp (ms) |
-|:--------|:---------------:|:-----------:|:-------------:|
-| **1.**  |    200,0060     | **9,7453**  |    11,9927    |
-| **2.**  |    196,6940     | **10,7646** |    12,5312    |
-| **3.**  |    197,8630     | **9,8459**  |    16,1080    |
-| **4.**  |    198,6790     | **9,5077**  |    12,0731    |
-| **5.**  |    198,5960     | **10,1264** |    12,7155    |
-| **6.**  |    197,2710     | **9,6796**  |    12,5729    |
-| **7.**  |    217,3730     | **23,5250** |    26,8198    |
-| **8.**  |    197,2450     | **10,1512** |    12,6728    |
-| **9.**  |    202,4240     | **9,8813**  |    12,8561    |
-| **10.** |    198,0520     | **10,0214** |    13,3514    |
-
-| regex          |  Avg (ms)   |             Overhead (ms)             | Per Iteration Avg (ms) |     Per Iteration Overhead (ms)     |
-|:---------------|:-----------:|:-------------------------------------:|:----------------------:|:-----------------------------------:|
-| **std::regex** |  200,4203   | $${\color{green}{\text{-186,0510}}}$$ |         0,0200         | $${\color{green}{\text{-0,0186}}}$$ |
-| **PCRE2**      | **11,3248** |   $${\color{red}{\text{3,0445}}}$$    |       **0,0011**       |  $${\color{red}{\text{0,0003}}}$$   |
-| **pcre2cpp**   |   14,3694   |                   -                   |         0,0014         |                  -                  |
+| CMake option name              | Description                                                                         |          Default          |
+|:-------------------------------|:------------------------------------------------------------------------------------|:-------------------------:|
+| `PCRE2CPP_BUILD_TESTS`         | Build pcre2cpp tests                                                                | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_BUILD_MODULES`       | Build C++20 module (`import pcre2cpp;`)                                             |            OFF            |
+| `PCRE2CPP_BUILD_EXAMPLES`      | Build examples (they are also tests)                                                | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_BUILD_BENCHMARKS`    | Build `pcre2cpp-benchmarks` (Google Benchmark, build in Release)                    |            OFF            |
+| `PCRE2CPP_BUILD_COVERAGE`      | Add `coverage_report_pcre2cpp-tests` target (clang only)                            |            OFF            |
+| `PCRE2CPP_BUILD_FUZZERS`       | Build libFuzzer target `fuzz_regex` (clang only)                                    |            OFF            |
+| `PCRE2CPP_ENABLE_SANITIZERS`   | Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang)        |            OFF            |
+| `PCRE2CPP_BUILD_DOCUMENTATION` | Add `pcre2cpp_docs` target (doxygen), output: `<build>/docs/html`                   |            OFF            |
+| `PCRE2CPP_ENABLE_CLANG_TIDY`   | Run clang-tidy while building tests and `pcre2cpp_header_check`                     |            OFF            |
+| `PCRE2CPP_ENABLE_CLANG_FORMAT` | Add `pcre2cpp_format` and `pcre2cpp_format_check` targets                           | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_INSTALL`             | Enables installation of this project                                                | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_INSTALL_TEST`        | Builds tests against installed pcre2cpp (`CMAKE_PREFIX_PATH` must point to it)      |            OFF            |
 
 ## Installation
 
-After installing, you can use `find_package(pcre2cpp)`.
+### As subproject (CPM, FetchContent, add_subdirectory)
+
+```cmake
+CPMAddPackage("gh:MAIPA01/pcre2cpp@2.0.0")
+# or: FetchContent_Declare(pcre2cpp GIT_REPOSITORY https://github.com/MAIPA01/pcre2cpp.git GIT_TAG v2.0.0)
+#     FetchContent_MakeAvailable(pcre2cpp)
+target_link_libraries(app PRIVATE pcre2cpp::pcre2cpp)
+```
+
+### Installed package
+
+```shell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCRE2CPP_BUILD_TESTS=OFF -DPCRE2CPP_BUILD_EXAMPLES=OFF
+cmake --build build
+cmake --install build --prefix <install dir>
+```
+
+PCRE2, mstd and fmt downloaded with CPM are installed together with pcre2cpp. After installing, you can use
+`find_package(pcre2cpp 2 REQUIRED)` and link `pcre2cpp::pcre2cpp`.
 
 ### Components
 
-You can also include components `find_pcakage(pcre2cpp COMPONENTS comp)`. They work the same way
-as [Compilation defines options](#compilation-defines-options), but
-they provide separate components you need to include.
+You can also include components `find_package(pcre2cpp COMPONENTS comp)`. They work the same way as
+[Compilation defines options](#compilation-defines-options), but they provide separate targets you need to link.
 
-| Component Name       | Option                                  | Target Name                    |
-|:---------------------|:----------------------------------------|:-------------------------------|
-| CXX20                | `PCRE2CPP_ENABLE_CXX20`                 | pcre2cpp::CXX20                |
-| NO_ASSERT_ON_RELEASE | `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE`    | pcre2cpp::NO_ASSERT_ON_RELEASE |
-| EXCEPTIONS           | `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` | pcre2cpp::EXCEPTIONS           |
-| NO_UTF8              | `PCRE2CPP_DISABLE_UTF8`                 | pcre2cpp::NO_UTF8              |
-| NO_UTF16             | `PCRE2CPP_DISABLE_UTF16`                | pcre2cpp::NO_UTF16             |
-| NO_UTF32             | `PCRE2CPP_DISABLE_UTF32`                | pcre2cpp::NO_UTF32             |
+| Component name         | Option                                  | Target name                      |
+|:-----------------------|:----------------------------------------|:---------------------------------|
+| `no_assert_on_release` | `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE`    | `pcre2cpp::no_assert_on_release` |
+| `exceptions`           | `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` | `pcre2cpp::exceptions`           |
+| `no_utf8`              | `PCRE2CPP_DISABLE_UTF8`                 | `pcre2cpp::no_utf8`              |
+| `no_utf16`             | `PCRE2CPP_DISABLE_UTF16`                | `pcre2cpp::no_utf16`             |
+| `no_utf32`             | `PCRE2CPP_DISABLE_UTF32`                | `pcre2cpp::no_utf32`             |
+| `modules`              | `PCRE2CPP_BUILD_MODULES`                | `pcre2cpp::modules`              |
 
-## Example Usage
+## C++ modules
+
+With `PCRE2CPP_BUILD_MODULES=ON` (C++20, CMake 3.28+, Ninja or Visual Studio generator) pcre2cpp provides the module
+interface unit `src/module/pcre2cpp.mpp`. Link `pcre2cpp::modules` (or `find_package(pcre2cpp COMPONENTS modules)` of
+an installed package, the module is compiled in your project) and import it:
+
+```cpp
+import pcre2cpp;
+```
+
+Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by modules, include their headers
+(`<pcre2cpp/config.hpp>`) to use them. The module file is generated from the headers by
+`tools/modules/generate_module.py`. Build modules with GCC with optimizations (e.g. `Release`): without them {fmt}
+(used by mstd) uses `#pragma GCC optimize`, which GCC cannot write to a module
+([GCC bug 108080](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=108080)).
+
+## Features
+
+- `basic_regex<Utf>` (`regex`, `u8regex`, `u16regex`, `u32regex`): compiled pattern, `is_valid()` and the compile
+  error (`get_error_code()`, `get_error_offset()`, `get_error_message()`), number of groups.
+- `match` (anywhere after an offset), `match_at` (exactly at an offset, anchored), `match_all` (every match, like the
+  `/g` modifier of Perl, also with empty matches and UTF characters).
+- `basic_match_result<Utf>`: matched value, groups by index and by name, global/relative/in result offsets and sizes,
+  error codes (`match_error_codes`) and their messages. A result outlives the regex which created it.
+- `compile_options_bits` and `match_options_bits` combined with `operator|`, `is_pattern_valid()`.
+- A regex can be copied (the compiled pattern is shared, every copy has its own match data, so copies can be used by
+  different threads).
+
+## Usage Examples
+
+Every example from [examples](./examples) is also a test. See the [examples page](https://maipa01.github.io/pcre2cpp/examples.html)
+of the documentation for all of them.
 
 ### Basic Match
 
 ```cpp
 #include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
 
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("\\d+");
-    
-    if (expression.match("2")) { // is true
-        cout << "Matches" << endl;
-    }
-
-    if (expression.match("a")) { // is false
-        cout << "Matches" << endl;
-    }
-
-    if (expression.match("a2")) { // is true
-        cout << "Matches" << endl;
-    }
-    
-    return 0;
-}
+const pcre2cpp::regex expression("\\d+");
+expression.match("2");  // true
+expression.match("a");  // false
+expression.match("a2"); // true
 ```
 
 ### Match with Result
 
 ```cpp
-#include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
+const pcre2cpp::regex expression("\\d+");
 
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("\\d+");
-    
-    match_result result;
-    if (expression.match("aa2", result, 2)) { // is true
-        cout << "Matches result: " << result.get_result_value() << " at: " 
-             << to_string(result.get_result_global_offset()) << endl;
-
-        // Should print "Matches result: 2 at: 2"
-    }
-    
-    return 0;
+pcre2cpp::match_result result;
+if (expression.match("aa2", result, 2)) {
+    result.get_result_value();         // "2"
+    result.get_result_global_offset(); // 2
 }
 ```
 
 ### Match at Specified Offset
 
 ```cpp
-#include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
-
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("\\d+");
-    
-    if (expression.match_at("aa2", 2)) { // is true
-        cout << "Matches result: 2 at: 2" << endl;
-    }
-
-    if (expression.match_at("aa2", 1)) { // is false
-        cout << "Matches result: 2 at: 2" << endl;
-    }
-    
-    return 0;
-}
+const pcre2cpp::regex expression("\\d+");
+expression.match_at("aa2", 2); // true
+expression.match_at("aa2", 1); // false
 ```
 
-### Match at Specified Offset with Result
+### Match with Indexed and Named Subexpressions
 
 ```cpp
-#include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
+const pcre2cpp::regex expression("(?<number>\\d+)(?<letter>[a-z])?");
 
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("\\d+");
-    
-    match_result result;
-    if (expression.match_at("aa2", result, 2)) { // is true
-        cout << "Matches result: " << result.get_result_value() << " at: " 
-             << to_string(result.get_result_global_offset()) << endl;
-
-        // Should print: "Matches result: 2 at: 2"
-    }
-    
-    return 0;
-}
-```
-
-### Match with Indexed Subexpression
-
-```cpp
-#include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
-
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("(\\d+)(a)");
-    
-    match_result result;
-    if (expression.match("ab23a", result, 1)) { // is true
-        cout << "Sub Match 0 result: " << result.get_sub_result_value(0) << " at: "
-        << result.get_sub_result_global_offset(0) << ", Sub Match 1 result: "
-        << result.get_sub_result_value(1) << " at: " 
-        << result.get_sub_result_global_offset(1) << endl;
-
-        // Should print: "Sub Match 0 result: 23 at: 2, Sub Match 1 result: a at: 4"
-    }
-    
-    return 0;
-}
-```
-
-### Match with Named Subexpression
-
-```cpp
-#include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
-
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("(?<number>\\d+)(?<a>a)");
-    
-    match_result result;
-    if (expression.match("ab23a", result, 1)) { // is true
-        cout << "Sub Match <number> result: " << result.get_sub_result_value("number")
-        << " at: " << result.get_sub_result_global_offset("number") 
-        << ", Sub Match <a> result: " << result.get_sub_result_value("a") 
-        << " at: " << result.get_sub_result_global_offset("a") << endl;
-
-        // Should print: "Sub Match <number> result: 23 at: 2, Sub Match <a> result: a at: 4"
-    }
-    
-    return 0;
+pcre2cpp::match_result result;
+if (expression.match("ab23", result, 1)) {
+    result.get_sub_result_value(0);                 // "23"
+    result.get_sub_result_value("number");          // "23"
+    result.get_sub_result_global_offset("number");  // 2
+    result.has_sub_value("letter");                 // false
 }
 ```
 
 ### Match All
 
 ```cpp
-#include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
+const pcre2cpp::regex expression("\\d+");
 
-using namespace std;
-using namespace pcre2cpp;
-
-int main() {
-    regex expression("\\d+");
-    
-    std::vector<match_result> results;
-    if (expression.match_all("Ala ma 23 lata i 3 koty", results)) { // is true
-        cout << "Match 0 result: " << results[0].get_result_value() 
-        << " at: " << results[0].get_result_global_offset() 
-        << ", Match 1 result: " << results[1].get_result_value() 
-        << " at: " << results[1].get_result_global_offset() << endl;
-
-        // Should print: "Match 0 result: 23 at: 7, Match 1 result: 3 at: 17"
-    }
-    
-    return 0;
+std::vector<pcre2cpp::match_result> results;
+if (expression.match_all("Ala ma 23 lata i 3 koty", results)) {
+    results[0].get_result_value(); // "23" at 7
+    results[1].get_result_value(); // "3" at 17
 }
 ```
 
-## Offsets Graph
+### Offsets
 
-![offsets graph](PCRE2CPPResult.png "Offsets Graph")
+![offsets graph](docs/images/offsets_graph.png "Offsets Graph")
+
+## Benchmarks
+
+`pcre2cpp-benchmarks` (`-DPCRE2CPP_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`) compares pcre2cpp with the C API
+of PCRE2 (the cost of the wrapper) and with `std::regex`: compiling, matching, matching with all groups as strings,
+all matches of a text and copying a regex. CI runs them on every change (artifact `benchmarks`), compare locally for
+real numbers:
+
+```shell
+cmake --preset linux-clang-release-cpp20 -DPCRE2CPP_BUILD_BENCHMARKS=ON
+cmake --build --preset linux-clang-release-cpp20 --target pcre2cpp-benchmarks
+./build/linux-clang-release-cpp20/benchmarks/pcre2cpp-benchmarks
+```
+
+## Development
+
+Presets for every supported platform are available in `CMakePresets.json` (`cmake --list-presets`):
+
+```shell
+cmake --preset linux-clang-debug-cpp23
+cmake --build --preset linux-clang-debug-cpp23
+ctest --preset linux-clang-debug-cpp23
+```
+
+- **Tests**: every test is built in four variants of the compile definitions (asserts, exceptions, disabled asserts,
+  only UTF-16): `pcre2cpp-tests`, `pcre2cpp-exceptions-tests`, `pcre2cpp-no-asserts-tests`,
+  `pcre2cpp-utf16-only-tests`. Examples are tests too (`ctest -L examples`).
+- **Formatting**: `cmake --build <build> --target pcre2cpp_format` (check only: `pcre2cpp_format_check`), clang-format 23.
+- **Static analysis**: `-DPCRE2CPP_ENABLE_CLANG_TIDY=ON` (preset `linux-clang-tidy`), configuration in `.clang-tidy`
+  (clang-tidy 23), headers are checked through `pcre2cpp_header_check` (every header compiles on its own).
+- **Coverage**: `-DPCRE2CPP_BUILD_COVERAGE=ON` and target `coverage_report_pcre2cpp-tests` (preset
+  `linux-clang-coverage`), the report of `main` is published with the documentation
+  ([coverage](https://maipa01.github.io/pcre2cpp/coverage/)).
+- **Installation test**: `./install_test.sh` (`install_test.bat` on Windows) installs pcre2cpp and builds the tests
+  against it.
+- **Sanitizers**: `-DPCRE2CPP_ENABLE_SANITIZERS=ON` builds the tests with ASan and UBSan.
+- **Fuzzing**: `-DPCRE2CPP_BUILD_FUZZERS=ON` (clang), then e.g. `<build>/tests/fuzz_regex -max_total_time=60`.
+- **Module**: after changing the API run `python3 tools/modules/generate_module.py clang++` (CI checks that
+  `src/module/pcre2cpp.mpp` is up to date).
+- **Version**: `python3 tools/update_version.py vX.Y.Z` sets the version in `CMakeLists.txt`, `config.hpp` (with the
+  date of the last update), `Doxyfile` and `README.md` and adds the `CHANGELOG.md` section to fill in.
+- **Release**: push a tag `vX.Y.Z` (the same version as in `CMakeLists.txt`, `config.hpp` and `CHANGELOG.md`), GitHub
+  Actions checks the versions and publishes a release with the changelog section, `.zip`/`.tar.gz` packages and a
+  single header (`tools/single_header/make_single_header.py`).
+- **Documentation**: built by GitHub Actions and published to [GitHub Pages](https://maipa01.github.io/pcre2cpp/) on
+  every push to `main` (it is not stored in the repository). In the repository settings set *Pages → Source* to
+  *GitHub Actions*. Locally: `-DPCRE2CPP_BUILD_DOCUMENTATION=ON` and target `pcre2cpp_docs`, or
+  `mkdir -p build/docs && doxygen Doxyfile` (output: `build/docs/html`).
+
+Changes between versions are listed in [CHANGELOG](./CHANGELOG.md "Changelog").
 
 ## License
 
-This project is licensed under the **BSD 3-Clause License with Attribution Requirement**. For more details, check
-the [LICENSE](./LICENSE "License") file.
+This project is licensed under the **BSD 3-Clause License with Attribution Requirement**. See the [LICENSE](./LICENSE "License")
+file for more details.
 
 ## Acknowledgments
 
-This project includes code from the [PCRE2 library](https://github.com/PhilipHazel/pcre2 "PCRE2 github repo"),
-distributed under the BSD
-License.
+This project uses the [PCRE2 library](https://github.com/PCRE2Project/pcre2 "PCRE2 GitHub repository"), distributed
+under the BSD License ([LICENSE_PCRE2](./LICENSE_PCRE2)).

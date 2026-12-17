@@ -1,0 +1,17 @@
+---
+# tests intentionally use moved-from objects, copies of small types, many literals and test framework macros
+InheritParentConfig: true
+Checks: >-
+  -bugprone-use-after-move,
+  -bugprone-unchecked-optional-access,
+  -cppcoreguidelines-*,
+  -modernize-loop-convert,
+  -modernize-pass-by-value,
+  -modernize-use-auto,
+  -modernize-use-emplace,
+  -performance-enum-size,
+  -performance-move-const-arg,
+  -readability-convert-member-functions-to-static,
+  -readability-identifier-naming,
+  -readability-qualified-auto,
+  -readability-simplify-boolean-expr

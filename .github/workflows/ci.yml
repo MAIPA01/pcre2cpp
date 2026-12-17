@@ -1,0 +1,253 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLANG_FORMAT_VERSION: "23.1.5"
+  CLANG_TIDY_VERSION: "23.1.6"
+  # minimal coverage of the library code (lines, functions, branches in %), the coverage job fails below them
+  COVERAGE_MIN_LINES: "95"
+  COVERAGE_MIN_FUNCTIONS: "95"
+  COVERAGE_MIN_BRANCHES: "90"
+
+jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install clang-format==${{ env.CLANG_FORMAT_VERSION }}
+      - run: clang-format --dry-run --Werror $(git ls-files '*.hpp' '*.cpp' '*.mpp')
+
+  version:
+    name: version is the same everywhere
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # tools/update_version.py with the version of CMakeLists.txt must not change anything (config.hpp, Doxyfile,
+      # README.md, CHANGELOG.md section)
+      - run: python3 tools/update_version.py "$(sed -nE 's/^\s*VERSION ([0-9]+\.[0-9]+\.[0-9]+)\s*$/\1/p' CMakeLists.txt | head -1)" --keep-date
+      - name: Check
+        run: git diff --exit-code || (echo "::error::run tools/update_version.py vX.Y.Z and commit the changes" && exit 1)
+
+  build:
+    name: ${{ matrix.name }} c++${{ matrix.std }}${{ matrix.shared == 'ON' && ' shared' || '' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        std: [17, 20, 23]
+        name: [gcc, clang, apple-clang, msvc, clang-cl]
+        shared: ["OFF"]
+        include:
+          - { name: gcc,         os: ubuntu-24.04,   cc: gcc-14,   cxx: g++-14 }
+          - { name: clang,       os: ubuntu-24.04,   cc: clang-18, cxx: clang++-18 }
+          - { name: apple-clang, os: macos-latest,   cc: clang,    cxx: clang++ }
+          - { name: msvc,        os: windows-latest, cc: cl,       cxx: cl }
+          - { name: clang-cl,    os: windows-latest, cc: clang-cl, cxx: clang-cl }
+          # shared PCRE2 (DLLs next to the tests on Windows)
+          - { name: gcc,  os: ubuntu-24.04,   cc: gcc-14, cxx: g++-14, std: 20, shared: "ON" }
+          - { name: msvc, os: windows-latest, cc: cl,     cxx: cl,     std: 20, shared: "ON" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      # the STL of the newest Visual Studio requires the newest Clang (e.g. STL1000: expected Clang 22 or newer)
+      - name: Update LLVM
+        if: matrix.name == 'clang-cl'
+        run: |
+          choco upgrade llvm -y --no-progress
+          clang-cl --version
+      - name: Install Ninja
+        if: runner.os != 'Windows'
+        run: ${{ runner.os == 'macOS' && 'brew install ninja' || 'sudo apt-get update && sudo apt-get install -y ninja-build g++-14' }}
+      - uses: actions/cache@v4
+        with:
+          path: third_party
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/third_party.cmake', 'cmake/get_cpm.cmake') }}
+      - name: Configure
+        run: >
+          cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_SHARED_LIBS=${{ matrix.shared }}
+      - run: cmake --build build --config Debug
+      - run: ctest --test-dir build -C Debug --output-on-failure
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+
+  modules:
+    name: modules ${{ matrix.name }} c++${{ matrix.std }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GCC is tested in the modules-gcc job (GCC 15 is not available on GitHub runners)
+          - { name: clang, os: ubuntu-24.04,   cc: clang-18, cxx: clang++-18, std: 20 }
+          - { name: clang, os: ubuntu-24.04,   cc: clang-18, cxx: clang++-18, std: 23 }
+          - { name: msvc,  os: windows-latest, cc: cl,       cxx: cl,        std: 20 }
+          - { name: msvc,  os: windows-latest, cc: cl,       cxx: cl,        std: 23 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Install tools
+        if: runner.os == 'Linux'
+        # clang-scan-deps finds the modules of the sources
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang-tools-18
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPCRE2CPP_BUILD_MODULES=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
+          -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  modules-gcc:
+    name: modules gcc-15 c++20
+    runs-on: ubuntu-24.04
+    container: gcc:15
+    env:
+      CMAKE_VERSION: "3.31.6"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and Ninja
+        run: |
+          apt-get update && apt-get install -y ninja-build
+          curl -sSL https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz | tar -xz -C /opt
+          echo "/opt/cmake-${CMAKE_VERSION}-linux-x86_64/bin" >> $GITHUB_PATH
+      # Release: without optimizations {fmt} uses #pragma GCC optimize, which GCC cannot write to a module (GCC bug 108080)
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCRE2CPP_BUILD_MODULES=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
+          -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=20
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  module-interface:
+    name: module interface is up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-format==${{ env.CLANG_FORMAT_VERSION }}
+      # the configuration downloads mstd, fmt and PCRE2, the generator reads their headers
+      - run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+      - run: python3 tools/modules/generate_module.py clang++-18
+      - name: Check
+        run: git diff --exit-code src/module || (echo "::error::run tools/modules/generate_module.py and commit src/module" && exit 1)
+
+  install:
+    name: install test (${{ matrix.modules == 'ON' && 'with modules' || 'headers' }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: ["OFF", "ON"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang-tools-18
+      # bash: works also when the executable bit of the script was lost (e.g. commits from Windows)
+      - run: >
+          bash ./install_test.sh -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_STANDARD=20
+          -DPCRE2CPP_BUILD_MODULES=${{ matrix.modules }}
+
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-tidy==${{ env.CLANG_TIDY_VERSION }}
+      # clang-tidy runs while building the tests (every variant) and pcre2cpp_header_check (every header on its own)
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_CLANG_TIDY=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
+      - run: clang-tidy --version
+      - run: cmake --build build
+      - run: cmake --build build --target pcre2cpp_header_check
+
+  sanitizers:
+    name: sanitizers (${{ matrix.cxx }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: gcc-14,   cxx: g++-14 }
+          - { cc: clang-18, cxx: clang++-18 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14 libclang-rt-18-dev
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_SANITIZERS=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libclang-rt-18-dev
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_FUZZERS=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
+      - run: cmake --build build --target fuzz_regex
+      - name: Fuzz (2 minutes)
+        working-directory: build/tests
+        run: ./fuzz_regex -max_total_time=120 -max_len=256 -print_final_stats=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: build/tests/crash-*
+
+  benchmarks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_TESTS=OFF -DPCRE2CPP_BUILD_EXAMPLES=OFF -DPCRE2CPP_BUILD_BENCHMARKS=ON
+      - run: cmake --build build --target pcre2cpp-benchmarks
+      # shared runners are noisy, results are only for orientation (compare locally for real numbers)
+      - run: ./build/benchmarks/pcre2cpp-benchmarks --benchmark_min_time=0.05s --benchmark_out=benchmarks.json --benchmark_out_format=json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: benchmarks.json
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build llvm-18 libclang-rt-18-dev
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_COVERAGE=ON
+      - run: cmake --build build --target coverage_report_pcre2cpp-tests
+      - name: Check coverage
+        run: python3 tools/coverage/check_coverage.py build ${{ env.COVERAGE_MIN_LINES }} ${{ env.COVERAGE_MIN_FUNCTIONS }} ${{ env.COVERAGE_MIN_BRANCHES }} >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: build/coverage_report
+
+  docs:
+    name: documentation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ssciwr/doxygen-install@v1
+        with:
+          version: "1.16.1"
+      - run: sudo apt-get update && sudo apt-get install -y graphviz
+      # doxygen creates only the last folder of OUTPUT_DIRECTORY; every warning is an error
+      - run: mkdir -p build/docs && (cat Doxyfile; echo "WARN_AS_ERROR = FAIL_ON_WARNINGS") | doxygen -

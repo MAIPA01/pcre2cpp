@@ -57,7 +57,7 @@ BraceWrapping:
   SplitEmptyRecord: false
   SplitEmptyNamespace: false
 BracedInitializerIndentWidth: 4
-BreakAdjacentStringLiterals: false
+BreakAdjacentStringLiterals: true
 BreakAfterAttributes: Never
 BreakAfterOpenBracketBracedList: false
 BreakAfterOpenBracketFunction: false
@@ -80,7 +80,7 @@ BreakBinaryOperations: Never
 BreakConstructorInitializers: BeforeColon
 BreakFunctionDefinitionParameters: false
 BreakInheritanceList: AfterComma
-BreakStringLiterals: true
+BreakStringLiterals: false
 BreakTemplateDeclarations: Yes
 ColumnLimit: 130
 CompactNamespaces: false
@@ -98,12 +98,12 @@ IndentCaseLabels: false
 IndentExportBlock: true
 IndentExternBlock: Indent
 IndentGotoLabels: false
-IndentPPDirectives: BeforeHash
+IndentPPDirectives: None
 IndentRequiresClause: false
 IndentWidth: 4
 IndentWrappedFunctionNames: true
 InsertBraces: true
-InsertNewlineAtEOF: false
+InsertNewlineAtEOF: true
 InsertTrailingCommas: None
 IntegerLiteralSeparator:
   Binary: 4
