@@ -28,6 +28,12 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "installDir": "${sourceDir}/install/${presetName}",
+	  "vendor": {
+		"microsoft.com/VisualStudioSettings/CMake/1.0": {
+		  "enableMicrosoftCodeAnalysis": false,
+		  "enableClangTidyCodeAnalysis": true
+		}
+	  },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
@@ -67,6 +73,11 @@
     {
       "name": "x64",
       "hidden": true,
+	  "vendor": {
+		"microsoft.com/VisualStudioSettings/CMake/1.0": {
+			"intelliSenseMode": "windows-clang-x64"
+		}
+	},
       "architecture": {
         "value": "x64",
         "strategy": "external"
@@ -75,6 +86,11 @@
     {
       "name": "x86",
       "hidden": true,
+	  "vendor": {
+		"microsoft.com/VisualStudioSettings/CMake/1.0": {
+			"intelliSenseMode": "windows-clang-x86"
+		}
+	},
       "architecture": {
         "value": "x86",
         "strategy": "external"
