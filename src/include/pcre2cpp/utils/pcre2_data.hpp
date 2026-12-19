@@ -22,6 +22,12 @@
 
 #include <pcre2.h>
 
+// clang-format off
+#if !defined(PCRE2_MAJOR) || !defined(PCRE2_MINOR) || PCRE2_MAJOR < 10 || (PCRE2_MAJOR == 10 && PCRE2_MINOR < 47)
+	#error "pcre2cpp requires PCRE2 10.47 or newer"
+#endif
+// clang-format on
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -108,6 +114,14 @@ namespace pcre2cpp::utils {
 		using match_data_type					= pcre2_match_data_##WIDTH;                                                      \
 		/** @brief Match context. */                                                                                             \
 		using match_ctx_type					= pcre2_match_context_##WIDTH;                                                   \
+		/** @brief Data of a callout during a match. */                                                                          \
+		using callout_block_type				= pcre2_callout_block_##WIDTH;                                                   \
+		/** @brief Data of a callout of a compiled pattern (pcre2_callout_enumerate). */                                         \
+		using callout_enumerate_block_type		= pcre2_callout_enumerate_block_##WIDTH;                                         \
+		/** @brief Data of a callout of a substitution. */                                                                       \
+		using substitute_callout_block_type		= pcre2_substitute_callout_block_##WIDTH;                                        \
+		/** @brief JIT stack. */                                                                                                 \
+		using jit_stack_type					= pcre2_jit_stack_##WIDTH;                                                       \
 		/** @brief Pointer to a PCRE2 string. */                                                                                 \
 		using sptr_type							= PCRE2_SPTR##WIDTH;                                                             \
 		/** @brief Code unit of PCRE2. */                                                                                        \
@@ -169,6 +183,181 @@ namespace pcre2cpp::utils {
 		/** @brief pcre2_pattern_info. */                                                                                        \
 		static int get_info(const code_type* const code, const uint32_t what, void* const where) noexcept {                      \
 			return pcre2_pattern_info_##WIDTH(code, what, where);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_code_copy. */                                                                                           \
+		static code_type* code_copy(const code_type* const code) noexcept { return pcre2_code_copy_##WIDTH(code); }              \
+                                                                                                                                 \
+		/** @brief pcre2_match_data_create. */                                                                                   \
+		static match_data_type* match_data_create(const uint32_t pairs, general_ctx_type* const context) noexcept {              \
+			return pcre2_match_data_create_##WIDTH(pairs, context);                                                              \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_dfa_match. */                                                                                           \
+		static int dfa_match(const code_type* const code, const sptr_type subject, const size_t length,                          \
+		  const size_t start_offset, const uint32_t options, match_data_type* const match_data, match_ctx_type* const context,   \
+		  int* const workspace, const size_t workspace_size) noexcept {                                                          \
+			return pcre2_dfa_match_##WIDTH(code, subject, length, start_offset, options, match_data, context, workspace,         \
+			  workspace_size);                                                                                                   \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_substitute. */                                                                                          \
+		static int substitute(const code_type* const code, const sptr_type subject, const size_t length,                         \
+		  const size_t start_offset, const uint32_t options, match_data_type* const match_data, match_ctx_type* const context,   \
+		  const sptr_type replacement, const size_t replacement_length, uchar_type* const buffer,                                \
+		  size_t* const buffer_length) noexcept {                                                                                \
+			return pcre2_substitute_##WIDTH(code, subject, length, start_offset, options, match_data, context, replacement,      \
+			  replacement_length, buffer, buffer_length);                                                                        \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_callout_enumerate. */                                                                                   \
+		static int callout_enumerate(const code_type* const code, int (*const callback)(callout_enumerate_block_type*, void*),   \
+		  void* const data) noexcept {                                                                                           \
+			return pcre2_callout_enumerate_##WIDTH(code, callback, data);                                                        \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_config. */                                                                                              \
+		static int config(const uint32_t what, void* const where) noexcept { return pcre2_config_##WIDTH(what, where); }         \
+                                                                                                                                 \
+		/** @brief pcre2_compile_context_create. */                                                                              \
+		static compile_ctx_type* compile_context_create(general_ctx_type* const context) noexcept {                              \
+			return pcre2_compile_context_create_##WIDTH(context);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_compile_context_free. */                                                                                \
+		static void compile_context_free(compile_ctx_type* const context) noexcept {                                             \
+			pcre2_compile_context_free_##WIDTH(context);                                                                         \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_newline. */                                                                                         \
+		static int set_newline(compile_ctx_type* const context, const uint32_t value) noexcept {                                 \
+			return pcre2_set_newline_##WIDTH(context, value);                                                                    \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_bsr. */                                                                                             \
+		static int set_bsr(compile_ctx_type* const context, const uint32_t value) noexcept {                                     \
+			return pcre2_set_bsr_##WIDTH(context, value);                                                                        \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_max_pattern_length. */                                                                              \
+		static int set_max_pattern_length(compile_ctx_type* const context, const size_t value) noexcept {                        \
+			return pcre2_set_max_pattern_length_##WIDTH(context, value);                                                         \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_max_pattern_compiled_length. */                                                                     \
+		static int set_max_pattern_compiled_length(compile_ctx_type* const context, const size_t value) noexcept {               \
+			return pcre2_set_max_pattern_compiled_length_##WIDTH(context, value);                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_max_varlookbehind. */                                                                               \
+		static int set_max_varlookbehind(compile_ctx_type* const context, const uint32_t value) noexcept {                       \
+			return pcre2_set_max_varlookbehind_##WIDTH(context, value);                                                          \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_parens_nest_limit. */                                                                               \
+		static int set_parens_nest_limit(compile_ctx_type* const context, const uint32_t value) noexcept {                       \
+			return pcre2_set_parens_nest_limit_##WIDTH(context, value);                                                          \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_compile_extra_options. */                                                                           \
+		static int set_compile_extra_options(compile_ctx_type* const context, const uint32_t value) noexcept {                   \
+			return pcre2_set_compile_extra_options_##WIDTH(context, value);                                                      \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_optimize. */                                                                                        \
+		static int set_optimize(compile_ctx_type* const context, const uint32_t value) noexcept {                                \
+			return pcre2_set_optimize_##WIDTH(context, value);                                                                   \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_compile_recursion_guard. */                                                                         \
+		static int set_compile_recursion_guard(compile_ctx_type* const context, int (*const guard)(uint32_t, void*),             \
+		  void* const data) noexcept {                                                                                           \
+			return pcre2_set_compile_recursion_guard_##WIDTH(context, guard, data);                                              \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_match_context_create. */                                                                                \
+		static match_ctx_type* match_context_create(general_ctx_type* const context) noexcept {                                  \
+			return pcre2_match_context_create_##WIDTH(context);                                                                  \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_match_context_free. */                                                                                  \
+		static void match_context_free(match_ctx_type* const context) noexcept { pcre2_match_context_free_##WIDTH(context); }    \
+                                                                                                                                 \
+		/** @brief pcre2_set_match_limit. */                                                                                     \
+		static int set_match_limit(match_ctx_type* const context, const uint32_t value) noexcept {                               \
+			return pcre2_set_match_limit_##WIDTH(context, value);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_depth_limit. */                                                                                     \
+		static int set_depth_limit(match_ctx_type* const context, const uint32_t value) noexcept {                               \
+			return pcre2_set_depth_limit_##WIDTH(context, value);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_heap_limit. */                                                                                      \
+		static int set_heap_limit(match_ctx_type* const context, const uint32_t value) noexcept {                                \
+			return pcre2_set_heap_limit_##WIDTH(context, value);                                                                 \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_offset_limit. */                                                                                    \
+		static int set_offset_limit(match_ctx_type* const context, const size_t value) noexcept {                                \
+			return pcre2_set_offset_limit_##WIDTH(context, value);                                                               \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_callout. */                                                                                         \
+		static int set_callout(match_ctx_type* const context, int (*const callout)(callout_block_type*, void*),                  \
+		  void* const data) noexcept {                                                                                           \
+			return pcre2_set_callout_##WIDTH(context, callout, data);                                                            \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_substitute_callout. */                                                                              \
+		static int set_substitute_callout(match_ctx_type* const context,                                                         \
+		  int (*const callout)(substitute_callout_block_type*, void*), void* const data) noexcept {                              \
+			return pcre2_set_substitute_callout_##WIDTH(context, callout, data);                                                 \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_substitute_case_callout. */                                                                         \
+		static int set_substitute_case_callout(match_ctx_type* const context,                                                    \
+		  size_t (*const callout)(sptr_type, size_t, uchar_type*, size_t, int, void*), void* const data) noexcept {              \
+			return pcre2_set_substitute_case_callout_##WIDTH(context, callout, data);                                            \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_jit_compile. */                                                                                         \
+		static int jit_compile(code_type* const code, const uint32_t options) noexcept {                                         \
+			return pcre2_jit_compile_##WIDTH(code, options);                                                                     \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_jit_stack_create. */                                                                                    \
+		static jit_stack_type* jit_stack_create(const size_t start_size, const size_t max_size,                                  \
+		  general_ctx_type* const context) noexcept {                                                                            \
+			return pcre2_jit_stack_create_##WIDTH(start_size, max_size, context);                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_jit_stack_free. */                                                                                      \
+		static void jit_stack_free(jit_stack_type* const stack) noexcept { pcre2_jit_stack_free_##WIDTH(stack); }                \
+                                                                                                                                 \
+		/** @brief pcre2_jit_stack_assign. */                                                                                    \
+		static void jit_stack_assign(match_ctx_type* const context, jit_stack_type* const stack) noexcept {                      \
+			pcre2_jit_stack_assign_##WIDTH(context, nullptr, stack);                                                             \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_serialize_encode. */                                                                                    \
+		static int32_t serialize_encode(const code_type** const codes, const int32_t count, uint8_t** const bytes,               \
+		  size_t* const size, general_ctx_type* const context) noexcept {                                                        \
+			return pcre2_serialize_encode_##WIDTH(codes, count, bytes, size, context);                                           \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_serialize_decode. */                                                                                    \
+		static int32_t serialize_decode(code_type** const codes, const int32_t count, const uint8_t* const bytes,                \
+		  general_ctx_type* const context) noexcept {                                                                            \
+			return pcre2_serialize_decode_##WIDTH(codes, count, bytes, context);                                                 \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_serialize_free. */                                                                                      \
+		static void serialize_free(uint8_t* const bytes) noexcept { pcre2_serialize_free_##WIDTH(bytes); }                       \
+                                                                                                                                 \
+		/** @brief pcre2_serialize_get_number_of_codes. */                                                                       \
+		static int32_t serialize_get_number_of_codes(const uint8_t* const bytes) noexcept {                                      \
+			return pcre2_serialize_get_number_of_codes_##WIDTH(bytes);                                                           \
 		}                                                                                                                        \
 	}
 	// NOLINTEND(bugprone-macro-parentheses)

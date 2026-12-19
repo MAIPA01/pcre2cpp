@@ -1,5 +1,6 @@
 // pcre2cpp compared with the C API of PCRE2 (the cost of the wrapper) and with std::regex: every benchmark
-// BM_<operation>_pcre2cpp has a BM_<operation>_pcre2 and BM_<operation>_std_regex doing the same work.
+// BM_<operation>_pcre2cpp has a BM_<operation>_pcre2 and BM_<operation>_std_regex doing the same work (and JIT and DFA
+// variants of matching). Finding all matches of a long text is in match_all_benchmarks.cpp.
 #include <pcre2cpp/pcre2cpp.hpp>
 
 #include <benchmark/benchmark.h>
@@ -91,6 +92,18 @@ namespace {
 	void BM_match_pcre2cpp(benchmark::State& state) {
 		const pcre2cpp::regex expression(Pattern);
 			for (auto _ : state) { benchmark::DoNotOptimize(expression.match(Subject)); }
+	}
+
+	void BM_match_pcre2cpp_jit(benchmark::State& state) {
+		pcre2cpp::regex expression(Pattern);
+		static_cast<void>(expression.jit_compile());
+			for (auto _ : state) { benchmark::DoNotOptimize(expression.match(Subject)); }
+	}
+
+	void BM_match_dfa_pcre2cpp(benchmark::State& state) {
+		const pcre2cpp::regex expression(Pattern);
+		pcre2cpp::dfa_match_result result;
+			for (auto _ : state) { benchmark::DoNotOptimize(expression.dfa_match(Subject, result)); }
 	}
 
 #pragma endregion
@@ -198,6 +211,8 @@ BENCHMARK(BM_compile_pcre2cpp);
 BENCHMARK(BM_match_std_regex);
 BENCHMARK(BM_match_pcre2);
 BENCHMARK(BM_match_pcre2cpp);
+BENCHMARK(BM_match_pcre2cpp_jit);
+BENCHMARK(BM_match_dfa_pcre2cpp);
 BENCHMARK(BM_match_groups_std_regex);
 BENCHMARK(BM_match_groups_pcre2);
 BENCHMARK(BM_match_groups_pcre2cpp);

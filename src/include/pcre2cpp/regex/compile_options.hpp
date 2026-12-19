@@ -49,6 +49,8 @@ namespace pcre2cpp {
 		AltBSUX			  = PCRE2_ALT_BSUX,
 		/// @brief Alternative handling of ^ in multiline mode
 		AltCircumflex	  = PCRE2_ALT_CIRCUMFLEX,
+		/// @brief Extended character classes (?[...]) with the syntax of Perl inside [...] (UTS#18 operators)
+		AltExtendedClass  = PCRE2_ALT_EXTENDED_CLASS,
 		/// @brief Process backslashes in verb names
 		AltVerbNames	  = PCRE2_ALT_VERBNAMES,
 		/// @brief Compile automatic callouts
@@ -65,6 +67,8 @@ namespace pcre2cpp {
 		EndAnchored		  = PCRE2_ENDANCHORED,
 		/// @brief Ignore white space and # comments
 		Extended		  = PCRE2_EXTENDED,
+		/// @brief Like Extended, also ignores spaces and tabs inside character classes
+		ExtendedMore	  = PCRE2_EXTENDED_MORE,
 		/// @brief Force matching to be before newline
 		FirstLine		  = PCRE2_FIRSTLINE,
 		/// @brief Pattern characters are all literal
@@ -111,6 +115,64 @@ namespace pcre2cpp {
 	 * @return set of both options
 	 */
 	[[nodiscard]] constexpr compile_options operator|(const compile_options_bits opt0, const compile_options_bits opt1) noexcept {
+		return mstd::operator|(opt0, opt1);
+	}
+
+	/**
+	 * @brief Extra options of a pattern (PCRE2_EXTRA_* compile options), combined into extra_compile_options with
+	 * operator|.
+	 * @details They are set in a compile_context (compile_context::set_extra_options), not with compile_options.
+	 */
+	enum class extra_compile_options_bits : uint32_t {
+		/// @brief No options set (default)
+		None				  = 0u,
+		/// @brief Allow surrogate escapes (\\x{d800} ... \\x{dfff}) in UTF-8 and UTF-32 patterns
+		AllowSurrogateEscapes = PCRE2_EXTRA_ALLOW_SURROGATE_ESCAPES,
+		/// @brief Treat an unrecognized escape sequence as the literal character
+		BadEscapeIsLiteral	  = PCRE2_EXTRA_BAD_ESCAPE_IS_LITERAL,
+		/// @brief The pattern matches only whole words (like \\b(?:pattern)\\b)
+		MatchWord			  = PCRE2_EXTRA_MATCH_WORD,
+		/// @brief The pattern matches only whole lines (like ^(?:pattern)$)
+		MatchLine			  = PCRE2_EXTRA_MATCH_LINE,
+		/// @brief Interpret \\r in the pattern as \\n
+		EscapedCrIsLf		  = PCRE2_EXTRA_ESCAPED_CR_IS_LF,
+		/// @brief Alternative handling of \\u, \\U and \\x of ECMAScript 6 (\\u{hhh..})
+		AltBSUX				  = PCRE2_EXTRA_ALT_BSUX,
+		/// @brief Allow \\K in lookarounds
+		AllowLookaroundBSK	  = PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK,
+		/// @brief Caseless matching does not mix ASCII and non-ASCII characters (e.g. k and the Kelvin sign)
+		CaselessRestrict	  = PCRE2_EXTRA_CASELESS_RESTRICT,
+		/// @brief \\d matches only ASCII digits when UCP is set
+		AsciiBSD			  = PCRE2_EXTRA_ASCII_BSD,
+		/// @brief \\s matches only ASCII white space when UCP is set
+		AsciiBSS			  = PCRE2_EXTRA_ASCII_BSS,
+		/// @brief \\w matches only ASCII word characters when UCP is set
+		AsciiBSW			  = PCRE2_EXTRA_ASCII_BSW,
+		/// @brief POSIX classes ([:alpha:] etc.) match only ASCII characters when UCP is set
+		AsciiPosix			  = PCRE2_EXTRA_ASCII_POSIX,
+		/// @brief [:digit:] and [:xdigit:] match only ASCII digits when UCP is set
+		AsciiDigit			  = PCRE2_EXTRA_ASCII_DIGIT,
+		/// @brief Octal escapes of Python (\\ddd is octal, never a back reference)
+		PythonOctal			  = PCRE2_EXTRA_PYTHON_OCTAL,
+		/// @brief Lock out \0 as an octal escape (only \\o{...})
+		NoBS0				  = PCRE2_EXTRA_NO_BS0,
+		/// @brief Lock out callouts in the pattern (compile error)
+		NeverCallout		  = PCRE2_EXTRA_NEVER_CALLOUT,
+		/// @brief Turkish and Azeri casing of i and I (requires UTF or UCP)
+		TurkishCasing		  = PCRE2_EXTRA_TURKISH_CASING
+	};
+
+	/// @brief Set of extra compile options (mstd::flags of extra_compile_options_bits).
+	using extra_compile_options = mstd::flags<extra_compile_options_bits>;
+
+	/**
+	 * @brief Combines two extra compile options.
+	 * @param opt0 first option
+	 * @param opt1 second option
+	 * @return set of both options
+	 */
+	[[nodiscard]] constexpr extra_compile_options operator|(const extra_compile_options_bits opt0,
+	  const extra_compile_options_bits opt1) noexcept {
 		return mstd::operator|(opt0, opt1);
 	}
 } // namespace pcre2cpp

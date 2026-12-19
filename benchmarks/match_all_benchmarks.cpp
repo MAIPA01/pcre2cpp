@@ -1,0 +1,152 @@
+// Finding all matches of a long text: match_all (owning results), match_all_views (views of the text), for_each_match
+// (no allocations) and the C API of PCRE2, with and without JIT. Every benchmark keeps the values of the matches and of
+// their groups (strings for match_all, string views for the others).
+#include <pcre2cpp/pcre2cpp.hpp>
+
+#include <benchmark/benchmark.h>
+
+#include <pcre2.h>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+	/// @brief Text with many short matches: words and e-mail addresses.
+	[[nodiscard]] const std::string& long_text() {
+		static const std::string Text = []() -> std::string {
+			std::string text;
+				for (int i = 0; i != 500; ++i) {
+					text += "Lorem ipsum dolor sit amet, user" + std::to_string(i) + "@example" + std::to_string(i % 7) +
+							".com consectetur adipiscing elit. ";
+				}
+			return text;
+		}();
+		return Text;
+	}
+
+	/// @brief Words: many matches without groups.
+	constexpr std::string_view WordPattern	= R"(\w+)";
+	/// @brief E-mail addresses: fewer matches with 3 groups.
+	constexpr std::string_view EmailPattern = R"((\w+)@(\w+)\.(\w+))";
+
+	/// @brief Pattern of the benchmark (0: words, 1: e-mails).
+	[[nodiscard]] std::string_view pattern_of(const benchmark::State& state) {
+		return state.range(0) == 0 ? WordPattern : EmailPattern;
+	}
+
+	/// @brief Compiled pattern of the C API of PCRE2 (optionally with JIT).
+	class pcre2_pattern {
+		pcre2_code_8* _code				= nullptr;
+		pcre2_match_data_8* _match_data = nullptr;
+
+	public:
+		pcre2_pattern(const std::string_view pattern, const bool jit) {
+			int error_code			= 0;
+			PCRE2_SIZE error_offset = 0;
+			_code = pcre2_compile_8(reinterpret_cast<PCRE2_SPTR8>(pattern.data()), pattern.size(), 0, &error_code, &error_offset,
+			  nullptr);
+				if (jit) { pcre2_jit_compile_8(_code, PCRE2_JIT_COMPLETE); }
+			_match_data = pcre2_match_data_create_from_pattern_8(_code, nullptr);
+		}
+
+		pcre2_pattern(const pcre2_pattern&)			   = delete;
+		pcre2_pattern(pcre2_pattern&&)				   = delete;
+		pcre2_pattern& operator=(const pcre2_pattern&) = delete;
+		pcre2_pattern& operator=(pcre2_pattern&&)	   = delete;
+
+		~pcre2_pattern() {
+			pcre2_match_data_free_8(_match_data);
+			pcre2_code_free_8(_code);
+		}
+
+		/// @brief All matches with their groups as string views (no empty matches in these patterns).
+		[[nodiscard]] std::vector<std::string_view> match_all(const std::string_view text) const {
+			std::vector<std::string_view> values;
+			size_t offset = 0;
+				while (pcre2_match_8(_code, reinterpret_cast<PCRE2_SPTR8>(text.data()), text.size(), offset, 0, _match_data,
+						 nullptr) > 0) {
+					const size_t* const ovector = pcre2_get_ovector_pointer_8(_match_data);
+					const uint32_t count		= pcre2_get_ovector_count_8(_match_data);
+						for (uint32_t i = 0; i != count; ++i) {
+							values.push_back(text.substr(ovector[2 * i], ovector[(2 * i) + 1] - ovector[2 * i]));
+						}
+					offset = ovector[1];
+				}
+			return values;
+		}
+	};
+
+	/// @brief Regex of the benchmark (optionally with JIT).
+	[[nodiscard]] pcre2cpp::regex make_regex(const benchmark::State& state, const bool jit) {
+		pcre2cpp::regex expression(pattern_of(state));
+			if (jit) { static_cast<void>(expression.jit_compile()); }
+		return expression;
+	}
+
+	void BM_find_all_pcre2(benchmark::State& state, const bool jit) {
+		const pcre2_pattern pattern(pattern_of(state), jit);
+		const std::string_view text = long_text();
+			for (auto _ : state) {
+				std::vector<std::string_view> values = pattern.match_all(text);
+				benchmark::DoNotOptimize(values);
+			}
+	}
+
+	void BM_find_all_match_all(benchmark::State& state, const bool jit) {
+		const pcre2cpp::regex expression = make_regex(state, jit);
+		const std::string_view text		 = long_text();
+			for (auto _ : state) {
+				std::vector<pcre2cpp::match_result> results;
+				expression.match_all(text, results);
+				benchmark::DoNotOptimize(results);
+			}
+	}
+
+	void BM_find_all_match_all_views(benchmark::State& state, const bool jit) {
+		const pcre2cpp::regex expression = make_regex(state, jit);
+		const std::string_view text		 = long_text();
+			for (auto _ : state) {
+				pcre2cpp::match_views views = expression.match_all_views(text);
+				benchmark::DoNotOptimize(views);
+			}
+	}
+
+	void BM_find_all_for_each_match(benchmark::State& state, const bool jit) {
+		const pcre2cpp::regex expression = make_regex(state, jit);
+		const std::string_view text		 = long_text();
+			for (auto _ : state) {
+				size_t size = 0;
+				expression.for_each_match(text, [&size](const pcre2cpp::match_view& view) -> void {
+					size += view.get_result_value().size();
+						for (size_t i = 0; i != view.get_sub_results_count(); ++i) {
+							size += view.get_sub_result_value(i).size();
+						}
+				});
+				benchmark::DoNotOptimize(size);
+			}
+	}
+
+	void BM_substitute_all(benchmark::State& state, const bool jit) {
+		const pcre2cpp::regex expression = make_regex(state, jit);
+		const std::string_view text		 = long_text();
+			for (auto _ : state) {
+				pcre2cpp::substitute_result result =
+				  expression.substitute(text, "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
+				benchmark::DoNotOptimize(result);
+			}
+	}
+} // namespace
+
+// range 0: words (many matches without groups), 1: e-mail addresses (3 groups)
+BENCHMARK_CAPTURE(BM_find_all_pcre2, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_match_all, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_match_all_views, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_for_each_match, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_pcre2, jit, true)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_match_all, jit, true)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_match_all_views, jit, true)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_for_each_match, jit, true)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_substitute_all, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_substitute_all, jit, true)->Arg(0)->Arg(1);

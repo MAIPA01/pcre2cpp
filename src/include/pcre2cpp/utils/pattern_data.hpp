@@ -18,6 +18,7 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <pcre2cpp/regex/compile_context.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
@@ -26,6 +27,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#if _PCRE2CPP_HAS_TRY_CATCH
+#include <exception>
+#endif
 
 /**
  * @defgroup pcre2cpp_utils_pattern_data pattern_data
@@ -105,25 +109,73 @@ namespace pcre2cpp::utils {
 				}
 		}
 
-	public:
-		/**
-		 * @brief Compiles a pattern.
-		 * @param pattern pattern
-		 * @param options PCRE2 compile options
-		 */
-		basic_pattern_data(const string_view_type pattern, const uint32_t options) {
-			using sptr_type														 = typename pcre2_data_type::sptr_type;
+		/// @brief Deleter of a compile context.
+		struct _compile_context_deleter {
+			/// @brief Frees the compile context.
+			void operator()(typename pcre2_data_type::compile_ctx_type* const context) const noexcept {
+				pcre2_data_type::compile_context_free(context);
+			}
+		};
 
-			// PCRE2 accepts a null pointer only with the length 0 (an empty string_view can have nullptr)
-			static constexpr typename pcre2_data_type::string_char_type Empty[1] = {};
-			const auto* const data = pattern.data() != nullptr ? pattern.data() : Empty;
+		/// @brief Data of the recursion guard during compiling.
+		struct _recursion_guard_data {
+			/// @brief Recursion guard.
+			const compile_context::recursion_guard_function* guard = nullptr;
+#if _PCRE2CPP_HAS_TRY_CATCH
+			/// @brief Exception thrown by the recursion guard.
+			std::exception_ptr exception;
+#endif
+		};
 
-			_code.reset(pcre2_data_type::compile(reinterpret_cast<sptr_type>(data), pattern.size(), options, &_error_code,
-			  &_error_offset, nullptr));
-				if (_code == nullptr) { return; }
-			_error_code			 = 0;
-			_error_offset		 = 0;
+		/// @brief Recursion guard of PCRE2 (non-zero stops compiling), an exception is kept and stops compiling.
+		static int _recursion_guard(const uint32_t depth, void* const data) noexcept {
+			auto* const guard_data = static_cast<_recursion_guard_data*>(data);
+#if _PCRE2CPP_HAS_TRY_CATCH
+				try {
+					return (*guard_data->guard)(depth) ? 0 : 1;
+				}
+				catch (...) {
+					guard_data->exception = std::current_exception();
+					return 1;
+				}
+#else
+			return (*guard_data->guard)(depth) ? 0 : 1;
+#endif
+		}
 
+		/// @brief Creates the PCRE2 compile context of the settings (nullptr when it could not be allocated).
+		[[nodiscard]] static std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter>
+		  _create_compile_context(const compile_context& settings, _recursion_guard_data& guard_data) noexcept {
+			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context(
+			  pcre2_data_type::compile_context_create(nullptr)
+			);
+				if (context == nullptr) { return context; }
+			auto* const ctx = context.get();
+				if (const auto value = settings.get_newline()) {
+					pcre2_data_type::set_newline(ctx, static_cast<uint32_t>(*value));
+				}
+				if (const auto value = settings.get_bsr()) { pcre2_data_type::set_bsr(ctx, static_cast<uint32_t>(*value)); }
+				if (const auto value = settings.get_max_pattern_length()) {
+					pcre2_data_type::set_max_pattern_length(ctx, *value);
+				}
+				if (const auto value = settings.get_max_pattern_compiled_length()) {
+					pcre2_data_type::set_max_pattern_compiled_length(ctx, *value);
+				}
+				if (const auto value = settings.get_max_varlookbehind()) { pcre2_data_type::set_max_varlookbehind(ctx, *value); }
+				if (const auto value = settings.get_parens_nest_limit()) { pcre2_data_type::set_parens_nest_limit(ctx, *value); }
+			pcre2_data_type::set_compile_extra_options(ctx, settings.get_extra_options().value());
+				for (const optimize_directive directive : settings.get_optimize_directives()) {
+					pcre2_data_type::set_optimize(ctx, static_cast<uint32_t>(directive));
+				}
+				if (settings.get_recursion_guard()) {
+					guard_data.guard = &settings.get_recursion_guard();
+					pcre2_data_type::set_compile_recursion_guard(ctx, &_recursion_guard, &guard_data);
+				}
+			return context;
+		}
+
+		/// @brief Reads the data of the compiled code (options, newline and named groups).
+		void _read_code_data() {
 			uint32_t all_options = 0;
 			uint32_t newline	 = 0;
 			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_ALLOPTIONS, &all_options);
@@ -132,6 +184,55 @@ namespace pcre2cpp::utils {
 			_crlf_is_newline = newline == PCRE2_NEWLINE_ANY || newline == PCRE2_NEWLINE_CRLF || newline == PCRE2_NEWLINE_ANYCRLF;
 
 			_read_named_sub_values();
+		}
+
+	public:
+		/**
+		 * @brief Compiles a pattern.
+		 * @param pattern pattern
+		 * @param options PCRE2 compile options
+		 * @param settings compile context (nullptr: the defaults of PCRE2)
+		 * @throws any exception thrown by the recursion guard of the compile context
+		 */
+		basic_pattern_data(const string_view_type pattern, const uint32_t options,
+		  const compile_context* const settings = nullptr) {
+			using sptr_type														 = typename pcre2_data_type::sptr_type;
+
+			// PCRE2 accepts a null pointer only with the length 0 (an empty string_view can have nullptr)
+			static constexpr typename pcre2_data_type::string_char_type Empty[1] = {};
+			const auto* const data = pattern.data() != nullptr ? pattern.data() : Empty;
+
+			_recursion_guard_data guard_data;
+			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context;
+				if (settings != nullptr) {
+					context = _create_compile_context(*settings, guard_data);
+						if (context == nullptr) {
+							_error_code = PCRE2_ERROR_HEAP_FAILED;
+							return;
+						}
+				}
+
+			_code.reset(pcre2_data_type::compile(reinterpret_cast<sptr_type>(data), pattern.size(), options, &_error_code,
+			  &_error_offset, context.get()));
+#if _PCRE2CPP_HAS_TRY_CATCH
+				if (guard_data.exception != nullptr) { std::rethrow_exception(guard_data.exception); }
+#endif
+				if (_code == nullptr) { return; }
+			_error_code	  = 0;
+			_error_offset = 0;
+			_read_code_data();
+		}
+
+		/**
+		 * @brief Takes a compiled pattern (a copy for JIT compiling or a deserialized pattern).
+		 * @param code compiled code of PCRE2 (owned by this object, nullptr is an invalid pattern with PCRE2_ERROR_NULL)
+		 */
+		explicit basic_pattern_data(code_type* const code) : _code(code) {
+				if (_code == nullptr) {
+					_error_code = PCRE2_ERROR_NULL;
+					return;
+				}
+			_read_code_data();
 		}
 
 		basic_pattern_data(const basic_pattern_data&)			 = delete;
@@ -160,6 +261,24 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns true when CR LF is a newline of the pattern.
 		[[nodiscard]] bool is_crlf_newline() const noexcept { return _crlf_is_newline; }
+
+		/**
+		 * @brief Compiles the pattern with JIT (before the object is shared).
+		 * @param options PCRE2 JIT options
+		 * @return 0 or the PCRE2 error code
+		 */
+		[[nodiscard]] int jit_compile(const uint32_t options) noexcept {
+				if (_code == nullptr) { return PCRE2_ERROR_NULL; }
+			return pcre2_data_type::jit_compile(_code.get(), options);
+		}
+
+		/// @brief Returns the size of the JIT code (0 without JIT).
+		[[nodiscard]] size_t get_jit_size() const noexcept {
+				if (_code == nullptr) { return 0; }
+			size_t size = 0;
+			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_JITSIZE, &size);
+			return size;
+		}
 	};
 } // namespace pcre2cpp::utils
 

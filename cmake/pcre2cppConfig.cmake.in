@@ -4,7 +4,7 @@ include(CMakeFindDependencyMacro)
 
 # mstd (finds fmt itself) and PCRE2: installed together with pcre2cpp or separately (PCRE2CPP_*_EXTERNAL)
 find_dependency(mstd @PCRE2CPP_MSTD_VERSION@ CONFIG)
-find_dependency(PCRE2 @PCRE2CPP_PCRE2_VERSION@ CONFIG)
+find_dependency(PCRE2 @PCRE2CPP_PCRE2_MIN_VERSION@ CONFIG)
 
 if(NOT TARGET pcre2cpp::pcre2cpp)
 	include(${CMAKE_CURRENT_LIST_DIR}/pcre2cppTargets.cmake)

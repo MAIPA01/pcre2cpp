@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.23...4.1)
 project(pcre2cpp
-	VERSION 2.0.0
+	VERSION 2.1.0
 	DESCRIPTION "C++ wrapper of the PCRE2 library"
 	HOMEPAGE_URL "https://github.com/MAIPA01/pcre2cpp"
 	LANGUAGES CXX
@@ -23,7 +23,8 @@ option(PCRE2CPP_INSTALL 						"Enables installation of this project" 											
 option(PCRE2CPP_INSTALL_TEST 					"Builds tests against installed pcre2cpp (CMAKE_PREFIX_PATH must point to it)" 			OFF)
 
 option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 2.1.2)" 			OFF)
-option(PCRE2CPP_PCRE2_EXTERNAL 					"Use an installed PCRE2 (find_package, tested and compatible version: 10.47)" 			OFF)
+option(PCRE2CPP_PCRE2_EXTERNAL 					"Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50)" 			OFF)
+option(PCRE2CPP_PCRE2_JIT 						"Build the downloaded PCRE2 with JIT support where the CPU supports it" 				ON)
 
 option(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE 		"Makes every assert of pcre2cpp (void)0 in release builds (NDEBUG)" 					OFF)
 option(PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS 	"Throws exceptions instead of asserts" 													OFF)

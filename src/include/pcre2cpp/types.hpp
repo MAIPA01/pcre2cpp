@@ -35,6 +35,8 @@ namespace pcre2cpp {
 
 		template<utf_type Utf>
 		class basic_pattern_data;
+		template<utf_type Utf>
+		class basic_match_context_data;
 	} // namespace utils
 
 #if _PCRE2CPP_HAS_EXCEPTIONS
@@ -44,6 +46,8 @@ namespace pcre2cpp {
 	class basic_regex_exception;
 	template<utf_type Utf>
 	class basic_match_result_exception;
+	template<utf_type Utf>
+	class basic_substitute_result_exception;
 #endif
 
 	template<utf_type Utf>
@@ -51,6 +55,23 @@ namespace pcre2cpp {
 	struct sub_match_value;
 	template<utf_type Utf>
 	class basic_match_result;
+	template<utf_type Utf>
+	class basic_match_view;
+	template<utf_type Utf>
+	class basic_match_views;
+	template<utf_type Utf>
+	class basic_dfa_match_result;
+	template<utf_type Utf>
+	class basic_substitute_result;
+	template<utf_type Utf>
+	class basic_callout_block;
+	template<utf_type Utf>
+	struct basic_callout_info;
+	template<utf_type Utf>
+	class basic_substitute_callout_block;
+	template<utf_type Utf>
+	class basic_match_context;
+	class compile_context;
 	template<utf_type Utf>
 	class basic_regex;
 } // namespace pcre2cpp

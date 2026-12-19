@@ -73,6 +73,53 @@ namespace pcre2cpp {
 	[[nodiscard]] constexpr match_options operator|(const match_options_bits opt0, const match_options_bits opt1) noexcept {
 		return mstd::operator|(opt0, opt1);
 	}
+	/**
+	 * @brief Options of a DFA match (basic_regex::dfa_match), combined into dfa_match_options with operator|.
+	 * @details The same values as match_options_bits (only the options accepted by pcre2_dfa_match) and the options of
+	 * the DFA algorithm.
+	 */
+	enum class dfa_match_options_bits : uint32_t {
+		/// @brief No options set (default)
+		None			   = 0u,
+		/// @brief Match only at the first position
+		Anchored		   = PCRE2_ANCHORED,
+		/// @brief On success, make a private subject copy
+		CopyMatchedSubject = PCRE2_COPY_MATCHED_SUBJECT,
+		/// @brief Pattern can match only at end of subject
+		EndAnchored		   = PCRE2_ENDANCHORED,
+		/// @brief Subject string is not the beginning of a line
+		NotBOL			   = PCRE2_NOTBOL,
+		/// @brief Subject string is not the end of a line
+		NotEOL			   = PCRE2_NOTEOL,
+		/// @brief An empty string is not a valid match
+		NotEmpty		   = PCRE2_NOTEMPTY,
+		/// @brief An empty string at the start of the subject is not a valid match
+		NotEmptyAtStart	   = PCRE2_NOTEMPTY_ATSTART,
+		/// @brief Do not check the subject for UTF validity (only relevant if compile_options_bits::UTF was set)
+		NoUTFCheck		   = PCRE2_NO_UTF_CHECK,
+		/// @brief Return match_error_codes::Partial for a partial match even if there is a full match
+		PartialHard		   = PCRE2_PARTIAL_HARD,
+		/// @brief Return match_error_codes::Partial for a partial match if no full matches are found
+		PartialSoft		   = PCRE2_PARTIAL_SOFT,
+		/// @brief Continue a partial match with more text (the workspace of the previous dfa_match of the same regex)
+		Restart			   = PCRE2_DFA_RESTART,
+		/// @brief Stop at the first (shortest) match
+		Shortest		   = PCRE2_DFA_SHORTEST
+	};
+
+	/// @brief Set of DFA match options (mstd::flags of dfa_match_options_bits).
+	using dfa_match_options = mstd::flags<dfa_match_options_bits>;
+
+	/**
+	 * @brief Combines two DFA match options.
+	 * @param opt0 first option
+	 * @param opt1 second option
+	 * @return set of both options
+	 */
+	[[nodiscard]] constexpr dfa_match_options operator|(const dfa_match_options_bits opt0,
+	  const dfa_match_options_bits opt1) noexcept {
+		return mstd::operator|(opt0, opt1);
+	}
 } // namespace pcre2cpp
 
 /// @}

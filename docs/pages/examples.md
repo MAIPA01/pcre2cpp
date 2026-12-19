@@ -62,3 +62,51 @@ u16regex and u32regex work like regex with their string types. (`examples/utf16_
 Checks a pattern and reads the error code of a failed match. (`examples/error_handling/main.cpp`)
 
 @include{lineno} error_handling/main.cpp
+
+## JIT compilation {#example_jit_compile}
+
+Compiles a pattern to machine code, matching becomes much faster. (`examples/jit_compile/main.cpp`)
+
+@include{lineno} jit_compile/main.cpp
+
+## Substitution {#example_substitute}
+
+Replaces the first or every match, with groups and extended replacements. (`examples/substitute/main.cpp`)
+
+@include{lineno} substitute/main.cpp
+
+## DFA match {#example_dfa_match}
+
+Finds every match at the first matching offset with the DFA algorithm. (`examples/dfa_match/main.cpp`)
+
+@include{lineno} dfa_match/main.cpp
+
+## Callouts {#example_callouts}
+
+Calls a function from the pattern during matching, the function can reject a match. (`examples/callouts/main.cpp`)
+
+@include{lineno} callouts/main.cpp
+
+## Match context {#example_match_context}
+
+Limits of matching (match, depth and heap limits). (`examples/match_context/main.cpp`)
+
+@include{lineno} match_context/main.cpp
+
+## Compile context {#example_compile_context}
+
+Newline, extra options and limits of compiling. (`examples/compile_context/main.cpp`)
+
+@include{lineno} compile_context/main.cpp
+
+## Serialization {#example_serialization}
+
+Saves compiled patterns as bytes and loads them without compiling. (`examples/serialization/main.cpp`)
+
+@include{lineno} serialization/main.cpp
+
+## Match views {#example_match_all_views}
+
+Finds all matches without copying the text: views and a function for every match. (`examples/match_all_views/main.cpp`)
+
+@include{lineno} match_all_views/main.cpp

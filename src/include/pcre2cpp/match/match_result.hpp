@@ -122,6 +122,7 @@ namespace pcre2cpp {
 
 	private:
 		friend class basic_regex<Utf>;
+		friend class basic_match_view<Utf>;
 
 		using _pattern_ptr = std::shared_ptr<const utils::basic_pattern_data<Utf>>;
 #if _PCRE2CPP_HAS_EXCEPTIONS

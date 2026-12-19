@@ -173,6 +173,12 @@ namespace pcre2cpp {
 		explicit basic_regex_exception(const _string_view_type message) : basic_pcre2cpp_exception<Utf>(message) {}
 
 		/**
+		 * @brief Exception with the message of a PCRE2 error code (e.g. of deserialization).
+		 * @param error_code PCRE2 error code
+		 */
+		explicit basic_regex_exception(const int error_code) : basic_pcre2cpp_exception<Utf>(error_code) {}
+
+		/**
 		 * @brief Exception with the message of a compile error.
 		 * @param error_code PCRE2 compile error code
 		 * @param error_offset offset of the error in the pattern
@@ -240,6 +246,49 @@ namespace pcre2cpp {
 #endif
 	/// @brief basic_match_result_exception for the default UTF type.
 	using match_result_exception = basic_match_result_exception<DefaultUtfType>;
+#pragma endregion
+
+#pragma region SUBSTITUTE_RESULT_EXCEPTION
+
+	/**
+	 * @brief Exception thrown by a substitute result: the error of the substitution (throw_error()).
+	 * @tparam Utf UTF type
+	 */
+	template<utf_type Utf>
+	class basic_substitute_result_exception : public basic_pcre2cpp_exception<Utf> {
+	private:
+		using _string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
+
+	public:
+		/**
+		 * @brief Exception with a message.
+		 * @param message error message
+		 */
+		explicit basic_substitute_result_exception(const _string_view_type message) : basic_pcre2cpp_exception<Utf>(message) {}
+
+		/**
+		 * @brief Exception with the message of a substitution error.
+		 * @param error_code PCRE2 error code
+		 */
+		explicit basic_substitute_result_exception(const int error_code) : basic_pcre2cpp_exception<Utf>(error_code) {}
+
+		using basic_pcre2cpp_exception<Utf>::get_error;
+	};
+
+#if _PCRE2CPP_HAS_UTF8
+	/// @brief basic_substitute_result_exception for UTF-8.
+	using u8substitute_result_exception = basic_substitute_result_exception<utf_type::Utf8>;
+#endif
+#if _PCRE2CPP_HAS_UTF16
+	/// @brief basic_substitute_result_exception for UTF-16.
+	using u16substitute_result_exception = basic_substitute_result_exception<utf_type::Utf16>;
+#endif
+#if _PCRE2CPP_HAS_UTF32
+	/// @brief basic_substitute_result_exception for UTF-32.
+	using u32substitute_result_exception = basic_substitute_result_exception<utf_type::Utf32>;
+#endif
+	/// @brief basic_substitute_result_exception for the default UTF type.
+	using substitute_result_exception = basic_substitute_result_exception<DefaultUtfType>;
 #pragma endregion
 #endif
 } // namespace pcre2cpp

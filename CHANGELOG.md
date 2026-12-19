@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.1.0
+
+Support of the rest of the PCRE2 API used by applications (JIT, substitution, contexts, DFA, callouts,
+serialization), every option of PCRE2 10.50 and faster finding of all matches. The API of 2.0.0 is unchanged (only
+additions), so the minor version was increased.
+
+### Added
+
+- JIT: `basic_regex::jit_compile(jit_options)` (modes `Complete`, `PartialSoft`, `PartialHard`), `is_jit_compiled()`
+  and `pcre2cpp::is_jit_available()`. The regex gets a new compiled pattern, so copies used by other threads are not
+  affected. The downloaded PCRE2 is built with JIT where SLJIT supports the CPU (`PCRE2CPP_PCRE2_JIT`, default `ON`).
+- Substitution: `basic_regex::substitute(text, replacement, offset, substitute_options, match_options)` returning
+  `basic_substitute_result` (new text, number of replacements, error code with its offset in the replacement,
+  `throw_error()` with `basic_substitute_result_exception`). Options: `Global`, `Extended`, `UnsetEmpty`,
+  `UnknownUnset`, `Literal`, `Matched`, `ReplacementOnly` (the output grows as needed).
+- Compile context: `compile_context` (newline `newline_type`, `\R` `bsr_type`, maximum pattern length and compiled
+  size, maximum variable lookbehind, parentheses nesting limit, extra options, optimization directives
+  `optimize_directive`, recursion guard) given to `basic_regex(pattern, options, context)` and `is_pattern_valid`.
+- Extra compile options `extra_compile_options_bits` (every `PCRE2_EXTRA_*` option of PCRE2 10.50).
+- Match context: `basic_match_context` (match, depth, heap and offset limits, JIT stack, callouts) set with
+  `basic_regex::set_match_context`. Every copy of a regex creates its own PCRE2 match context and JIT stack.
+- Callouts: `basic_match_context::set_callout` with `basic_callout_block` (groups, mark, positions, flags),
+  substitution callouts (`set_substitute_callout`, `basic_substitute_callout_block`), case callouts of extended
+  substitutions (`set_substitute_case_callout`, `substitute_case`) and `basic_regex::get_callouts()`
+  (`basic_callout_info`). Exceptions thrown by callouts and the recursion guard are rethrown after PCRE2 returns.
+- DFA matching: `basic_regex::dfa_match` with `dfa_match_options` (also `Shortest` and `Restart` of partial matches)
+  returning `basic_dfa_match_result` (all matches at the first matching offset, the longest first). The workspace and
+  the match data grow as needed.
+- Serialization: `basic_regex::serialize()`, `serialize(regexes)`, `deserialize(bytes)` and
+  `get_serialized_patterns_count(bytes)`.
+- Views of matches: `basic_regex::match_all_views` returning `basic_match_views` (one vector of offsets for all matches,
+  views `basic_match_view` with string views of the text, `to_match_result()`), and `for_each_match` calling a function
+  for every match without allocations (a function returning `false` stops the search).
+- Missing options of PCRE2: `compile_options_bits::ExtendedMore` and `AltExtendedClass`.
+- Every runtime error code of PCRE2 in `match_error_codes` (DFA, JIT, substitution, serialization errors), including
+  `PartialSubs` (PCRE2 10.48), `BadOffsetLimitValue` and `FreshMatchData` (PCRE2 10.50) when `pcre2.h` defines them.
+- `basic_regex_exception(int error_code)`.
+- Examples: JIT, substitution, DFA match, callouts, match and compile contexts, serialization, match views. Benchmarks of
+  finding all matches of a long text (match_all, views, for_each_match, C API, with and without JIT), substitution,
+  JIT and DFA matching.
+
+### Changed
+
+- PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
+- `match_all` collects the offsets of all matches first and creates the results in a vector of the right size: about
+  20% faster.
+- `match(text)` and `match_at(text)` (without a result) are no longer `noexcept`: they rethrow exceptions of callouts.
+- `match_all` does not change the vector when a callout throws an exception.
+
+### Fixed
+
+- `PCRE2_ERROR_*` codes that PCRE2 returns for matches (e.g. JIT, DFA and substitution errors) have names in
+  `match_error_codes`.
+
 ## 2.0.0
 
 The project follows the standards of [mstd](https://github.com/MAIPA01/mstd) and the C++ wrapper of

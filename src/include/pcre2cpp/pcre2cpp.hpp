@@ -27,11 +27,20 @@
 #include <pcre2cpp/types.hpp>
 
 #include <pcre2cpp/exceptions/exceptions.hpp>
+#include <pcre2cpp/match/callout.hpp>
+#include <pcre2cpp/match/dfa_match_result.hpp>
+#include <pcre2cpp/match/match_context.hpp>
 #include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/match/match_options.hpp>
 #include <pcre2cpp/match/match_result.hpp>
+#include <pcre2cpp/match/match_view.hpp>
+#include <pcre2cpp/regex/compile_context.hpp>
 #include <pcre2cpp/regex/compile_options.hpp>
+#include <pcre2cpp/regex/jit_options.hpp>
 #include <pcre2cpp/regex/regex.hpp>
+#include <pcre2cpp/substitute/substitute_options.hpp>
+#include <pcre2cpp/substitute/substitute_result.hpp>
+#include <pcre2cpp/utils/match_context_data.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>

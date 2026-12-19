@@ -11,6 +11,14 @@ set(PCRE2CPP_EXAMPLES
 	compile_options
 	utf16_match
 	error_handling
+	jit_compile
+	substitute
+	dfa_match
+	callouts
+	match_context
+	compile_context
+	serialization
+	match_all_views
 )
 
 # UTF-16 example needs UTF-8 (std::cout), UTF-16 and UTF-32

@@ -1,0 +1,113 @@
+// JIT: compiling a pattern to machine code, the same results as the interpreter, JIT stack.
+#include <pch.hpp>
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace pcre2cpp::test {
+	template<class T>
+	class jit_tests : public ::testing::Test {
+	protected:
+		static constexpr utf_type Utf = T::Value;
+		using regex_type			  = basic_regex<Utf>;
+		using result_type			  = basic_match_result<Utf>;
+		using string_type			  = string_t<Utf>;
+
+		[[nodiscard]] static regex_type make(const std::string_view pattern,
+		  const compile_options opts = compile_options_bits::None) {
+			return regex_type(str<Utf>(pattern), opts);
+		}
+
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+
+		void SetUp() override {
+				if (!is_jit_available()) { GTEST_SKIP() << "JIT is not available"; }
+		}
+	};
+
+	TYPED_TEST_SUITE(jit_tests, all_utf_types, utf_type_names);
+
+	TEST(jit, is_available_on_supported_cpus) {
+		// the PCRE2 of the project is built with JIT where SLJIT supports the CPU (x86, ARM, ...)
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
+		EXPECT_TRUE(is_jit_available());
+#else
+		GTEST_SKIP() << "JIT support depends on the CPU";
+#endif
+	}
+
+	TYPED_TEST(jit_tests, compiled_pattern_matches_like_interpreter) {
+		auto expression		   = TestFixture::make("(\\d+)-(?<word>[a-z]+)");
+		const auto interpreter = expression;
+		EXPECT_FALSE(expression.is_jit_compiled());
+		ASSERT_TRUE(expression.jit_compile());
+		EXPECT_TRUE(expression.is_jit_compiled());
+		EXPECT_FALSE(interpreter.is_jit_compiled()) << "a copy keeps its pattern";
+
+		const auto text = TestFixture::s("x 12-ab 345-cde");
+		std::vector<typename TestFixture::result_type> jit_results;
+		std::vector<typename TestFixture::result_type> interpreter_results;
+		EXPECT_TRUE(expression.match_all(text, jit_results));
+		EXPECT_TRUE(interpreter.match_all(text, interpreter_results));
+		ASSERT_EQ(jit_results.size(), 2u);
+		ASSERT_EQ(interpreter_results.size(), 2u);
+			for (size_t i = 0; i != jit_results.size(); ++i) {
+				EXPECT_EQ(jit_results[i].get_result_value(), interpreter_results[i].get_result_value());
+				EXPECT_EQ(jit_results[i].get_result_global_offset(), interpreter_results[i].get_result_global_offset());
+				EXPECT_EQ(jit_results[i].get_sub_result_value(TestFixture::s("word")),
+				  interpreter_results[i].get_sub_result_value(TestFixture::s("word")));
+			}
+		// NoJIT uses the interpreter
+		EXPECT_TRUE(expression.match(text, 0, match_options_bits::NoJIT));
+	}
+
+	TYPED_TEST(jit_tests, copies_share_jit_code) {
+		auto expression = TestFixture::make("a+");
+		ASSERT_TRUE(expression.jit_compile());
+		const auto copy = expression;
+		EXPECT_TRUE(copy.is_jit_compiled());
+		EXPECT_TRUE(copy.match(TestFixture::s("baa")));
+	}
+
+	TYPED_TEST(jit_tests, partial_modes) {
+		auto expression = TestFixture::make("abc");
+		ASSERT_TRUE(expression.jit_compile(jit_options_bits::Complete | jit_options_bits::PartialHard));
+		typename TestFixture::result_type result;
+		EXPECT_FALSE(expression.match(TestFixture::s("xab"), result, 0, match_options_bits::PartialHard));
+		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
+		EXPECT_TRUE(expression.match(TestFixture::s("xabc"), result));
+	}
+
+	TYPED_TEST(jit_tests, none_and_invalid_regex_do_not_compile) {
+		auto expression = TestFixture::make("a");
+		EXPECT_FALSE(expression.jit_compile(jit_options_bits::None));
+		EXPECT_FALSE(expression.is_jit_compiled());
+	}
+
+	TYPED_TEST(jit_tests, jit_stack_of_match_context) {
+		// every repetition of a group with a capture needs space on the JIT stack
+		auto expression = TestFixture::make("(?:(a)|b)*c");
+		ASSERT_TRUE(expression.jit_compile());
+
+		const auto text = TestFixture::s(std::string(100'000, 'a') + "c");
+		typename TestFixture::result_type result;
+		const bool default_stack = expression.match(text, result);
+			if (!default_stack) { EXPECT_EQ(result.get_error_code(), match_error_codes::JITStackLimit); }
+
+		basic_match_context<TestFixture::Utf> context;
+		context.set_jit_stack(32 * 1024, 64 * 1024 * 1024);
+		EXPECT_EQ(context.get_jit_stack_start_size(), 32u * 1024);
+		EXPECT_EQ(context.get_jit_stack_max_size(), 64u * 1024 * 1024);
+		expression.set_match_context(context);
+		EXPECT_TRUE(expression.match(text, result)) << utf8(result.get_error_message());
+		EXPECT_EQ(result.get_result_size(), text.size());
+	}
+
+	TEST(jit, stack_sizes_are_ordered) {
+		match_context context;
+		context.set_jit_stack(1024, 10);
+		EXPECT_EQ(context.get_jit_stack_max_size(), 1024u) << "the maximum is at least the start size";
+		EXPECT_EQ(context.get_jit_stack_start_size(), 1024u);
+	}
+} // namespace pcre2cpp::test

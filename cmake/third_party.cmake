@@ -2,7 +2,9 @@ include_guard(GLOBAL)
 
 # versions of the dependencies (tested and compatible), also used by pcre2cppConfig.cmake
 set(PCRE2CPP_MSTD_VERSION 2.1.2)
-set(PCRE2CPP_PCRE2_VERSION 10.47)
+set(PCRE2CPP_PCRE2_VERSION 10.50)
+# the oldest PCRE2 with every function and option used by pcre2cpp (find_package of an installed PCRE2)
+set(PCRE2CPP_PCRE2_MIN_VERSION 10.47)
 
 # code unit widths of PCRE2 used by pcre2cpp (8 = UTF-8, 16 = UTF-16, 32 = UTF-32)
 set(PCRE2CPP_PCRE2_WIDTHS)
@@ -66,6 +68,13 @@ if(_PCRE2CPP_DOWNLOAD_PCRE2)
 		endif()
 	endforeach()
 
+	# JIT (basic_regex::jit_compile) where SLJIT supports the CPU (AUTO), matching works the same without it
+	if(PCRE2CPP_PCRE2_JIT)
+		set(_PCRE2CPP_PCRE2_JIT AUTO)
+	else()
+		set(_PCRE2CPP_PCRE2_JIT OFF)
+	endif()
+
 	# PCRE2 installs its library, headers and CMake package only together with pcre2cpp
 	if(PCRE2CPP_INSTALL)
 		set(_PCRE2CPP_PCRE2_EXCLUDE_FROM_ALL NO)
@@ -78,6 +87,7 @@ if(_PCRE2CPP_DOWNLOAD_PCRE2)
 		OPTIONS ${_PCRE2CPP_PCRE2_WIDTH_OPTIONS}
 			"BUILD_STATIC_LIBS ${_PCRE2CPP_PCRE2_STATIC}"
 			"PCRE2_SUPPORT_UNICODE ON"
+			"PCRE2_SUPPORT_JIT ${_PCRE2CPP_PCRE2_JIT}"
 			"PCRE2_NEWLINE ANY"
 			"PCRE2_BUILD_TESTS OFF"
 			"PCRE2_BUILD_PCRE2GREP OFF"
@@ -96,7 +106,7 @@ elseif(NOT PCRE2CPP_INSTALL_TEST AND NOT TARGET PCRE2::8BIT AND NOT TARGET PCRE2
 	foreach(_pcre2cpp_width ${PCRE2CPP_PCRE2_WIDTHS})
 		list(APPEND _PCRE2CPP_PCRE2_COMPONENTS ${_pcre2cpp_width}BIT)
 	endforeach()
-	find_package(PCRE2 ${PCRE2CPP_PCRE2_VERSION} CONFIG REQUIRED COMPONENTS ${_PCRE2CPP_PCRE2_COMPONENTS})
+	find_package(PCRE2 ${PCRE2CPP_PCRE2_MIN_VERSION} CONFIG REQUIRED COMPONENTS ${_PCRE2CPP_PCRE2_COMPONENTS})
 endif()
 # endregion
 
