@@ -18,6 +18,8 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <pcre2cpp/memory/character_tables.hpp>
+#include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/regex/compile_context.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
@@ -27,6 +29,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
+#include <vector>
 #if _PCRE2CPP_HAS_TRY_CATCH
 #include <exception>
 #endif
@@ -62,18 +66,29 @@ namespace pcre2cpp::utils {
 			void operator()(code_type* const code) const noexcept { pcre2_data_type::code_free(code); }
 		};
 
+		// the allocator and the tables are declared before the code: they are destroyed after it
+		/// @brief Allocator of the code (kept alive while the code exists).
+		general_context _general_context;
+		/// @brief Character tables used by the code (kept alive while the code exists).
+		character_tables _character_tables;
 		/// @brief Compiled code (nullptr when the pattern has an error).
 		std::unique_ptr<code_type, _code_deleter> _code;
 		/// @brief Named groups.
 		named_sub_values_table _named_sub_values;
+		/// @brief Indexes of the named groups (the groups of one name are next to each other).
+		std::vector<size_t> _named_sub_indexes;
+		/// @brief Match modes compiled with JIT (PCRE2 JIT options, 0 without JIT).
+		uint32_t _jit_options	= 0;
+		/// @brief True when the pattern was compiled with PCRE2_MATCH_INVALID_UTF.
+		bool _match_invalid_utf = false;
+		/// @brief True when the pattern was compiled with PCRE2_USE_OFFSET_LIMIT.
+		bool _use_offset_limit	= false;
 		/// @brief PCRE2 compile error code (0 when the pattern was compiled).
-		int _error_code		  = 0;
+		int _error_code			= 0;
 		/// @brief Offset of the compile error in the pattern.
-		size_t _error_offset  = 0;
+		size_t _error_offset	= 0;
 		/// @brief True when the pattern was compiled in UTF mode (code units of one character are skipped together).
-		bool _utf_mode		  = false;
-		/// @brief True when CR LF is a newline (it is skipped together after an empty match).
-		bool _crlf_is_newline = false;
+		bool _utf_mode			= false;
 
 		/// @brief Reads the table of named groups from the compiled code.
 		void _read_named_sub_values() {
@@ -103,9 +118,13 @@ namespace pcre2cpp::utils {
 							++name_size;
 						}
 
-					// duplicated names (compile_options_bits::DupNames) refer to the first group with the name
-					_named_sub_values.emplace(string_view_type(reinterpret_cast<const string_char_type*>(name), name_size),
-					  group - 1);
+					// the table is sorted by name and duplicated names (compile_options_bits::DupNames) are next to each
+					// other in the order of their groups
+					const string_view_type name_view(reinterpret_cast<const string_char_type*>(name), name_size);
+					const auto [found, inserted] =
+					  _named_sub_values.emplace(name_view, std::pair<size_t, size_t>(_named_sub_indexes.size(), 0));
+					++found->second.second;
+					_named_sub_indexes.push_back(group - 1);
 				}
 		}
 
@@ -147,7 +166,7 @@ namespace pcre2cpp::utils {
 		[[nodiscard]] static std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter>
 		  _create_compile_context(const compile_context& settings, _recursion_guard_data& guard_data) noexcept {
 			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context(
-			  pcre2_data_type::compile_context_create(nullptr)
+			  pcre2_data_type::compile_context_create(settings.get_general_context().template get_native<Utf>())
 			);
 				if (context == nullptr) { return context; }
 			auto* const ctx = context.get();
@@ -167,6 +186,9 @@ namespace pcre2cpp::utils {
 				for (const optimize_directive directive : settings.get_optimize_directives()) {
 					pcre2_data_type::set_optimize(ctx, static_cast<uint32_t>(directive));
 				}
+				if (!settings.get_character_tables().is_default()) {
+					pcre2_data_type::set_character_tables(ctx, settings.get_character_tables().data());
+				}
 				if (settings.get_recursion_guard()) {
 					guard_data.guard = &settings.get_recursion_guard();
 					pcre2_data_type::set_compile_recursion_guard(ctx, &_recursion_guard, &guard_data);
@@ -180,8 +202,9 @@ namespace pcre2cpp::utils {
 			uint32_t newline	 = 0;
 			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_ALLOPTIONS, &all_options);
 			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_NEWLINE, &newline);
-			_utf_mode		 = (all_options & PCRE2_UTF) != 0;
-			_crlf_is_newline = newline == PCRE2_NEWLINE_ANY || newline == PCRE2_NEWLINE_CRLF || newline == PCRE2_NEWLINE_ANYCRLF;
+			_utf_mode		   = (all_options & PCRE2_UTF) != 0;
+			_match_invalid_utf = (all_options & PCRE2_MATCH_INVALID_UTF) != 0;
+			_use_offset_limit  = (all_options & PCRE2_USE_OFFSET_LIMIT) != 0;
 
 			_read_named_sub_values();
 		}
@@ -205,7 +228,9 @@ namespace pcre2cpp::utils {
 			_recursion_guard_data guard_data;
 			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context;
 				if (settings != nullptr) {
-					context = _create_compile_context(*settings, guard_data);
+					_general_context  = settings->get_general_context();
+					_character_tables = settings->get_character_tables();
+					context			  = _create_compile_context(*settings, guard_data);
 						if (context == nullptr) {
 							_error_code = PCRE2_ERROR_HEAP_FAILED;
 							return;
@@ -226,8 +251,11 @@ namespace pcre2cpp::utils {
 		/**
 		 * @brief Takes a compiled pattern (a copy for JIT compiling or a deserialized pattern).
 		 * @param code compiled code of PCRE2 (owned by this object, nullptr is an invalid pattern with PCRE2_ERROR_NULL)
+		 * @param context allocator of the code
+		 * @param tables character tables used by the code
 		 */
-		explicit basic_pattern_data(code_type* const code) : _code(code) {
+		basic_pattern_data(code_type* const code, general_context context, character_tables tables)
+			: _general_context(std::move(context)), _character_tables(std::move(tables)), _code(code) {
 				if (_code == nullptr) {
 					_error_code = PCRE2_ERROR_NULL;
 					return;
@@ -256,11 +284,23 @@ namespace pcre2cpp::utils {
 		/// @brief Returns the table of named groups.
 		[[nodiscard]] const named_sub_values_table& get_named_sub_values() const noexcept { return _named_sub_values; }
 
+		/// @brief Returns the indexes of the named groups (ranges of get_named_sub_values()).
+		[[nodiscard]] const std::vector<size_t>& get_named_sub_indexes() const noexcept { return _named_sub_indexes; }
+
+		/**
+		 * @brief Returns the indexes of the groups with the name (more than one with compile_options_bits::DupNames).
+		 * @param name name of the group
+		 * @return range of indexes in the order of the groups (empty for an unknown name)
+		 */
+		[[nodiscard]] std::pair<const size_t*, const size_t*> find_named_sub_indexes(const string_view_type name) const noexcept {
+			const auto found = _named_sub_values.find(name);
+				if (found == _named_sub_values.end()) { return { nullptr, nullptr }; }
+			const size_t* const first = _named_sub_indexes.data() + found->second.first;
+			return { first, first + found->second.second };
+		}
+
 		/// @brief Returns true when the pattern was compiled in UTF mode.
 		[[nodiscard]] bool is_utf_mode() const noexcept { return _utf_mode; }
-
-		/// @brief Returns true when CR LF is a newline of the pattern.
-		[[nodiscard]] bool is_crlf_newline() const noexcept { return _crlf_is_newline; }
 
 		/**
 		 * @brief Compiles the pattern with JIT (before the object is shared).
@@ -269,7 +309,35 @@ namespace pcre2cpp::utils {
 		 */
 		[[nodiscard]] int jit_compile(const uint32_t options) noexcept {
 				if (_code == nullptr) { return PCRE2_ERROR_NULL; }
-			return pcre2_data_type::jit_compile(_code.get(), options);
+			const int code = pcre2_data_type::jit_compile(_code.get(), options);
+				if (code == 0) { _jit_options |= options; }
+			return code;
+		}
+
+		/// @brief Returns true when the pattern was compiled with PCRE2_MATCH_INVALID_UTF.
+		[[nodiscard]] bool is_match_invalid_utf() const noexcept { return _match_invalid_utf; }
+
+		/// @brief Returns true when the pattern was compiled with PCRE2_USE_OFFSET_LIMIT.
+		[[nodiscard]] bool is_offset_limit_used() const noexcept { return _use_offset_limit; }
+
+		/// @brief Returns the match modes compiled with JIT (PCRE2 JIT options, 0 without JIT).
+		[[nodiscard]] uint32_t get_jit_options() const noexcept { return _jit_options; }
+
+		/// @brief Returns the allocator of the code.
+		[[nodiscard]] const general_context& get_general_context() const noexcept { return _general_context; }
+
+		/// @brief Returns the character tables used by the code.
+		[[nodiscard]] const character_tables& get_character_tables() const noexcept { return _character_tables; }
+
+		/**
+		 * @brief Returns information about the compiled pattern (pcre2_pattern_info).
+		 * @param what PCRE2_INFO_* value
+		 * @param where where the value is written
+		 * @return 0 or a PCRE2 error code (PCRE2_ERROR_UNSET when the pattern has no value)
+		 */
+		int get_info(const uint32_t what, void* const where) const noexcept {
+				if (_code == nullptr) { return PCRE2_ERROR_NULL; }
+			return pcre2_data_type::get_info(_code.get(), what, where);
 		}
 
 		/// @brief Returns the size of the JIT code (0 without JIT).

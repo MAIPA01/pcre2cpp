@@ -37,7 +37,7 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(expression.is_valid());
 		EXPECT_EQ(expression.get_sub_expressions_count(), 1u);
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(TestFixture::s("12 ABc"), result));
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("12 ABc"), result));
 		EXPECT_EQ(result.get_sub_result_value(TestFixture::s("word")), TestFixture::s("ABc")) << "options and names are kept";
 	}
 
@@ -48,17 +48,17 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes), 3);
 		const auto loaded = TestFixture::regex_type::deserialize(bytes);
 		ASSERT_EQ(loaded.size(), 3u);
-		EXPECT_TRUE(loaded[0].match(TestFixture::s("xa")));
-		EXPECT_FALSE(loaded[0].match(TestFixture::s("xb")));
-		EXPECT_TRUE(loaded[1].match(TestFixture::s("bb")));
+		EXPECT_TRUE(loaded[0].match(text<TestFixture::Utf>("xa")));
+		EXPECT_FALSE(loaded[0].match(text<TestFixture::Utf>("xb")));
+		EXPECT_TRUE(loaded[1].match(text<TestFixture::Utf>("bb")));
 		EXPECT_EQ(loaded[2].get_sub_expressions_count(), 2u);
 
 		// copies of deserialized regexes and JIT
 		auto copy = loaded[1];
-		EXPECT_TRUE(copy.match(TestFixture::s("b")));
+		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("b")));
 			if (is_jit_available()) {
 				EXPECT_TRUE(copy.jit_compile());
-				EXPECT_TRUE(copy.match(TestFixture::s("b")));
+				EXPECT_TRUE(copy.match(text<TestFixture::Utf>("b")));
 			}
 	}
 
@@ -104,7 +104,7 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression->jit_compile());
 		EXPECT_FALSE(expression->is_jit_compiled());
 		EXPECT_TRUE(expression->get_callouts().empty());
-		EXPECT_FALSE(expression->dfa_match(TestFixture::s("a")));
+		EXPECT_FALSE(expression->dfa_match(text<TestFixture::Utf>("a")));
 		EXPECT_EQ(expression->substitute(TestFixture::s("a"), TestFixture::s("b")).get_error_code(), match_error_codes::Null);
 	}
 #endif

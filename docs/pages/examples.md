@@ -105,8 +105,20 @@ Saves compiled patterns as bytes and loads them without compiling. (`examples/se
 
 @include{lineno} serialization/main.cpp
 
-## Match views {#example_match_all_views}
+## Pattern conversion {#example_convert_pattern}
 
-Finds all matches without copying the text: views and a function for every match. (`examples/match_all_views/main.cpp`)
+Converts globs and POSIX patterns to PCRE2 patterns. (`examples/convert_pattern/main.cpp`)
 
-@include{lineno} match_all_views/main.cpp
+@include{lineno} convert_pattern/main.cpp
+
+## Memory allocation {#example_general_context}
+
+Allocates every memory block of a regex with custom functions. (`examples/general_context/main.cpp`)
+
+@include{lineno} general_context/main.cpp
+
+## Pattern and library information {#example_pattern_info}
+
+Information about a compiled pattern and about the PCRE2 library. (`examples/pattern_info/main.cpp`)
+
+@include{lineno} pattern_info/main.cpp

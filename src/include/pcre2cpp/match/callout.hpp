@@ -87,7 +87,7 @@ namespace pcre2cpp {
 
 		/// @brief Returns true when the group has a value (it was set before the callout).
 		[[nodiscard]] bool _has_group(const size_t idx) const noexcept {
-				if (idx + 1 >= _block->capture_top) { return false; }
+				if (_block->capture_top == 0 || idx >= _block->capture_top - 1) { return false; }
 			return _block->offset_vector[2 * (idx + 1)] != PCRE2_UNSET;
 		}
 
@@ -263,6 +263,11 @@ namespace pcre2cpp {
 			return pair < _block->oveccount && _block->ovector[2 * pair] != PCRE2_UNSET;
 		}
 
+		/// @brief Returns true when the group with the index (0 is the first group) has a value.
+		[[nodiscard]] bool _has_group(const size_t idx) const noexcept {
+			return idx < get_sub_results_count() && _has_pair(idx + 1);
+		}
+
 		/// @brief Returns the value of the group (0 is the whole match).
 		[[nodiscard]] string_view_type _pair_value(const size_t pair) const noexcept {
 				if (!_has_pair(pair)) { return string_view_type(); }
@@ -315,7 +320,7 @@ namespace pcre2cpp {
 		 * @brief Returns true when the group has a value.
 		 * @param idx index of the group (0 is the first group)
 		 */
-		[[nodiscard]] bool has_sub_value(const size_t idx) const noexcept { return _has_pair(idx + 1); }
+		[[nodiscard]] bool has_sub_value(const size_t idx) const noexcept { return _has_group(idx); }
 
 		/**
 		 * @brief Returns the offset of the group from the beginning of the text.
@@ -323,7 +328,7 @@ namespace pcre2cpp {
 		 * @return offset (BadOffset when the group has no value)
 		 */
 		[[nodiscard]] size_t get_sub_result_global_offset(const size_t idx) const noexcept {
-			return _has_pair(idx + 1) ? _block->ovector[2 * (idx + 1)] : BadOffset;
+			return _has_group(idx) ? _block->ovector[2 * (idx + 1)] : BadOffset;
 		}
 
 		/**
@@ -331,7 +336,9 @@ namespace pcre2cpp {
 		 * @param idx index of the group
 		 * @return value (empty when the group has no value)
 		 */
-		[[nodiscard]] string_view_type get_sub_result_value(const size_t idx) const noexcept { return _pair_value(idx + 1); }
+		[[nodiscard]] string_view_type get_sub_result_value(const size_t idx) const noexcept {
+			return _has_group(idx) ? _pair_value(idx + 1) : string_view_type();
+		}
 	};
 
 #if _PCRE2CPP_HAS_UTF8

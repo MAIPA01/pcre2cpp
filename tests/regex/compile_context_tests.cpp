@@ -68,13 +68,13 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_newline(newline_type::Cr);
 		const auto cr = TestFixture::make("^b$", context, compile_options_bits::Multiline);
-		EXPECT_TRUE(cr.match(TestFixture::s("a\rb\rc")));
-		EXPECT_FALSE(cr.match(TestFixture::s("a\nb\nc")));
+		EXPECT_TRUE(cr.match(text<TestFixture::Utf>("a\rb\rc")));
+		EXPECT_FALSE(cr.match(text<TestFixture::Utf>("a\nb\nc")));
 
 		context.set_newline(newline_type::Lf);
 		const auto lf = TestFixture::make("^b$", context, compile_options_bits::Multiline);
-		EXPECT_TRUE(lf.match(TestFixture::s("a\nb\nc")));
-		EXPECT_FALSE(lf.match(TestFixture::s("a\rb\rc")));
+		EXPECT_TRUE(lf.match(text<TestFixture::Utf>("a\nb\nc")));
+		EXPECT_FALSE(lf.match(text<TestFixture::Utf>("a\rb\rc")));
 	}
 
 	TYPED_TEST(compile_context_tests, crlf_newline_is_skipped_together_by_match_all) {
@@ -82,7 +82,7 @@ namespace pcre2cpp::test {
 		context.set_newline(newline_type::CrLf);
 		const auto expression = TestFixture::make("(?m)^", context);
 		std::vector<typename TestFixture::result_type> results;
-		EXPECT_TRUE(expression.match_all(TestFixture::s("a\r\nb"), results));
+		EXPECT_TRUE(expression.match_all(text<TestFixture::Utf>("a\r\nb"), results));
 		ASSERT_EQ(results.size(), 2u);
 		EXPECT_EQ(results[1].get_result_global_offset(), 3u);
 	}
@@ -91,23 +91,23 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_bsr(bsr_type::AnyCrLf);
 		const auto expression = TestFixture::make("a\\Rb", context);
-		EXPECT_TRUE(expression.match(TestFixture::s("a\r\nb")));
-		EXPECT_FALSE(expression.match(TestFixture::s("a\fb")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a\r\nb")));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("a\fb")));
 		context.set_bsr(bsr_type::Unicode);
-		EXPECT_TRUE(TestFixture::make("a\\Rb", context).match(TestFixture::s("a\fb")));
+		EXPECT_TRUE(TestFixture::make("a\\Rb", context).match(text<TestFixture::Utf>("a\fb")));
 	}
 
 	TYPED_TEST(compile_context_tests, extra_options_match_word_and_line) {
 		compile_context context;
 		context.set_extra_options(extra_compile_options_bits::MatchWord);
 		const auto word = TestFixture::make("cat", context);
-		EXPECT_TRUE(word.match(TestFixture::s("a cat here")));
-		EXPECT_FALSE(word.match(TestFixture::s("concatenate")));
+		EXPECT_TRUE(word.match(text<TestFixture::Utf>("a cat here")));
+		EXPECT_FALSE(word.match(text<TestFixture::Utf>("concatenate")));
 
 		context.set_extra_options(extra_compile_options_bits::MatchLine);
 		const auto line = TestFixture::make("cat", context, compile_options_bits::Multiline);
-		EXPECT_TRUE(line.match(TestFixture::s("dog\ncat\nbird")));
-		EXPECT_FALSE(line.match(TestFixture::s("a cat")));
+		EXPECT_TRUE(line.match(text<TestFixture::Utf>("dog\ncat\nbird")));
+		EXPECT_FALSE(line.match(text<TestFixture::Utf>("a cat")));
 	}
 
 	TYPED_TEST(compile_context_tests, extra_option_bad_escape_is_literal) {
@@ -115,7 +115,7 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_extra_options(extra_compile_options_bits::BadEscapeIsLiteral);
 		EXPECT_TRUE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("\\j"), compile_options_bits::None, context));
-		EXPECT_TRUE(TestFixture::make("\\j", context).match(TestFixture::s("j")));
+		EXPECT_TRUE(TestFixture::make("\\j", context).match(text<TestFixture::Utf>("j")));
 	}
 
 	TYPED_TEST(compile_context_tests, limits_are_compile_errors) {
@@ -144,9 +144,9 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_optimize(optimize_directive::None).set_optimize(optimize_directive::AutoPossess);
 		const auto expression = TestFixture::make("a+b", context);
-		EXPECT_TRUE(expression.match(TestFixture::s("xaab")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xaab")));
 		context.set_optimize(optimize_directive::Full);
-		EXPECT_TRUE(TestFixture::make("a+b", context).match(TestFixture::s("xaab")));
+		EXPECT_TRUE(TestFixture::make("a+b", context).match(text<TestFixture::Utf>("xaab")));
 	}
 
 	TYPED_TEST(compile_context_tests, recursion_guard_stops_compiling) {

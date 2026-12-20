@@ -1,5 +1,5 @@
-// libFuzzer target: compiling, matching, DFA matching and substitution never crash; match, match_all, match_all_views,
-// for_each_match, JIT and substitution find the same matches, consistent with the text.
+// libFuzzer target: compiling, matching, DFA matching and substitution never crash; match, match_all, JIT (also the
+// fast path) and substitution find the same matches, consistent with the text, and a result keeps its values.
 // Input: the first byte splits the data into a pattern and a subject.
 #include <pcre2cpp/pcre2cpp.hpp>
 
@@ -62,20 +62,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 			previous_end = match.get_result_global_offset() + match.get_result_size();
 		}
 
-	// views and for_each_match: the same matches without copies
-	const pcre2cpp::match_views views = expression.match_all_views(subject);
-	require(views.size() == results.size());
-		for (size_t i = 0; i != views.size(); ++i) {
-			const pcre2cpp::match_view view = views[i];
-			require(view.get_result_global_offset() == results[i].get_result_global_offset());
-			require(view.get_result_value() == results[i].get_result_value());
-			require(view.get_sub_results_count() == results[i].get_sub_results_count());
-				for (size_t group = 0; group != view.get_sub_results_count(); ++group) {
-					require(view.has_sub_value(group) == results[i].has_sub_value(group));
-					require(view.get_sub_result_value(group) == results[i].get_sub_result_value(group));
-				}
+	// a result keeps its values after the next match of the regex (only the results refer to the shared offsets)
+		if (!results.empty()) {
+			const pcre2cpp::match_result first = results.front();
+			const std::string value(first.get_result_value());
+			pcre2cpp::match_result next;
+			static_cast<void>(expression.match(subject, next, subject.size()));
+			require(first.get_result_value() == value);
 		}
-	require(expression.for_each_match(subject, [](const pcre2cpp::match_view&) -> void {}) == results.size());
 
 	// JIT (bit 6 of the first byte): the same matches as the interpreter
 		if ((data[0] & 0x40u) != 0 && expression.jit_compile()) {
@@ -85,6 +79,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 				for (size_t i = 0; i != jit_results.size(); ++i) {
 					require(jit_results[i].get_result_global_offset() == results[i].get_result_global_offset());
 					require(jit_results[i].get_result_value() == results[i].get_result_value());
+					require(jit_results[i].get_sub_results_global_offsets() == results[i].get_sub_results_global_offsets());
 				}
 		}
 

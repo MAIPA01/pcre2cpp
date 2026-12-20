@@ -18,7 +18,9 @@ set(PCRE2CPP_EXAMPLES
 	match_context
 	compile_context
 	serialization
-	match_all_views
+	convert_pattern
+	general_context
+	pattern_info
 )
 
 # UTF-16 example needs UTF-8 (std::cout), UTF-16 and UTF-32

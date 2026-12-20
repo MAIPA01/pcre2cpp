@@ -41,8 +41,9 @@ namespace pcre2cpp {
 	 * @brief Result of basic_regex::dfa_match: an error code or every match found at the first offset where the pattern
 	 * matches, the longest first.
 	 * @details The DFA algorithm finds all matches which start at the same offset (the shorter ones are prefixes of the
-	 * longest one) and does not set groups. Offsets are in code units of the UTF type: global from the beginning of
-	 * the text, relative from the search offset.
+	 * longest one) and does not set groups. The values are views of the searched text: the text has to outlive the
+	 * result. Offsets are in code units of the UTF type: global from the beginning of the text, relative from the search
+	 * offset.
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -53,6 +54,8 @@ namespace pcre2cpp {
 
 		/// @brief String type of the UTF type.
 		using string_type				  = typename utils::pcre2_data<Utf>::string_type;
+		/// @brief String view type of the UTF type.
+		using string_view_type			  = typename utils::pcre2_data<Utf>::string_view_type;
 
 	private:
 		friend class basic_regex<Utf>;
@@ -67,8 +70,8 @@ namespace pcre2cpp {
 			size_t search_offset   = BadOffset;
 			/// @brief Offset of the matches relative to the search offset.
 			size_t relative_offset = BadOffset;
-			/// @brief The longest match (the other matches are its prefixes).
-			string_type value;
+			/// @brief The longest match, a view of the text (the other matches are its prefixes).
+			string_view_type value;
 			/// @brief Sizes of the matches, the longest first.
 			std::vector<size_t> sizes;
 		};
@@ -77,15 +80,9 @@ namespace pcre2cpp {
 		std::variant<match_error_codes, _value_result_data> _data = _value_result_data();
 
 		/// @brief Result with matches.
-		basic_dfa_match_result(const size_t search_offset, const size_t relative_offset, string_type value,
+		basic_dfa_match_result(const size_t search_offset, const size_t relative_offset, const string_view_type value,
 		  std::vector<size_t> sizes) noexcept
-			: _data(_value_result_data { search_offset, relative_offset, std::move(value), std::move(sizes) }) {}
-
-		/// @brief Returns an empty string (returned by reference without value).
-		[[nodiscard]] static const string_type& _empty_string() noexcept {
-			static const string_type EmptyString;
-			return EmptyString;
-		}
+			: _data(_value_result_data { search_offset, relative_offset, value, std::move(sizes) }) {}
 
 		/// @brief Returns the data of a result with value or nullptr.
 		[[nodiscard]] const _value_result_data* _value_data() const noexcept {
@@ -159,10 +156,10 @@ namespace pcre2cpp {
 			return data != nullptr ? data->relative_offset : BadOffset;
 		}
 
-		/// @brief Returns the longest match (empty without value).
-		[[nodiscard]] const string_type& get_result_value() const noexcept {
+		/// @brief Returns the longest match, a view of the text (empty without value).
+		[[nodiscard]] string_view_type get_result_value() const noexcept {
 			const _value_result_data* const data = _value_data();
-			return data != nullptr ? data->value : _empty_string();
+			return data != nullptr ? data->value : string_view_type();
 		}
 
 		/// @brief Returns the size of the longest match (0 without value).
@@ -179,11 +176,11 @@ namespace pcre2cpp {
 		}
 
 		/**
-		 * @brief Returns the value of a match.
+		 * @brief Returns the value of a match, a view of the text.
 		 * @param idx index of the match (0 is the longest)
 		 * @return value (empty for an index out of range)
 		 */
-		[[nodiscard]] string_type get_match_value(const size_t idx) const {
+		[[nodiscard]] string_view_type get_match_value(const size_t idx) const noexcept {
 			return get_result_value().substr(0, get_match_size(idx));
 		}
 
@@ -194,9 +191,9 @@ namespace pcre2cpp {
 			return data != nullptr ? data->sizes : NoSizes;
 		}
 
-		/// @brief Returns the values of all matches, the longest first (empty without value).
-		[[nodiscard]] std::vector<string_type> get_matches_values() const {
-			std::vector<string_type> values;
+		/// @brief Returns the values of all matches (views of the text), the longest first (empty without value).
+		[[nodiscard]] std::vector<string_view_type> get_matches_values() const {
+			std::vector<string_view_type> values;
 			values.reserve(get_matches_count());
 				for (size_t i = 0; i != get_matches_count(); ++i) { values.push_back(get_match_value(i)); }
 			return values;

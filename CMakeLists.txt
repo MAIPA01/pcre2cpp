@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.23...4.1)
 project(pcre2cpp
-	VERSION 2.1.0
+	VERSION 2.0.0
 	DESCRIPTION "C++ wrapper of the PCRE2 library"
 	HOMEPAGE_URL "https://github.com/MAIPA01/pcre2cpp"
 	LANGUAGES CXX

@@ -65,21 +65,29 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(data.is_valid());
 	}
 
-	// regression: the name table of the 16-bit and 32-bit libraries has 1 code unit with the group number, not 2
-	TYPED_TEST(pattern_data, reads_named_groups_of_every_width) {
-		const auto data	   = TestFixture::compile(R"((?<year>\d{4})-(?<m>\d\d)-(x)?(?<day_of_month>\d\d))");
-		const auto& groups = data.get_named_sub_values();
-		ASSERT_EQ(groups.size(), 3u);
-		EXPECT_EQ(groups.at(str<TestFixture::Utf>("year")), 0u);
-		EXPECT_EQ(groups.at(str<TestFixture::Utf>("m")), 1u);
-		EXPECT_EQ(groups.at(str<TestFixture::Utf>("day_of_month")), 3u);
+	/// @brief Returns the indexes of the groups with the name.
+	template<utf_type Utf>
+	[[nodiscard]] std::vector<size_t> named_indexes(const utils::basic_pattern_data<Utf>& data, const std::string_view name) {
+		const auto [first, last] = data.find_named_sub_indexes(str<Utf>(name));
+		return std::vector<size_t>(first, last);
 	}
 
-	TYPED_TEST(pattern_data, duplicated_names_refer_to_first_group) {
-		const auto data	   = TestFixture::compile("(?<n>a)|(?<n>b)", PCRE2_DUPNAMES);
-		const auto& groups = data.get_named_sub_values();
-		ASSERT_EQ(groups.size(), 1u);
-		EXPECT_EQ(groups.at(str<TestFixture::Utf>("n")), 0u);
+	// regression: the name table of the 16-bit and 32-bit libraries has 1 code unit with the group number, not 2
+	TYPED_TEST(pattern_data, reads_named_groups_of_every_width) {
+		const auto data = TestFixture::compile(R"((?<year>\d{4})-(?<m>\d\d)-(x)?(?<day_of_month>\d\d))");
+		ASSERT_EQ(data.get_named_sub_values().size(), 3u);
+		EXPECT_EQ(named_indexes(data, "year"), std::vector<size_t> { 0 });
+		EXPECT_EQ(named_indexes(data, "m"), std::vector<size_t> { 1 });
+		EXPECT_EQ(named_indexes(data, "day_of_month"), std::vector<size_t> { 3 });
+		EXPECT_TRUE(named_indexes(data, "missing").empty());
+		EXPECT_EQ(data.get_named_sub_indexes().size(), 3u);
+	}
+
+	TYPED_TEST(pattern_data, duplicated_names_keep_every_group) {
+		const auto data = TestFixture::compile("(?<n>a)|(x)(?<n>b)", PCRE2_DUPNAMES);
+		ASSERT_EQ(data.get_named_sub_values().size(), 1u);
+		const std::vector<size_t> expected { 0, 2 };
+		EXPECT_EQ(named_indexes(data, "n"), expected);
 	}
 
 	TYPED_TEST(pattern_data, reads_group_numbers_above_255) {
@@ -88,16 +96,12 @@ namespace pcre2cpp::test {
 		pattern += "(?<last>b)";
 		const auto data = TestFixture::compile(pattern);
 		ASSERT_TRUE(data.is_valid());
-		EXPECT_EQ(data.get_named_sub_values().at(str<TestFixture::Utf>("last")), 300u);
+		EXPECT_EQ(named_indexes(data, "last"), std::vector<size_t> { 300 });
 	}
 
-	TYPED_TEST(pattern_data, detects_utf_and_newline_modes) {
+	TYPED_TEST(pattern_data, detects_utf_mode) {
 		EXPECT_TRUE(TestFixture::compile("a", PCRE2_UTF).is_utf_mode());
 		EXPECT_TRUE(TestFixture::compile("(*UTF)a").is_utf_mode());
-		// the library is built with PCRE2_NEWLINE ANY
-		EXPECT_TRUE(TestFixture::compile("a").is_crlf_newline());
-		EXPECT_TRUE(TestFixture::compile("(*CRLF)a").is_crlf_newline());
-		EXPECT_FALSE(TestFixture::compile("(*LF)a").is_crlf_newline());
-		EXPECT_FALSE(TestFixture::compile("(*CR)a").is_crlf_newline());
+		EXPECT_FALSE(TestFixture::compile("a").is_utf_mode());
 	}
 } // namespace pcre2cpp::test

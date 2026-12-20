@@ -151,9 +151,11 @@ namespace pcre2cpp::utils {
 		/**
 		 * @brief Creates the PCRE2 match context of the settings.
 		 * @param settings settings of matching
+		 * @param general allocator of the context and of the JIT stack (nullptr: the allocator of PCRE2)
 		 */
-		explicit basic_match_context_data(std::shared_ptr<const settings_type> settings)
-			: _settings(std::move(settings)), _context(_pcre2_data_t::match_context_create(nullptr)) {
+		basic_match_context_data(std::shared_ptr<const settings_type> settings,
+		  typename _pcre2_data_t::general_ctx_type* const general)
+			: _settings(std::move(settings)), _context(_pcre2_data_t::match_context_create(general)) {
 				if (_context == nullptr) { return; }
 			_match_ctx_type* const context = _context.get();
 				if (const auto limit = _settings->get_match_limit()) { _pcre2_data_t::set_match_limit(context, *limit); }
@@ -169,7 +171,7 @@ namespace pcre2cpp::utils {
 				}
 				if (_settings->get_jit_stack_max_size() != 0) {
 					_jit_stack.reset(_pcre2_data_t::jit_stack_create(_settings->get_jit_stack_start_size(),
-					  _settings->get_jit_stack_max_size(), nullptr));
+					  _settings->get_jit_stack_max_size(), general));
 						if (_jit_stack != nullptr) { _pcre2_data_t::jit_stack_assign(context, _jit_stack.get()); }
 				}
 		}

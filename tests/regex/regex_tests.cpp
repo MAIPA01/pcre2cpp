@@ -46,8 +46,8 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(regex_tests, empty_pattern_matches_everywhere) {
 		const auto expression = TestFixture::make("");
-		EXPECT_TRUE(expression.match(TestFixture::s("")));
-		EXPECT_TRUE(expression.match(TestFixture::s("abc"), 3));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("abc"), 3));
 		EXPECT_EQ(expression.get_sub_expressions_count(), 0u);
 
 		// an empty string_view can have nullptr data
@@ -74,13 +74,13 @@ namespace pcre2cpp::test {
 
 		typename TestFixture::result_type result;
 		std::vector<typename TestFixture::result_type> results;
-		EXPECT_FALSE(expression->match(TestFixture::s("a")));
-		EXPECT_FALSE(expression->match(TestFixture::s("a"), result));
+		EXPECT_FALSE(expression->match(text<TestFixture::Utf>("a")));
+		EXPECT_FALSE(expression->match(text<TestFixture::Utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Null);
-		EXPECT_FALSE(expression->match_at(TestFixture::s("a")));
-		EXPECT_FALSE(expression->match_at(TestFixture::s("a"), result));
+		EXPECT_FALSE(expression->match_at(text<TestFixture::Utf>("a")));
+		EXPECT_FALSE(expression->match_at(text<TestFixture::Utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Null);
-		EXPECT_FALSE(expression->match_all(TestFixture::s("a"), results));
+		EXPECT_FALSE(expression->match_all(text<TestFixture::Utf>("a"), results));
 		EXPECT_TRUE(results.empty());
 
 		// a copy of an invalid regex is invalid too
@@ -104,7 +104,7 @@ namespace pcre2cpp::test {
 		auto original = std::make_unique<typename TestFixture::regex_type>(TestFixture::make("\\d+"));
 		const typename TestFixture::regex_type copy = *original;
 		original.reset();
-		EXPECT_TRUE(copy.match(TestFixture::s("2")));
+		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("2")));
 	}
 
 	TYPED_TEST(regex_tests, copies_have_own_match_data) {
@@ -112,8 +112,8 @@ namespace pcre2cpp::test {
 		const auto second = first; // NOLINT(performance-unnecessary-copy-initialization)
 		typename TestFixture::result_type first_result;
 		typename TestFixture::result_type second_result;
-		ASSERT_TRUE(first.match(TestFixture::s("a12"), first_result));
-		ASSERT_TRUE(second.match(TestFixture::s("345"), second_result));
+		ASSERT_TRUE(first.match(text<TestFixture::Utf>("a12"), first_result));
+		ASSERT_TRUE(second.match(text<TestFixture::Utf>("345"), second_result));
 		EXPECT_EQ(first_result.get_result_value(), TestFixture::s("12"));
 		EXPECT_EQ(second_result.get_result_value(), TestFixture::s("345"));
 	}
@@ -122,15 +122,15 @@ namespace pcre2cpp::test {
 		auto target		  = TestFixture::make("a");
 		const auto source = TestFixture::make("b");
 		target			  = source;
-		EXPECT_TRUE(target.match(TestFixture::s("b")));
-		EXPECT_FALSE(target.match(TestFixture::s("a")));
+		EXPECT_TRUE(target.match(text<TestFixture::Utf>("b")));
+		EXPECT_FALSE(target.match(text<TestFixture::Utf>("a")));
 
 		auto& self = target;
 		target	   = self; // self assignment keeps the regex
-		EXPECT_TRUE(target.match(TestFixture::s("b")));
+		EXPECT_TRUE(target.match(text<TestFixture::Utf>("b")));
 
 		target = TestFixture::make("c");
-		EXPECT_TRUE(target.match(TestFixture::s("c")));
+		EXPECT_TRUE(target.match(text<TestFixture::Utf>("c")));
 	}
 
 	// the moved-from regex is used on purpose
@@ -138,9 +138,9 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, moved_from_regex_is_invalid) {
 		auto original	 = TestFixture::make("a");
 		const auto moved = std::move(original);
-		EXPECT_TRUE(moved.match(TestFixture::s("a")));
+		EXPECT_TRUE(moved.match(text<TestFixture::Utf>("a")));
 		EXPECT_FALSE(original.is_valid());
-		EXPECT_FALSE(original.match(TestFixture::s("a")));
+		EXPECT_FALSE(original.match(text<TestFixture::Utf>("a")));
 		EXPECT_EQ(original.get_error_code(), 0);
 		EXPECT_TRUE(original.get_error_message().empty());
 		const auto copy = original;
@@ -155,19 +155,19 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(regex_tests, match_finds_match_at_any_position) {
 		const auto expression = TestFixture::make("\\d+");
-		EXPECT_TRUE(expression.match(TestFixture::s("2")));
-		EXPECT_FALSE(expression.match(TestFixture::s("a")));
-		EXPECT_TRUE(expression.match(TestFixture::s("a2")));
-		EXPECT_FALSE(expression.match(TestFixture::s("a2b"), 2));
-		EXPECT_FALSE(expression.match(TestFixture::s("")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("2")));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("a")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a2")));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("a2b"), 2));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("")));
 	}
 
 	TYPED_TEST(regex_tests, match_with_offset_past_end_fails) {
 		const auto expression = TestFixture::make("a*");
 		typename TestFixture::result_type result;
-		EXPECT_TRUE(expression.match(TestFixture::s("aa"), result, 2));
-		EXPECT_FALSE(expression.match(TestFixture::s("aa"), 3));
-		EXPECT_FALSE(expression.match(TestFixture::s("aa"), result, 3));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("aa"), result, 2));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("aa"), 3));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("aa"), result, 3));
 		EXPECT_TRUE(result.has_error());
 		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffset);
 	}
@@ -176,7 +176,7 @@ namespace pcre2cpp::test {
 		const auto expression = TestFixture::make("\\d+");
 		typename TestFixture::result_type result;
 
-		EXPECT_TRUE(expression.match(TestFixture::s("aa2"), result, 2));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("aa2"), result, 2));
 		EXPECT_TRUE(result.has_result());
 		EXPECT_TRUE(result.has_value());
 		EXPECT_EQ(result.get_search_offset(), 2u);
@@ -184,7 +184,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_result_global_offset(), 2u);
 		EXPECT_EQ(result.get_result_relative_offset(), 0u);
 
-		EXPECT_TRUE(expression.match(TestFixture::s("aa2"), result));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("aa2"), result));
 		EXPECT_EQ(result.get_search_offset(), 0u);
 		EXPECT_EQ(result.get_result_value(), TestFixture::s("2"));
 		EXPECT_EQ(result.get_result_global_offset(), 2u);
@@ -194,7 +194,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, failed_match_stores_no_match_error) {
 		const auto expression = TestFixture::make("\\d+");
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(TestFixture::s("abc"), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("abc"), result));
 		EXPECT_TRUE(result.has_error());
 		EXPECT_FALSE(result.has_result());
 		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
@@ -204,7 +204,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, match_with_indexed_groups) {
 		const auto expression = TestFixture::make("(\\d+)(a)");
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(TestFixture::s("ab23a"), result, 1));
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("ab23a"), result, 1));
 
 		EXPECT_EQ(result.get_search_offset(), 1u);
 		EXPECT_EQ(result.get_result_value(), TestFixture::s("23a"));
@@ -224,7 +224,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, match_with_named_groups) {
 		const auto expression = TestFixture::make("(?<number>\\d+)(?<a>a)");
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(TestFixture::s("ab23a"), result, 1));
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("ab23a"), result, 1));
 
 		EXPECT_TRUE(result.has_sub_value(TestFixture::s("number")));
 		EXPECT_EQ(result.get_sub_result_value(TestFixture::s("number")), TestFixture::s("23"));
@@ -243,7 +243,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, optional_named_group_without_value) {
 		const auto expression = TestFixture::make("(?<number>\\d+)(?<a>a)?");
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(TestFixture::s("ab23"), result, 1));
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("ab23"), result, 1));
 		EXPECT_TRUE(result.has_sub_value(TestFixture::s("number")));
 		EXPECT_FALSE(result.has_sub_value(TestFixture::s("a")));
 		EXPECT_FALSE(result.has_sub_value(TestFixture::s("unknown")));
@@ -253,35 +253,35 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(regex_tests, match_options_change_matching) {
 		const auto expression = TestFixture::make("^a");
-		EXPECT_TRUE(expression.match(TestFixture::s("a")));
-		EXPECT_FALSE(expression.match(TestFixture::s("a"), 0, match_options_bits::NotBOL));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a")));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("a"), 0, match_options_bits::NotBOL));
 
 		const auto any = TestFixture::make("a*");
-		EXPECT_TRUE(any.match(TestFixture::s("b")));
-		EXPECT_FALSE(any.match(TestFixture::s("b"), 0, match_options_bits::NotEmpty | match_options_bits::Anchored));
+		EXPECT_TRUE(any.match(text<TestFixture::Utf>("b")));
+		EXPECT_FALSE(any.match(text<TestFixture::Utf>("b"), 0, match_options_bits::NotEmpty | match_options_bits::Anchored));
 	}
 
 	TYPED_TEST(regex_tests, partial_match_is_reported) {
 		const auto expression = TestFixture::make("abc");
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(TestFixture::s("xab"), result, 0, match_options_bits::PartialHard));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("xab"), result, 0, match_options_bits::PartialHard));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
 	}
 
 	// regression: compile options were converted to bool before they were passed to PCRE2
 	TYPED_TEST(regex_tests, compile_options_change_matching) {
-		EXPECT_FALSE(TestFixture::make("abc").match(TestFixture::s("ABC")));
-		EXPECT_TRUE(TestFixture::make("abc", compile_options_bits::Caseless).match(TestFixture::s("ABC")));
+		EXPECT_FALSE(TestFixture::make("abc").match(text<TestFixture::Utf>("ABC")));
+		EXPECT_TRUE(TestFixture::make("abc", compile_options_bits::Caseless).match(text<TestFixture::Utf>("ABC")));
 
-		EXPECT_FALSE(TestFixture::make("^b").match(TestFixture::s("a\nb")));
-		EXPECT_TRUE(TestFixture::make("^b", compile_options_bits::Multiline).match(TestFixture::s("a\nb")));
+		EXPECT_FALSE(TestFixture::make("^b").match(text<TestFixture::Utf>("a\nb")));
+		EXPECT_TRUE(TestFixture::make("^b", compile_options_bits::Multiline).match(text<TestFixture::Utf>("a\nb")));
 
-		EXPECT_TRUE(TestFixture::make("a b # comment", compile_options_bits::Extended).match(TestFixture::s("ab")));
-		EXPECT_TRUE(TestFixture::make("a.c", compile_options_bits::Literal).match(TestFixture::s("xa.c")));
-		EXPECT_FALSE(TestFixture::make("a.c", compile_options_bits::Literal).match(TestFixture::s("abc")));
+		EXPECT_TRUE(TestFixture::make("a b # comment", compile_options_bits::Extended).match(text<TestFixture::Utf>("ab")));
+		EXPECT_TRUE(TestFixture::make("a.c", compile_options_bits::Literal).match(text<TestFixture::Utf>("xa.c")));
+		EXPECT_FALSE(TestFixture::make("a.c", compile_options_bits::Literal).match(text<TestFixture::Utf>("abc")));
 
 		const auto both = TestFixture::make("^B", compile_options_bits::Caseless | compile_options_bits::Multiline);
-		EXPECT_TRUE(both.match(TestFixture::s("a\nb")));
+		EXPECT_TRUE(both.match(text<TestFixture::Utf>("a\nb")));
 	}
 
 #pragma endregion
@@ -290,17 +290,17 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(regex_tests, match_at_requires_match_at_offset) {
 		const auto expression = TestFixture::make("\\d+");
-		EXPECT_TRUE(expression.match_at(TestFixture::s("aa2"), 2));
-		EXPECT_FALSE(expression.match_at(TestFixture::s("aa2"), 1));
-		EXPECT_FALSE(expression.match_at(TestFixture::s("aa2")));
-		EXPECT_TRUE(expression.match_at(TestFixture::s("12a")));
+		EXPECT_TRUE(expression.match_at(text<TestFixture::Utf>("aa2"), 2));
+		EXPECT_FALSE(expression.match_at(text<TestFixture::Utf>("aa2"), 1));
+		EXPECT_FALSE(expression.match_at(text<TestFixture::Utf>("aa2")));
+		EXPECT_TRUE(expression.match_at(text<TestFixture::Utf>("12a")));
 	}
 
 	TYPED_TEST(regex_tests, match_at_with_result) {
 		const auto expression = TestFixture::make("\\d+");
 		typename TestFixture::result_type result;
 
-		EXPECT_TRUE(expression.match_at(TestFixture::s("aa2"), result, 2));
+		EXPECT_TRUE(expression.match_at(text<TestFixture::Utf>("aa2"), result, 2));
 		EXPECT_TRUE(result.has_value());
 		EXPECT_EQ(result.get_search_offset(), 2u);
 		EXPECT_EQ(result.get_result_value(), TestFixture::s("2"));
@@ -308,7 +308,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_result_relative_offset(), 0u);
 
 		// no match at the offset: a result without error and without value
-		EXPECT_FALSE(expression.match_at(TestFixture::s("aa2"), result, 1));
+		EXPECT_FALSE(expression.match_at(text<TestFixture::Utf>("aa2"), result, 1));
 		EXPECT_TRUE(result.has_result());
 		EXPECT_FALSE(result.has_error());
 		EXPECT_FALSE(result.has_value());
@@ -318,14 +318,14 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_result_relative_offset(), TestFixture::result_type::BadOffset);
 
 		// other errors are kept
-		EXPECT_FALSE(expression.match_at(TestFixture::s("aa2"), result, 10));
+		EXPECT_FALSE(expression.match_at(text<TestFixture::Utf>("aa2"), result, 10));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffset);
 	}
 
 	TYPED_TEST(regex_tests, match_at_keeps_named_groups_without_value) {
 		const auto expression = TestFixture::make("(?<digit>\\d)");
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match_at(TestFixture::s("a1"), result));
+		EXPECT_FALSE(expression.match_at(text<TestFixture::Utf>("a1"), result));
 		EXPECT_FALSE(result.has_sub_value(TestFixture::s("digit")));
 		EXPECT_EQ(result.get_sub_result_size(TestFixture::s("digit")), 0u);
 	}
@@ -338,7 +338,7 @@ namespace pcre2cpp::test {
 		const auto expression = TestFixture::make("\\d+");
 		std::vector<typename TestFixture::result_type> results;
 
-		EXPECT_TRUE(expression.match_all(TestFixture::s("Ala ma 23 lata i 3 koty"), results));
+		EXPECT_TRUE(expression.match_all(text<TestFixture::Utf>("Ala ma 23 lata i 3 koty"), results));
 		ASSERT_EQ(results.size(), 2u);
 		EXPECT_EQ(results[0].get_search_offset(), 0u);
 		EXPECT_EQ(results[0].get_result_global_offset(), 7u);
@@ -353,7 +353,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, match_all_from_offset_keeps_search_offset) {
 		const auto expression = TestFixture::make("(\\d)");
 		std::vector<typename TestFixture::result_type> results;
-		EXPECT_TRUE(expression.match_all(TestFixture::s("1a2b3"), results, 1));
+		EXPECT_TRUE(expression.match_all(text<TestFixture::Utf>("1a2b3"), results, 1));
 		ASSERT_EQ(results.size(), 2u);
 		EXPECT_EQ(results[0].get_search_offset(), 1u);
 		EXPECT_EQ(results[0].get_result_relative_offset(), 1u);
@@ -366,7 +366,7 @@ namespace pcre2cpp::test {
 	// regression: an empty match never moved the offset (infinite loop)
 	TYPED_TEST(regex_tests, match_all_handles_empty_matches) {
 		std::vector<typename TestFixture::result_type> results;
-		EXPECT_TRUE(TestFixture::make("b*").match_all(TestFixture::s("abb"), results));
+		EXPECT_TRUE(TestFixture::make("b*").match_all(text<TestFixture::Utf>("abb"), results));
 		ASSERT_EQ(results.size(), 3u);
 		EXPECT_EQ(results[0].get_result_global_offset(), 0u);
 		EXPECT_EQ(results[0].get_result_size(), 0u);
@@ -375,17 +375,17 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(results[2].get_result_size(), 0u);
 
 		results.clear();
-		EXPECT_TRUE(TestFixture::make("(?=b)").match_all(TestFixture::s("ab"), results));
+		EXPECT_TRUE(TestFixture::make("(?=b)").match_all(text<TestFixture::Utf>("ab"), results));
 		ASSERT_EQ(results.size(), 1u);
 		EXPECT_EQ(results[0].get_result_global_offset(), 1u);
 
 		results.clear();
-		EXPECT_TRUE(TestFixture::make("").match_all(TestFixture::s(""), results));
+		EXPECT_TRUE(TestFixture::make("").match_all(text<TestFixture::Utf>(""), results));
 		EXPECT_EQ(results.size(), 1u);
 
 		// found by the fuzzer: an empty and a non-empty match at the same offset (like Perl)
 		results.clear();
-		EXPECT_TRUE(TestFixture::make("|b").match_all(TestFixture::s("ab"), results));
+		EXPECT_TRUE(TestFixture::make("|b").match_all(text<TestFixture::Utf>("ab"), results));
 		ASSERT_EQ(results.size(), 4u);
 		EXPECT_EQ(results[1].get_result_global_offset(), 1u);
 		EXPECT_EQ(results[1].get_result_size(), 0u);
@@ -397,24 +397,46 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, match_all_skips_crlf_together) {
 		std::vector<typename TestFixture::result_type> results;
 		// empty matches before every character except between CR and LF
-		EXPECT_TRUE(TestFixture::make("(*CRLF)x?").match_all(TestFixture::s("\r\na"), results));
+		EXPECT_TRUE(TestFixture::make("(*CRLF)x?").match_all(text<TestFixture::Utf>("\r\na"), results));
 		ASSERT_EQ(results.size(), 3u);
 		EXPECT_EQ(results[0].get_result_global_offset(), 0u);
 		EXPECT_EQ(results[1].get_result_global_offset(), 2u);
 		EXPECT_EQ(results[2].get_result_global_offset(), 3u);
 
 		results.clear();
-		EXPECT_TRUE(TestFixture::make("(*LF)x?").match_all(TestFixture::s("\r\na"), results));
+		EXPECT_TRUE(TestFixture::make("(*LF)x?").match_all(text<TestFixture::Utf>("\r\na"), results));
 		EXPECT_EQ(results.size(), 4u);
+	}
+
+	// found by the fuzzer: with an explicit CR or LF in the pattern a match can start between CR and LF
+	TYPED_TEST(regex_tests, match_all_finds_the_matches_of_substitute) {
+		const auto subject = text<TestFixture::Utf>("a\r\nb\r\r\n\nc");
+			for (const std::string_view pattern : { "x*", "x*|\n", "x*|\r", "(*CRLF)x*|\n", "(*LF)x?", "|b", "\\b", "\\s*" }) {
+				const auto expression = TestFixture::make(pattern);
+				std::vector<typename TestFixture::result_type> results;
+				EXPECT_TRUE(expression.match_all(subject, results)) << pattern;
+				const auto replaced = expression.substitute(subject, TestFixture::s("<$0>"), 0, substitute_options_bits::Global);
+				ASSERT_FALSE(replaced.has_error()) << pattern;
+				EXPECT_EQ(results.size(), replaced.get_substitutions_count()) << pattern;
+			}
+
+		// an empty match between CR and LF and then the LF
+		std::vector<typename TestFixture::result_type> results;
+		EXPECT_TRUE(TestFixture::make("(*CRLF)x*|\n").match_all(text<TestFixture::Utf>("\r\n"), results));
+		ASSERT_EQ(results.size(), 4u);
+		EXPECT_EQ(results[1].get_result_global_offset(), 1u);
+		EXPECT_EQ(results[1].get_result_size(), 0u);
+		EXPECT_EQ(results[2].get_result_value(), TestFixture::s("\n"));
+		EXPECT_EQ(results[3].get_result_global_offset(), 2u);
 	}
 
 	TYPED_TEST(regex_tests, match_all_returns_whether_this_call_found_matches) {
 		const auto expression = TestFixture::make("\\d");
 		std::vector<typename TestFixture::result_type> results;
-		EXPECT_TRUE(expression.match_all(TestFixture::s("1"), results));
-		EXPECT_FALSE(expression.match_all(TestFixture::s("abc"), results));
+		EXPECT_TRUE(expression.match_all(text<TestFixture::Utf>("1"), results));
+		EXPECT_FALSE(expression.match_all(text<TestFixture::Utf>("abc"), results));
 		EXPECT_EQ(results.size(), 1u);
-		EXPECT_FALSE(expression.match_all(TestFixture::s("1"), results, 5));
+		EXPECT_FALSE(expression.match_all(text<TestFixture::Utf>("1"), results, 5));
 	}
 
 #pragma endregion

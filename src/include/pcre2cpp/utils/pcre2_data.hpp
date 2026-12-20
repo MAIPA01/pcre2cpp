@@ -33,6 +33,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 /**
  * @defgroup pcre2cpp_utils utils
@@ -110,6 +111,8 @@ namespace pcre2cpp::utils {
 		using compile_ctx_type					= pcre2_compile_context_##WIDTH;                                                 \
 		/** @brief General context. */                                                                                           \
 		using general_ctx_type					= pcre2_general_context_##WIDTH;                                                 \
+		/** @brief Convert context. */                                                                                           \
+		using convert_ctx_type					= pcre2_convert_context_##WIDTH;                                                 \
 		/** @brief Match data (offsets of the match and its groups). */                                                          \
 		using match_data_type					= pcre2_match_data_##WIDTH;                                                      \
 		/** @brief Match context. */                                                                                             \
@@ -132,8 +135,9 @@ namespace pcre2cpp::utils {
 		using string_view_type					= std::basic_string_view<string_type::value_type>;                               \
 		/** @brief C++ character. */                                                                                             \
 		using string_char_type					= string_type::value_type;                                                       \
-		/** @brief Name of a named group to its index minus one (the names point into the compiled pattern). */                  \
-		using named_sub_values_table			= std::unordered_map<string_view_type, size_t>;                                  \
+		/** @brief Name of a named group to its first index and the number of groups with the name (the names point into the */  \
+		/** compiled pattern, the indexes are in basic_pattern_data::get_named_sub_indexes). */                                  \
+		using named_sub_values_table			= std::unordered_map<string_view_type, std::pair<size_t, size_t>>;               \
                                                                                                                                  \
 		/** @brief UTF type. */                                                                                                  \
 		static constexpr utf_type Utf			= UTF;                                                                           \
@@ -183,6 +187,102 @@ namespace pcre2cpp::utils {
 		/** @brief pcre2_pattern_info. */                                                                                        \
 		static int get_info(const code_type* const code, const uint32_t what, void* const where) noexcept {                      \
 			return pcre2_pattern_info_##WIDTH(code, what, where);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_next_match: the offset and the options of the next match after a match, false when there is no next     \
+		 * match. */                                                                                                             \
+		static bool next_match(match_data_type* const match_data, size_t* const offset, uint32_t* const options) noexcept {      \
+			return pcre2_next_match_##WIDTH(match_data, offset, options) != 0;                                                   \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_get_startchar. */                                                                                       \
+		static size_t get_startchar(match_data_type* const match_data) noexcept {                                                \
+			return pcre2_get_startchar_##WIDTH(match_data);                                                                      \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_get_mark. */                                                                                            \
+		static sptr_type get_mark(match_data_type* const match_data) noexcept { return pcre2_get_mark_##WIDTH(match_data); }     \
+                                                                                                                                 \
+		/** @brief pcre2_get_match_data_size. */                                                                                 \
+		static size_t get_match_data_size(match_data_type* const match_data) noexcept {                                          \
+			return pcre2_get_match_data_size_##WIDTH(match_data);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_get_match_data_heapframes_size. */                                                                      \
+		static size_t get_match_data_heapframes_size(match_data_type* const match_data) noexcept {                               \
+			return pcre2_get_match_data_heapframes_size_##WIDTH(match_data);                                                     \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_jit_match. */                                                                                           \
+		static int jit_match(const code_type* const code, const sptr_type subject, const size_t length,                          \
+		  const size_t start_offset, const uint32_t options, match_data_type* const match_data,                                  \
+		  match_ctx_type* const context) noexcept {                                                                              \
+			return pcre2_jit_match_##WIDTH(code, subject, length, start_offset, options, match_data, context);                   \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_jit_free_unused_memory. */                                                                              \
+		static void jit_free_unused_memory(general_ctx_type* const context) noexcept {                                           \
+			pcre2_jit_free_unused_memory_##WIDTH(context);                                                                       \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_maketables. */                                                                                          \
+		static const uint8_t* maketables(general_ctx_type* const context) noexcept { return pcre2_maketables_##WIDTH(context); } \
+                                                                                                                                 \
+		/** @brief pcre2_maketables_free. */                                                                                     \
+		static void maketables_free(general_ctx_type* const context, const uint8_t* const tables) noexcept {                     \
+			pcre2_maketables_free_##WIDTH(context, tables);                                                                      \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_character_tables. */                                                                                \
+		static int set_character_tables(compile_ctx_type* const context, const uint8_t* const tables) noexcept {                 \
+			return pcre2_set_character_tables_##WIDTH(context, tables);                                                          \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_general_context_create. */                                                                              \
+		static general_ctx_type* general_context_create(void* (*const allocate)(size_t, void*),                                  \
+		  void (*const deallocate)(void*, void*), void* const data) noexcept {                                                   \
+			return pcre2_general_context_create_##WIDTH(allocate, deallocate, data);                                             \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_general_context_free. */                                                                                \
+		static void general_context_free(general_ctx_type* const context) noexcept {                                             \
+			pcre2_general_context_free_##WIDTH(context);                                                                         \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_convert_context_create. */                                                                              \
+		static convert_ctx_type* convert_context_create(general_ctx_type* const context) noexcept {                              \
+			return pcre2_convert_context_create_##WIDTH(context);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_convert_context_free. */                                                                                \
+		static void convert_context_free(convert_ctx_type* const context) noexcept {                                             \
+			pcre2_convert_context_free_##WIDTH(context);                                                                         \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_glob_escape. */                                                                                     \
+		static int set_glob_escape(convert_ctx_type* const context, const uint32_t value) noexcept {                             \
+			return pcre2_set_glob_escape_##WIDTH(context, value);                                                                \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_set_glob_separator. */                                                                                  \
+		static int set_glob_separator(convert_ctx_type* const context, const uint32_t value) noexcept {                          \
+			return pcre2_set_glob_separator_##WIDTH(context, value);                                                             \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_pattern_convert. */                                                                                     \
+		static int pattern_convert(const sptr_type pattern, const size_t length, const uint32_t options,                         \
+		  uchar_type** const buffer, size_t* const buffer_length, convert_ctx_type* const context) noexcept {                    \
+			return pcre2_pattern_convert_##WIDTH(pattern, length, options, buffer, buffer_length, context);                      \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_converted_pattern_free. */                                                                              \
+		static void converted_pattern_free(uchar_type* const pattern) noexcept {                                                 \
+			pcre2_converted_pattern_free_##WIDTH(pattern);                                                                       \
+		}                                                                                                                        \
+                                                                                                                                 \
+		/** @brief pcre2_code_copy_with_tables. */                                                                               \
+		static code_type* code_copy_with_tables(const code_type* const code) noexcept {                                          \
+			return pcre2_code_copy_with_tables_##WIDTH(code);                                                                    \
 		}                                                                                                                        \
                                                                                                                                  \
 		/** @brief pcre2_code_copy. */                                                                                           \

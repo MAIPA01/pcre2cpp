@@ -1,6 +1,6 @@
-// Finding all matches of a long text: match_all (owning results), match_all_views (views of the text), for_each_match
-// (no allocations) and the C API of PCRE2, with and without JIT. Every benchmark keeps the values of the matches and of
-// their groups (strings for match_all, string views for the others).
+// Finding all matches of a long text: match_all (results are views of the text with shared offsets) and the C API of
+// PCRE2, with and without JIT, and reading every value of the results. Every benchmark keeps the values of the matches
+// and of their groups as string views.
 #include <pcre2cpp/pcre2cpp.hpp>
 
 #include <benchmark/benchmark.h>
@@ -104,26 +104,19 @@ namespace {
 			}
 	}
 
-	void BM_find_all_match_all_views(benchmark::State& state, const bool jit) {
+	void BM_find_all_match_all_values(benchmark::State& state, const bool jit) {
 		const pcre2cpp::regex expression = make_regex(state, jit);
 		const std::string_view text		 = long_text();
 			for (auto _ : state) {
-				pcre2cpp::match_views views = expression.match_all_views(text);
-				benchmark::DoNotOptimize(views);
-			}
-	}
-
-	void BM_find_all_for_each_match(benchmark::State& state, const bool jit) {
-		const pcre2cpp::regex expression = make_regex(state, jit);
-		const std::string_view text		 = long_text();
-			for (auto _ : state) {
+				std::vector<pcre2cpp::match_result> results;
+				expression.match_all(text, results);
 				size_t size = 0;
-				expression.for_each_match(text, [&size](const pcre2cpp::match_view& view) -> void {
-					size += view.get_result_value().size();
-						for (size_t i = 0; i != view.get_sub_results_count(); ++i) {
-							size += view.get_sub_result_value(i).size();
-						}
-				});
+					for (const pcre2cpp::match_result& result : results) {
+						size += result.get_result_value().size();
+							for (size_t i = 0; i != result.get_sub_results_count(); ++i) {
+								size += result.get_sub_result_value(i).size();
+							}
+					}
 				benchmark::DoNotOptimize(size);
 			}
 	}
@@ -142,11 +135,9 @@ namespace {
 // range 0: words (many matches without groups), 1: e-mail addresses (3 groups)
 BENCHMARK_CAPTURE(BM_find_all_pcre2, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_match_all, interpreter, false)->Arg(0)->Arg(1);
-BENCHMARK_CAPTURE(BM_find_all_match_all_views, interpreter, false)->Arg(0)->Arg(1);
-BENCHMARK_CAPTURE(BM_find_all_for_each_match, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_match_all_values, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_pcre2, jit, true)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_match_all, jit, true)->Arg(0)->Arg(1);
-BENCHMARK_CAPTURE(BM_find_all_match_all_views, jit, true)->Arg(0)->Arg(1);
-BENCHMARK_CAPTURE(BM_find_all_for_each_match, jit, true)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_match_all_values, jit, true)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_substitute_all, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_substitute_all, jit, true)->Arg(0)->Arg(1);

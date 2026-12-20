@@ -48,7 +48,7 @@
 /// @brief Version of pcre2cpp (major, minor, patch).
 /// @{
 #define PCRE2CPP_VERSION_MAJOR 2
-#define PCRE2CPP_VERSION_MINOR 1
+#define PCRE2CPP_VERSION_MINOR 0
 #define PCRE2CPP_VERSION_PATCH 0
 /// @}
 

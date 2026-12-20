@@ -146,8 +146,11 @@ namespace {
 		pcre2cpp::match_result result;
 			for (auto _ : state) {
 					if (!expression.match(Subject, result)) { continue; }
-				std::vector<std::string> values = result.get_sub_results_values();
-				values.insert(values.begin(), result.get_result_value());
+				// the same work as the other benchmarks: copies of the values (a result has views of the text)
+				std::vector<std::string> values;
+				values.reserve(result.get_sub_results_count() + 1);
+				values.emplace_back(result.get_result_value());
+					for (const std::string_view value : result.get_sub_results_values()) { values.emplace_back(value); }
 				benchmark::DoNotOptimize(values);
 			}
 	}

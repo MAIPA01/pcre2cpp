@@ -67,16 +67,16 @@ namespace pcre2cpp::test {
 		ASSERT_TRUE(expression.jit_compile());
 		const auto copy = expression;
 		EXPECT_TRUE(copy.is_jit_compiled());
-		EXPECT_TRUE(copy.match(TestFixture::s("baa")));
+		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("baa")));
 	}
 
 	TYPED_TEST(jit_tests, partial_modes) {
 		auto expression = TestFixture::make("abc");
 		ASSERT_TRUE(expression.jit_compile(jit_options_bits::Complete | jit_options_bits::PartialHard));
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(TestFixture::s("xab"), result, 0, match_options_bits::PartialHard));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("xab"), result, 0, match_options_bits::PartialHard));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
-		EXPECT_TRUE(expression.match(TestFixture::s("xabc"), result));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xabc"), result));
 	}
 
 	TYPED_TEST(jit_tests, none_and_invalid_regex_do_not_compile) {
@@ -109,5 +109,93 @@ namespace pcre2cpp::test {
 		context.set_jit_stack(1024, 10);
 		EXPECT_EQ(context.get_jit_stack_max_size(), 1024u) << "the maximum is at least the start size";
 		EXPECT_EQ(context.get_jit_stack_start_size(), 1024u);
+	}
+} // namespace pcre2cpp::test
+
+namespace pcre2cpp::test {
+	template<class T>
+	class jit_fast_path_tests : public jit_tests<T> {};
+
+	TYPED_TEST_SUITE(jit_fast_path_tests, all_utf_types, utf_type_names);
+
+	// pcre2_jit_match is used only when the checks of pcre2_match cannot fail: the results are always the same
+	TYPED_TEST(jit_fast_path_tests, same_results_and_errors_as_pcre2_match) {
+		auto expression		   = TestFixture::make("(?<w>\\w)+");
+		const auto interpreter = expression;
+		ASSERT_TRUE(expression.jit_compile());
+		EXPECT_EQ(expression.get_jit_options().value(), PCRE2_JIT_COMPLETE);
+
+		const auto subject = TestFixture::s("ab cd");
+		typename TestFixture::result_type jit_result;
+		typename TestFixture::result_type result;
+			for (size_t offset = 0; offset <= subject.size() + 1; ++offset) {
+				const bool jit_found = expression.match(subject, jit_result, offset, match_options_bits::NotBOL);
+				const bool found	 = interpreter.match(subject, result, offset, match_options_bits::NotBOL);
+				EXPECT_EQ(jit_found, found);
+				EXPECT_EQ(jit_result.get_error_code(), result.get_error_code()) << "offset " << offset;
+				EXPECT_EQ(jit_result.get_result_global_offset(), result.get_result_global_offset());
+			}
+
+		// a partial mode which was not compiled uses the interpreter
+		auto partial = TestFixture::make("abc");
+		ASSERT_TRUE(partial.jit_compile());
+		EXPECT_FALSE(partial.match(text<TestFixture::Utf>("xab"), jit_result, 0, match_options_bits::PartialHard));
+		EXPECT_EQ(jit_result.get_error_code(), match_error_codes::Partial);
+	}
+
+	TYPED_TEST(jit_fast_path_tests, invalid_utf_is_checked) {
+		auto expression = TestFixture::make("a", compile_options_bits::UTF);
+		ASSERT_TRUE(expression.jit_compile());
+		typename TestFixture::string_type subject = TestFixture::s("xa");
+		subject[0]								  = static_cast<typename TestFixture::string_type::value_type>(
+		  sizeof(typename TestFixture::string_type::value_type) == 1 ? 0xFF : 0xD800
+		);
+		typename TestFixture::result_type result;
+		EXPECT_FALSE(expression.match(subject, result));
+		EXPECT_LT(static_cast<int>(result.get_error_code()), static_cast<int>(match_error_codes::NoMatch));
+		EXPECT_NE(result.get_error_code(), match_error_codes::NoMatch);
+
+		// with MATCH_INVALID_UTF the fast path is safe
+		auto invalid = TestFixture::make("a", compile_options_bits::MatchInvalidUTF);
+		ASSERT_TRUE(invalid.jit_compile());
+		EXPECT_TRUE(invalid.match(subject, result));
+		EXPECT_EQ(result.get_result_global_offset(), 1u);
+
+		// match_all checks the UTF only once and finds the same matches
+		const auto text = TestFixture::s("a\xC3\xA9 a");
+		std::vector<typename TestFixture::result_type> results;
+		auto utf				   = TestFixture::make("\\w", compile_options_bits::UTF | compile_options_bits::UCP);
+		const auto utf_interpreter = utf;
+		ASSERT_TRUE(utf.jit_compile());
+		std::vector<typename TestFixture::result_type> expected;
+			if constexpr (sizeof(typename TestFixture::string_type::value_type) == 1) {
+				utf.match_all(text, results);
+				utf_interpreter.match_all(text, expected);
+				EXPECT_EQ(results.size(), expected.size());
+				EXPECT_EQ(results.size(), 3u);
+			}
+	}
+
+	TYPED_TEST(jit_fast_path_tests, offset_limit_is_checked) {
+		auto expression = TestFixture::make("a");
+		ASSERT_TRUE(expression.jit_compile());
+		basic_match_context<TestFixture::Utf> context;
+		context.set_offset_limit(1);
+		expression.set_match_context(context);
+		const auto subject = TestFixture::s("xa");
+		typename TestFixture::result_type result;
+		EXPECT_FALSE(expression.match(subject, result));
+		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffsetLimit);
+
+		auto limited = TestFixture::make("a", compile_options_bits::UseOffsetLimit);
+		ASSERT_TRUE(limited.jit_compile());
+		limited.set_match_context(context);
+		EXPECT_TRUE(limited.match(subject));
+		context.set_offset_limit(10);
+		limited.set_match_context(context);
+		EXPECT_FALSE(limited.match(subject, result));
+#ifdef PCRE2_ERROR_BADOFFSETLIMITVALUE
+		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffsetLimitValue);
+#endif
 	}
 } // namespace pcre2cpp::test

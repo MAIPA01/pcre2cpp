@@ -77,8 +77,8 @@ namespace pcre2cpp::test {
 
 		expression.reset_match_context();
 		EXPECT_EQ(expression.get_match_context(), nullptr);
-		EXPECT_TRUE(expression.match(TestFixture::s("a")));
-		EXPECT_TRUE(copy.match(TestFixture::s("a")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a")));
+		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("a")));
 	}
 
 	TYPED_TEST(match_context_tests, match_limit) {
@@ -88,9 +88,9 @@ namespace pcre2cpp::test {
 		context.set_match_limit(100);
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(TestFixture::s(std::string(30, 'a') + "c"), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>(std::string(30, 'a') + "c"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::MatchLimit);
-		EXPECT_TRUE(expression.match(TestFixture::s("ab")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("ab")));
 	}
 
 	TYPED_TEST(match_context_tests, depth_limit) {
@@ -99,7 +99,7 @@ namespace pcre2cpp::test {
 		context.set_depth_limit(5);
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(TestFixture::s(std::string(100, 'a')), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>(std::string(100, 'a')), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::DepthLimit);
 	}
 
@@ -109,7 +109,7 @@ namespace pcre2cpp::test {
 		context.set_heap_limit(1);
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(TestFixture::s(std::string(10'000, 'a')), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>(std::string(10'000, 'a')), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::HeapLimit);
 	}
 
@@ -118,14 +118,14 @@ namespace pcre2cpp::test {
 		typename TestFixture::context_type context;
 		context.set_offset_limit(2);
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(TestFixture::s("xxa")));
-		EXPECT_FALSE(expression.match(TestFixture::s("xxxa")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xxa")));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("xxxa")));
 
 		// without UseOffsetLimit
 		auto without = TestFixture::make("a");
 		without.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(without.match(TestFixture::s("xxa"), result));
+		EXPECT_FALSE(without.match(text<TestFixture::Utf>("xxa"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffsetLimit);
 	}
 
@@ -167,7 +167,7 @@ namespace pcre2cpp::test {
 			return 0;
 		});
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(TestFixture::s("xabc")));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xabc")));
 		const std::vector<uint32_t> expected_numbers { 1, 0 };
 		EXPECT_EQ(numbers, expected_numbers);
 	}
@@ -181,7 +181,7 @@ namespace pcre2cpp::test {
 			return 0;
 		});
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(TestFixture::s("a"), 0, match_options_bits::NoJIT));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a"), 0, match_options_bits::NoJIT));
 		ASSERT_EQ(flags.size(), 2u);
 		EXPECT_TRUE(flags[0].contains(callout_flags_bits::StartMatch));
 		EXPECT_TRUE(flags[1].contains(callout_flags_bits::Backtrack));
@@ -190,16 +190,16 @@ namespace pcre2cpp::test {
 	TYPED_TEST(match_context_tests, callout_return_values) {
 		typename TestFixture::result_type result;
 		// positive: fail at this point, try other possibilities
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", 1).match(TestFixture::s("aaa")));
-		EXPECT_TRUE(TestFixture::with_callout("(?C1)a|b", 1).match(TestFixture::s("ab")));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", 1).match(text<TestFixture::Utf>("aaa")));
+		EXPECT_TRUE(TestFixture::with_callout("(?C1)a|b", 1).match(text<TestFixture::Utf>("ab")));
 		// no match
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_NOMATCH).match(TestFixture::s("a"), result));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_NOMATCH).match(text<TestFixture::Utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
 		// application error codes
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_CALLOUT_MAX - 5).match(TestFixture::s("a"), result));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_CALLOUT_MAX - 5).match(text<TestFixture::Utf>("a"), result));
 		EXPECT_EQ(static_cast<int>(result.get_error_code()), PCRE2_ERROR_CALLOUT_MAX - 5);
 		// other negative values
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", -5).match(TestFixture::s("a"), result));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", -5).match(text<TestFixture::Utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Callout);
 	}
 
@@ -213,7 +213,7 @@ namespace pcre2cpp::test {
 			return 0;
 		});
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(TestFixture::s("ab"), 0, match_options_bits::NoJIT));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("ab"), 0, match_options_bits::NoJIT));
 		EXPECT_EQ(calls, 3u);
 	}
 
@@ -230,8 +230,6 @@ namespace pcre2cpp::test {
 		EXPECT_THROW(expression.match(text, result), std::runtime_error);
 		EXPECT_THROW(static_cast<void>(expression.match_at(text)), std::runtime_error);
 		EXPECT_THROW(expression.match_all(text, results), std::runtime_error);
-		EXPECT_THROW(static_cast<void>(expression.match_all_views(text)), std::runtime_error);
-		EXPECT_THROW(expression.for_each_match(text, [](const auto&) -> void {}), std::runtime_error);
 		EXPECT_THROW(expression.dfa_match(text, dfa_result), std::runtime_error);
 		EXPECT_THROW(static_cast<void>(expression.substitute(text, TestFixture::s("b"))), std::runtime_error);
 		// the exception is not kept after it was rethrown
@@ -249,8 +247,8 @@ namespace pcre2cpp::test {
 		});
 		expression.set_match_context(context);
 		const auto copy = expression;
-		EXPECT_TRUE(copy.match(TestFixture::s("a")));
-		EXPECT_TRUE(expression.dfa_match(TestFixture::s("a")));
+		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("a")));
+		EXPECT_TRUE(expression.dfa_match(text<TestFixture::Utf>("a")));
 		EXPECT_EQ(calls, 2u);
 	}
 

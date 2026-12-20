@@ -28,7 +28,7 @@ namespace pcre2cpp::test {
 		[[nodiscard]] static result_type match(const std::string_view pattern, const std::string_view text,
 		  const size_t offset = 0) {
 			result_type result;
-			EXPECT_TRUE(regex_type(s(pattern)).match(s(text), result, offset));
+			EXPECT_TRUE(regex_type(s(pattern)).match(pcre2cpp::test::text<Utf>(text), result, offset));
 			return result;
 		}
 	};
@@ -86,12 +86,13 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(sub_results[1]->relative_offset, 0u);
 		EXPECT_EQ(sub_results[1]->size, 1u);
 
-		using offsets										 = std::vector<size_t>;
-		const size_t bad									 = TestFixture::Bad;
-		const offsets global_offsets						 = { bad, 1, 2 };
-		const offsets in_result_offsets						 = { bad, 0, 1 };
-		const offsets sizes									 = { 0, 1, 1 };
-		const std::vector<string_t<TestFixture::Utf>> values = { TestFixture::s(""), TestFixture::s("b"), TestFixture::s("c") };
+		using offsets																  = std::vector<size_t>;
+		const size_t bad															  = TestFixture::Bad;
+		const offsets global_offsets												  = { bad, 1, 2 };
+		const offsets in_result_offsets												  = { bad, 0, 1 };
+		const offsets sizes															  = { 0, 1, 1 };
+		const std::vector<typename TestFixture::result_type::string_view_type> values = { text<TestFixture::Utf>(""),
+			text<TestFixture::Utf>("b"), text<TestFixture::Utf>("c") };
 		EXPECT_EQ(result.get_sub_results_global_offsets(), global_offsets);
 		EXPECT_EQ(result.get_sub_results_relative_offsets(), global_offsets);
 		EXPECT_EQ(result.get_sub_results_in_result_offsets(), in_result_offsets);
@@ -181,7 +182,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(match_result_tests, result_outlives_regex) {
 		auto expression = std::make_unique<typename TestFixture::regex_type>(TestFixture::s("(?<number>\\d+)"));
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression->match(TestFixture::s("2"), result));
+		ASSERT_TRUE(expression->match(text<TestFixture::Utf>("2"), result));
 		expression.reset();
 
 		EXPECT_EQ(result.get_search_offset(), 0u);

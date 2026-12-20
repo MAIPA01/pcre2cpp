@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <deque>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -54,10 +55,26 @@ namespace pcre2cpp::test {
 		return utils::widen_ascii<typename string_t<Utf>::value_type>(ascii);
 	}
 
+	/**
+	 * @brief ASCII text as a string of a UTF type which exists until the end of the tests: match results are views of the
+	 * searched text, so the text of a match cannot be a temporary string.
+	 */
+	template<utf_type Utf>
+	[[nodiscard]] typename utils::pcre2_data<Utf>::string_view_type text(const std::string_view ascii) {
+		static std::deque<string_t<Utf>> texts;
+		return texts.emplace_back(str<Utf>(ascii));
+	}
+
 	/// @brief Text of any UTF type as UTF-8 (messages of failed expectations).
 	template<class Char>
-	[[nodiscard]] std::string utf8(const std::basic_string<Char>& text) {
-		return utils::to_utf8(std::basic_string_view<Char>(text));
+	[[nodiscard]] std::string utf8(const std::basic_string<Char>& value) {
+		return utils::to_utf8(std::basic_string_view<Char>(value));
+	}
+
+	/// @brief View of any UTF type as UTF-8 (messages of failed expectations).
+	template<class Char>
+	[[nodiscard]] std::string utf8(const std::basic_string_view<Char> value) {
+		return utils::to_utf8(value);
 	}
 
 	/// @brief True when pcre2cpp_assert writes messages (not with PCRE2CPP_DISABLE_ASSERT_ON_RELEASE in release builds).

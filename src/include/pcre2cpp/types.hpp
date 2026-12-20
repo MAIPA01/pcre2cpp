@@ -56,10 +56,6 @@ namespace pcre2cpp {
 	template<utf_type Utf>
 	class basic_match_result;
 	template<utf_type Utf>
-	class basic_match_view;
-	template<utf_type Utf>
-	class basic_match_views;
-	template<utf_type Utf>
 	class basic_dfa_match_result;
 	template<utf_type Utf>
 	class basic_substitute_result;

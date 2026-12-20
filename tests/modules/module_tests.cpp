@@ -52,9 +52,22 @@ TEST(module, features_of_pcre2) {
 	});
 	expression.set_match_context(context);
 
-	const pcre2cpp::match_views views = expression.match_all_views("1 22");
-	EXPECT_EQ(views.size(), 2u);
-	EXPECT_EQ(views[1].get_sub_result_value("d"), "22");
+	std::vector<pcre2cpp::match_result> results;
+	EXPECT_TRUE(expression.match_all("1 22", results));
+	ASSERT_EQ(results.size(), 2u);
+	EXPECT_EQ(results[1].get_sub_result_value("d"), "22");
+	EXPECT_FALSE(expression.get_named_sub_expressions().empty());
+
+	// the rest of the PCRE2 API
+	const pcre2cpp::convert_result glob = pcre2cpp::convert_pattern("*.txt", pcre2cpp::convert_options_bits::Glob);
+	EXPECT_FALSE(glob.has_error());
+	EXPECT_FALSE(pcre2cpp::get_pcre2_version().empty());
+	pcre2cpp::compile_context tables;
+	tables.set_character_tables(pcre2cpp::character_tables::from_current_locale())
+	  .set_general_context(pcre2cpp::general_context([](size_t size) -> void* { return ::operator new(size); },
+		[](void* pointer) -> void { ::operator delete(pointer); }));
+	EXPECT_TRUE(pcre2cpp::regex("a", pcre2cpp::compile_options_bits::None, tables).match("a"));
+	pcre2cpp::jit_free_unused_memory();
 	EXPECT_GT(callouts, 0u);
 	EXPECT_EQ(expression.get_callouts().size(), 1u);
 

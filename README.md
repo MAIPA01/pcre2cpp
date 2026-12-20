@@ -17,9 +17,10 @@
 
 **pcre2cpp** is a C++ wrapper of the [PCRE2](https://github.com/PCRE2Project/pcre2) (Perl Compatible Regular
 Expressions) library written in C. It provides an object-oriented interface to PCRE2 with the same functionality and
-behavior: compiled patterns, matches with groups (by index and by name), all matches of a text, substitution, JIT,
-DFA matching, callouts, compile and match contexts (limits, newline, extra options), serialization of compiled patterns
-and every option of PCRE2, in UTF-8, UTF-16 and UTF-32. [Documentation](https://maipa01.github.io/pcre2cpp/ "Documentation"),
+behavior and wraps the whole API of PCRE2: compiled patterns, matches with groups (by index and by name), all matches
+of a text, substitution, JIT, DFA matching, callouts, compile and match contexts (limits, newline, extra options),
+custom memory allocation, character tables, conversion of globs and POSIX patterns, serialization of compiled patterns,
+information about patterns and the library and every option of PCRE2, in UTF-8, UTF-16 and UTF-32. [Documentation](https://maipa01.github.io/pcre2cpp/ "Documentation"),
 [coverage report](https://maipa01.github.io/pcre2cpp/coverage/ "Coverage")
 
 ## Requirements
@@ -65,6 +66,9 @@ If you want to use installed libraries instead of the ones downloaded with CPM
 | `PCRE2CPP_PCRE2_JIT`      | Build the downloaded PCRE2 with JIT support where the CPU supports it        |   ON    |
 | `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 2.1.2)   |   OFF   |
 
+The downloaded PCRE2 is the newest release tested by CI (10.50). `-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another
+release; the `PCRE2 latest` workflow builds and tests pcre2cpp with the newest release of PCRE2 every week.
+
 ### Project developing options
 
 These options are used while testing or changing code in the project
@@ -89,8 +93,8 @@ These options are used while testing or changing code in the project
 ### As subproject (CPM, FetchContent, add_subdirectory)
 
 ```cmake
-CPMAddPackage("gh:MAIPA01/pcre2cpp@2.1.0")
-# or: FetchContent_Declare(pcre2cpp GIT_REPOSITORY https://github.com/MAIPA01/pcre2cpp.git GIT_TAG v2.1.0)
+CPMAddPackage("gh:MAIPA01/pcre2cpp@2.0.0")
+# or: FetchContent_Declare(pcre2cpp GIT_REPOSITORY https://github.com/MAIPA01/pcre2cpp.git GIT_TAG v2.0.0)
 #     FetchContent_MakeAvailable(pcre2cpp)
 target_link_libraries(app PRIVATE pcre2cpp::pcre2cpp)
 ```
@@ -142,20 +146,26 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   error (`get_error_code()`, `get_error_offset()`, `get_error_message()`), number of groups.
 - `match` (anywhere after an offset), `match_at` (exactly at an offset, anchored), `match_all` (every match, like the
   `/g` modifier of Perl, also with empty matches and UTF characters).
-- `basic_match_result<Utf>`: matched value, groups by index and by name, global/relative/in result offsets and sizes,
-  error codes (`match_error_codes`) and their messages. A result outlives the regex which created it.
-- `match_all_views` (all matches as views of the text, one vector of offsets) and `for_each_match` (a function for every
-  match, no allocations): as fast as the C API of PCRE2.
+- `basic_match_result<Utf>`: matched value and groups by index and by name as views of the text (no copies), global /
+  relative / in result offsets and sizes, mark and start character, error codes (`match_error_codes`) and their
+  messages. The results of one `match_all` share one block of offsets, so finding all matches is as fast as the C API
+  of PCRE2. A result outlives the regex which created it, the searched text has to outlive the result (a temporary
+  string is refused at compile time).
 - `substitute`: the first or every match replaced (`$1`, `${name}`, extended replacements with case forcing),
   `basic_substitute_result` with the new text and the number of replacements.
-- JIT: `jit_compile()` (much faster matching), `is_jit_available()`, JIT stack in the match context.
+- JIT: `jit_compile()` (much faster matching, `pcre2_jit_match` is used when it is safe), `is_jit_available()`, JIT stack
+  in the match context, `jit_free_unused_memory()`.
 - `dfa_match`: all matches at the first matching offset with the DFA algorithm (`basic_dfa_match_result`), shortest
   match, restart of partial matches.
 - `compile_context`: newline, `\R`, limits of patterns, extra options (`extra_compile_options_bits`, every
-  `PCRE2_EXTRA_*`), optimization directives, recursion guard.
+  `PCRE2_EXTRA_*`), optimization directives, recursion guard, character tables of a locale (`character_tables`) and a
+  custom allocator (`general_context`) used by every memory block of the regex.
 - `basic_match_context`: match, depth, heap and offset limits, JIT stack, callouts of matches (`(?C1)`, `(?C"text")`),
   of substitutions and case callouts. Exceptions of callouts are rethrown.
 - `serialize` and `deserialize`: compiled patterns saved as bytes and loaded without compiling.
+- `convert_pattern`: globs (`*.txt`, `src/**/*.cpp`) and POSIX basic and extended patterns converted to PCRE2 patterns.
+- Information about a pattern (options, limits, first and last code units, minimum length, named groups, sizes, ...)
+  and about PCRE2 (`get_pcre2_version()`, Unicode, JIT target, default limits, ...).
 - `compile_options_bits`, `match_options_bits`, `dfa_match_options_bits`, `substitute_options_bits` and
   `jit_options_bits` combined with `operator|` (every option of PCRE2 10.50), `is_pattern_valid()`.
 - A regex can be copied (the compiled pattern is shared, every copy has its own match data and match context, so copies
@@ -233,7 +243,21 @@ const pcre2cpp::regex numbers("\\d+");
 numbers.substitute("1 and 22", "<$0>", 0, pcre2cpp::substitute_options_bits::Global).get_result_value(); // "<1> and <22>"
 ```
 
-### JIT, Views and Limits
+### Results Are Views of the Text
+
+```cpp
+const pcre2cpp::regex expression("(?<key>\\w+)=(?<value>\\d+)");
+const std::string text = "a=1; b=2";
+
+std::vector<pcre2cpp::match_result> results;
+expression.match_all(text, results);
+results[1].get_sub_result_value("key");         // std::string_view "b" (a part of text)
+std::string copy(results[1].get_result_value()); // a copy when the text will not exist
+
+// expression.match(std::string("a=1"), results[0]); // compile error: the result would refer to a destroyed string
+```
+
+### JIT, Limits and Globs
 
 ```cpp
 pcre2cpp::regex expression("(?<key>\\w+)=(?<value>\\d+)");
@@ -243,10 +267,11 @@ pcre2cpp::match_context context;
 context.set_match_limit(100'000);
 expression.set_match_context(context);
 
-// views of the text, no copies
-for (const pcre2cpp::match_view view : expression.match_all_views("a=1; b=2")) {
-    view.get_sub_result_value("key"); // "a", "b"
-}
+pcre2cpp::convert_context paths;
+paths.set_glob_separator('/');
+const pcre2cpp::regex sources(
+  pcre2cpp::convert_pattern("src/**/*.cpp", pcre2cpp::convert_options_bits::Glob, paths).get_pattern());
+sources.match("src/a/main.cpp"); // true
 ```
 
 ### Offsets
@@ -257,8 +282,8 @@ for (const pcre2cpp::match_view view : expression.match_all_views("a=1; b=2")) {
 
 `pcre2cpp-benchmarks` (`-DPCRE2CPP_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`) compares pcre2cpp with the C API
 of PCRE2 (the cost of the wrapper) and with `std::regex`: compiling, matching (also with JIT and DFA), matching with all
-groups as strings, all matches of a text, all matches of a long text (`match_all`, `match_all_views`,
-`for_each_match`, with and without JIT), substitution and copying a regex. CI runs them on every change (artifact `benchmarks`), compare locally for
+groups, all matches of a text, all matches of a long text (`match_all` with and without reading the values, with
+and without JIT), substitution and copying a regex. CI runs them on every change (artifact `benchmarks`), compare locally for
 real numbers:
 
 ```shell

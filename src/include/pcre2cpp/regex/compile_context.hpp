@@ -18,6 +18,8 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <pcre2cpp/memory/character_tables.hpp>
+#include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/regex/compile_options.hpp>
 
 #include <pcre2.h>
@@ -81,8 +83,8 @@ namespace pcre2cpp {
 	};
 
 	/**
-	 * @brief Settings of compiling a pattern (PCRE2 compile context): newline, \\R, limits, extra options and a recursion
-	 * guard.
+	 * @brief Settings of compiling a pattern (PCRE2 compile context): newline, \\R, limits, extra options, a recursion
+	 * guard, character tables and the allocator.
 	 * @details A value type passed to the constructor of basic_regex (the same context can compile patterns of every UTF
 	 * type). A setting which was not set keeps the default of PCRE2 (the getters return std::nullopt then). The setters
 	 * return the context, so they can be chained.
@@ -116,6 +118,10 @@ namespace pcre2cpp {
 		std::vector<optimize_directive> _optimize_directives;
 		/// @brief Recursion guard (empty: none).
 		recursion_guard_function _recursion_guard;
+		/// @brief Allocator of the compiled pattern and of the memory of the regex.
+		general_context _general_context;
+		/// @brief Character tables.
+		character_tables _character_tables;
 
 	public:
 		/**
@@ -238,6 +244,33 @@ namespace pcre2cpp {
 
 		/// @brief Returns the recursion guard (empty: none).
 		[[nodiscard]] const recursion_guard_function& get_recursion_guard() const noexcept { return _recursion_guard; }
+
+		/**
+		 * @brief Sets the allocator: the compiled pattern and the match data, match context, JIT stack and DFA data of the
+		 * regex use it.
+		 * @param context allocator
+		 * @return this context
+		 */
+		compile_context& set_general_context(general_context context) noexcept {
+			_general_context = std::move(context);
+			return *this;
+		}
+
+		/// @brief Returns the allocator.
+		[[nodiscard]] const general_context& get_general_context() const noexcept { return _general_context; }
+
+		/**
+		 * @brief Sets the character tables (e.g. character_tables::from_current_locale()), kept alive by the patterns.
+		 * @param tables character tables
+		 * @return this context
+		 */
+		compile_context& set_character_tables(character_tables tables) noexcept {
+			_character_tables = std::move(tables);
+			return *this;
+		}
+
+		/// @brief Returns the character tables.
+		[[nodiscard]] const character_tables& get_character_tables() const noexcept { return _character_tables; }
 	};
 } // namespace pcre2cpp
 

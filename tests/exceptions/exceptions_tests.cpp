@@ -36,7 +36,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(exceptions, unknown_group_name_throws) {
 		const typename TestFixture::regex_type expression(str<TestFixture::Utf>("(?<number>\\d+)"));
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(str<TestFixture::Utf>("42"), result));
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("42"), result));
 
 			try {
 				std::ignore = result.get_sub_result_value(str<TestFixture::Utf>("letter"));
@@ -53,7 +53,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(exceptions, group_without_value_throws) {
 		const typename TestFixture::regex_type expression(str<TestFixture::Utf>("(a)|(b)"));
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(str<TestFixture::Utf>("b"), result));
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("b"), result));
 
 		EXPECT_THROW(std::ignore = result.get_sub_result(0), basic_match_result_exception<TestFixture::Utf>);
 		EXPECT_THROW(std::ignore = result.get_sub_result(5), basic_match_result_exception<TestFixture::Utf>);
@@ -64,7 +64,7 @@ namespace pcre2cpp::test {
 		const typename TestFixture::regex_type expression(str<TestFixture::Utf>("a"));
 		typename TestFixture::result_type result;
 
-		EXPECT_FALSE(expression.match(str<TestFixture::Utf>("b"), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("b"), result));
 			try {
 				result.throw_error();
 				FAIL() << "no exception";
@@ -73,7 +73,7 @@ namespace pcre2cpp::test {
 				EXPECT_STREQ(exception.what(), "no match");
 			}
 
-		EXPECT_TRUE(expression.match(str<TestFixture::Utf>("a"), result));
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a"), result));
 		EXPECT_NO_THROW(result.throw_error());
 	}
 
