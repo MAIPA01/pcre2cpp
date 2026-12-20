@@ -96,8 +96,40 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 
 	// substitution of all matches: the same number of matches as match_all (the error stops at a \K match which ends
 	// before its start, where match_all stops too)
+	// the lazy range finds the matches of match_all, without copies
+	size_t idx = 0;
+		for (const pcre2cpp::match_result& match : expression.matches(subject)) {
+			require(idx < results.size());
+			require(match.get_result_global_offset() == results[idx].get_result_global_offset());
+			require(match.get_result_value() == results[idx].get_result_value());
+			require(match.get_start_char_global_offset() == results[idx].get_start_char_global_offset());
+			require(match.get_mark() == results[idx].get_mark());
+			++idx;
+		}
+	require(idx == results.size());
+
 	const pcre2cpp::substitute_result replaced =
 	  expression.substitute(subject, "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
-		if (!replaced.has_error()) { require(replaced.get_substitutions_count() == results.size()); }
+		if (!replaced.has_error()) {
+			require(replaced.get_substitutions_count() == results.size());
+			// replace with a function gives the same text
+			const std::string with_function = expression.replace(subject,
+			  [](const pcre2cpp::match_result& match) { return "<" + std::string(match.get_result_value()) + ">"; });
+			require(with_function == replaced.get_result_value());
+		}
+
+	// split: the parts and the matches give the text back
+	std::string joined;
+	idx = 0;
+		for (const std::string_view part : expression.split(subject)) {
+			joined.append(part);
+				if (idx < results.size()) { joined.append(results[idx++].get_result_value()); }
+		}
+	require(joined == subject);
+
+	// the UTF check of utf_safe_string_view is the check of PCRE2
+	const pcre2cpp::utf_check_result utf = pcre2cpp::utf_safe_string_view::check(subject);
+	const pcre2cpp::regex utf_expression("", pcre2cpp::compile_options_bits::UTF);
+	require(utf.is_valid() == utf_expression.match(subject));
 	return 0;
 }

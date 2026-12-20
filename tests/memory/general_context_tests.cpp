@@ -1,39 +1,82 @@
 // general_context: custom allocation of every memory block of PCRE2 used by a regex, its lifetime and failures.
 #include <pch.hpp>
 
-#include <cstdlib>
+#include <cstddef>
 #include <map>
 #include <memory>
+#include <memory_resource>
 #include <new>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace pcre2cpp::test {
-	/// @brief Allocator which counts its blocks.
+	/// @brief Allocator which counts its blocks (raw functions with user data).
 	struct counting_allocator {
 		/// @brief Live blocks with their sizes.
 		std::map<void*, size_t> blocks;
 		/// @brief Number of allocations.
 		size_t allocations = 0;
+		/// @brief Number of blocks freed with a wrong size.
+		size_t wrong_sizes = 0;
 		/// @brief Allocations fail when true.
 		bool fail		   = false;
 
-		[[nodiscard]] general_context make_context() {
-			auto allocate = [this](const size_t size) -> void* {
-				if (fail) { return nullptr; }
-			void* const pointer = std::malloc(size); // NOLINT(cppcoreguidelines-no-malloc)
-			blocks[pointer]		= size;
-			++allocations;
+		static void* allocate(void* const user_data, const size_t size) {
+			auto* const self = static_cast<counting_allocator*>(user_data);
+				if (self->fail) { return nullptr; }
+			void* const pointer	  = ::operator new(size);
+			self->blocks[pointer] = size;
+			++self->allocations;
 			return pointer;
-			};
-			auto deallocate = [this](void* const pointer) -> void {
-				blocks.erase(pointer);
-				std::free(pointer); // NOLINT(cppcoreguidelines-no-malloc)
-			};
-			return { allocate, deallocate };
 		}
+
+		static void deallocate(void* const user_data, void* const pointer, const size_t size) {
+			auto* const self = static_cast<counting_allocator*>(user_data);
+				if (self->blocks[pointer] != size) { ++self->wrong_sizes; }
+			self->blocks.erase(pointer);
+			::operator delete(pointer);
+		}
+
+		[[nodiscard]] general_context make_context() {
+			return general_context(pcre2cpp::allocator(&allocate, &deallocate, this));
+		}
+	};
+
+	/// @brief Raw allocate function which always fails.
+	void* allocate_nothing(void* /*user_data*/, size_t /*size*/) { return nullptr; }
+
+	/// @brief Raw deallocate function which does nothing.
+	void deallocate_nothing(void* /*user_data*/, void* /*pointer*/, size_t /*size*/) {}
+
+	/// @brief Allocator which gives a number of blocks and then fails or throws.
+	struct limited_allocator {
+		/// @brief Blocks which can still be allocated.
+		size_t remaining = 0;
+		/// @brief Live blocks.
+		size_t live		 = 0;
+		/// @brief Throws instead of returning nullptr.
+		bool throws		 = false;
+
+		static void* allocate(void* const user_data, const size_t size) {
+			auto* const self = static_cast<limited_allocator*>(user_data);
+				if (self->remaining == 0) {
+						if (self->throws) { throw std::bad_alloc(); }
+					return nullptr;
+				}
+			--self->remaining;
+			++self->live;
+			return ::operator new(size);
+		}
+
+		static void deallocate(void* const user_data, void* const pointer, size_t /*size*/) {
+			--static_cast<limited_allocator*>(user_data)->live;
+			::operator delete(pointer);
+		}
+
+		[[nodiscard]] pcre2cpp::allocator functions() noexcept { return { &allocate, &deallocate, this }; }
 	};
 
 	template<class T>
@@ -91,6 +134,7 @@ namespace pcre2cpp::test {
 			EXPECT_FALSE(allocator.blocks.empty());
 		}
 		EXPECT_TRUE(allocator.blocks.empty()) << "every block is freed";
+		EXPECT_EQ(allocator.wrong_sizes, 0u) << "every block is freed with its size";
 	}
 
 	TYPED_TEST(general_context_tests, allocator_lives_while_patterns_exist) {
@@ -142,41 +186,80 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(general_context_tests, exception_of_allocator_is_a_failed_allocation) {
 		// the first allocations (the contexts of PCRE2) succeed, the next ones throw
-		size_t allowed = _PCRE2CPP_HAS_UTF8 + _PCRE2CPP_HAS_UTF16 + _PCRE2CPP_HAS_UTF32;
-		const general_context context(
-		  [&allowed](const size_t size) -> void* {
-			  if (allowed == 0) { throw std::bad_alloc(); }
-		  --allowed;
-		  return ::operator new(size);
-		  },
-		  [](void* const pointer) -> void { ::operator delete(pointer); }
-		);
-		compile_context compile;
-		compile.set_general_context(context);
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("a"), compile_options_bits::None, compile));
+		limited_allocator allocator { NativeContexts, 0, true };
+		{
+			compile_context compile;
+			compile.set_general_context(general_context(allocator.functions()));
+			EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("a"), compile_options_bits::None, compile));
+		}
+		EXPECT_EQ(allocator.live, 0u);
 	}
 
 	TEST(general_context, allocator_which_cannot_allocate_the_contexts) {
-		EXPECT_THROW(general_context([](size_t) -> void* { return nullptr; }, [](void*) -> void {}), std::bad_alloc);
+		EXPECT_THROW(general_context(pcre2cpp::allocator(&allocate_nothing, &deallocate_nothing)), std::bad_alloc);
 
-		// only some contexts are created: the created ones are freed
-		const size_t widths = _PCRE2CPP_HAS_UTF8 + _PCRE2CPP_HAS_UTF16 + _PCRE2CPP_HAS_UTF32;
-			for (size_t allowed = 1; allowed < widths; ++allowed) {
-				size_t remaining = allowed;
-				size_t live		 = 0;
-				auto allocate	 = [&remaining, &live](const size_t size) -> void* {
-					if (remaining == 0) { return nullptr; }
-				--remaining;
-				++live;
-				return ::operator new(size);
-				};
-				auto deallocate = [&live](void* const pointer) -> void {
-					--live;
-					::operator delete(pointer);
-				};
-				EXPECT_THROW(static_cast<void>(general_context(allocate, deallocate)), std::bad_alloc) << allowed;
-				EXPECT_EQ(live, 0u) << allowed;
+			// only some contexts are created: the created ones are freed
+			for (size_t allowed = 1; allowed < NativeContexts; ++allowed) {
+				limited_allocator allocator { allowed, 0, false };
+				EXPECT_THROW(static_cast<void>(general_context(allocator.functions())), std::bad_alloc) << allowed;
+				EXPECT_EQ(allocator.live, 0u) << allowed;
 			}
+	}
+
+	TYPED_TEST(general_context_tests, standard_allocators) {
+		allocation_counters counters;
+		{
+			counting_std_allocator<int> standard(&counters);
+			compile_context compile;
+			compile.set_general_context(general_context(pcre2cpp::allocator(standard)));
+			const typename TestFixture::regex_type expression(TestFixture::s("(b+)"), compile_options_bits::None, compile);
+			EXPECT_GT(counters.live, 0u);
+			typename TestFixture::result_type result;
+			EXPECT_TRUE(expression.match(text<TestFixture::Utf>("abb"), result));
+			EXPECT_EQ(result.get_sub_result_value(0), TestFixture::s("bb"));
+		}
+		EXPECT_EQ(counters.live, 0u) << "every block is freed with its size";
+
+		compile_context compile;
+		compile.set_general_context(general_context(pcre2cpp::allocator::of<std::allocator<char>>()));
+		EXPECT_TRUE(
+		  typename TestFixture::regex_type(TestFixture::s("a"), compile_options_bits::None, compile).match(TestFixture::s("a"))
+		);
+
+		// the allocator has to outlive the context which uses it
+		std::pmr::unsynchronized_pool_resource pool;
+		std::pmr::polymorphic_allocator<std::byte> polymorphic(&pool);
+		compile_context pooled;
+		pooled.set_general_context(general_context(pcre2cpp::allocator(polymorphic)));
+		const typename TestFixture::regex_type expression(TestFixture::s("c"), compile_options_bits::None, pooled);
+		EXPECT_TRUE(expression.match(TestFixture::s("c")));
+	}
+
+	TEST(general_context, allocator_adapters) {
+		using standard = std::allocator<char>;
+		static_assert(std::is_constructible_v<pcre2cpp::allocator, standard&>);
+		static_assert(!std::is_constructible_v<pcre2cpp::allocator, standard>, "a temporary allocator is deleted");
+		static_assert(!std::is_constructible_v<pcre2cpp::allocator, int&>);
+#if _PCRE2CPP_HAS_CXX20
+		static_assert(standard_allocator<standard>);
+		static_assert(!standard_allocator<int>);
+#endif
+		allocation_counters counters;
+		counting_std_allocator<char> counting(&counters);
+		const pcre2cpp::allocator functions(counting);
+		EXPECT_EQ(functions.user_data(), &counting);
+		EXPECT_EQ(functions, pcre2cpp::allocator(counting));
+		EXPECT_NE(functions, pcre2cpp::allocator::of<standard>());
+		EXPECT_EQ(pcre2cpp::allocator::of<standard>().user_data(), nullptr);
+		void* const block = functions.allocate(3);
+		EXPECT_EQ(counters.live, sizeof(std::max_align_t));
+		functions.deallocate(block, 3);
+		EXPECT_EQ(counters.live, 0u);
+
+		const general_context context(functions);
+		ASSERT_NE(context.get_allocator(), nullptr);
+		EXPECT_EQ(*context.get_allocator(), functions);
+		EXPECT_EQ(general_context().get_allocator(), nullptr);
 	}
 
 	TYPED_TEST(general_context_tests, serialization_with_allocator) {
@@ -203,5 +286,39 @@ namespace pcre2cpp::test {
 		jit_free_unused_memory();
 		jit_free_unused_memory(allocator.make_context());
 		SUCCEED();
+	}
+} // namespace pcre2cpp::test
+
+namespace pcre2cpp::test {
+	// with a custom allocator every search allocates its match data: a failed allocation is match_error_codes::NoMemory
+	TYPED_TEST(general_context_tests, failed_allocation_of_a_search) {
+		counting_allocator allocator;
+		compile_context compile;
+		compile.set_general_context(allocator.make_context());
+		typename TestFixture::regex_type expression(TestFixture::s("(a)"), compile_options_bits::None, compile);
+		ASSERT_TRUE(expression.is_valid());
+		const auto subject = text<TestFixture::Utf>("aa");
+		allocator.fail	   = true;
+
+		typename TestFixture::result_type result;
+		EXPECT_FALSE(expression.match(subject, result));
+		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMemory);
+		EXPECT_FALSE(expression.match(subject));
+		std::vector<typename TestFixture::result_type> all;
+		EXPECT_FALSE(expression.match_all(subject, all));
+		auto range = expression.matches(subject);
+		EXPECT_EQ(range.begin(), range.end());
+		EXPECT_EQ(range.get_error_code(), match_error_codes::NoMemory);
+		basic_dfa_match_result<TestFixture::Utf> dfa;
+		EXPECT_FALSE(expression.dfa_match(subject, dfa));
+		EXPECT_EQ(dfa.get_error_code(), match_error_codes::NoMemory);
+		EXPECT_TRUE(expression.substitute(subject, TestFixture::s("b")).has_error());
+
+		// a match context which cannot be allocated: the defaults of PCRE2
+		basic_match_context<TestFixture::Utf> context;
+		context.set_match_limit(10).set_jit_stack(32 * 1024, 64 * 1024);
+		expression.set_match_context(context);
+		allocator.fail = false;
+		EXPECT_TRUE(expression.match(subject));
 	}
 } // namespace pcre2cpp::test

@@ -21,10 +21,12 @@
 #include <pcre2cpp/exceptions/exceptions.hpp>
 #include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <string>
 #include <utility>
 #include <variant>
@@ -78,6 +80,8 @@ namespace pcre2cpp {
 
 		/// @brief Error code or result data.
 		std::variant<match_error_codes, _value_result_data> _data = _value_result_data();
+		/// @brief Match data and workspace of the match (kept for dfa_match_options_bits::Restart and used again).
+		std::shared_ptr<utils::basic_dfa_state<Utf>> _state;
 
 		/// @brief Result with matches.
 		basic_dfa_match_result(const size_t search_offset, const size_t relative_offset, const string_view_type value,

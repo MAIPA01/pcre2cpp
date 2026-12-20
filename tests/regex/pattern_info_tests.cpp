@@ -103,7 +103,7 @@ namespace pcre2cpp::test {
 		const auto expression = TestFixture::make("(a|b)*c");
 		const auto subject	  = TestFixture::s(std::string(100, 'a') + "c");
 		EXPECT_TRUE(expression.match(subject, 0, match_options_bits::NoJIT));
-		EXPECT_GT(expression.get_heap_frames_size(), 0u);
+		EXPECT_GT(TestFixture::regex_type::get_thread_heap_frames_size(), 0u) << "kept by the match data of the thread";
 	}
 
 #if _PCRE2CPP_HAS_ASSERTS
@@ -117,7 +117,6 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression->get_first_code_units_table().has_value());
 		EXPECT_FALSE(expression->get_match_limit().has_value());
 		EXPECT_TRUE(expression->get_named_sub_expressions().empty());
-		EXPECT_EQ(expression->get_heap_frames_size(), 0u);
 		EXPECT_EQ(expression->get_jit_options().value(), 0u);
 	}
 #endif

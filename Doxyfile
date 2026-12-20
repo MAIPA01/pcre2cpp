@@ -2547,7 +2547,10 @@ PREDEFINED             = __cplusplus=202302L \
                          _PCRE2CPP_HAS_UTF32=1 \
                          _PCRE2CPP_HAS_EXCEPTIONS=1 \
                          _PCRE2CPP_HAS_ASSERTS=1 \
-                         _PCRE2CPP_NOEXCEPT=
+                         _PCRE2CPP_NOEXCEPT= \
+                         "_PCRE2CPP_ENABLE_IF_TEMPLATE(class_name, condition)=template<class class_name>" \
+                         _PCRE2CPP_CONSTEXPR20=constexpr \
+                         _PCRE2CPP_CONSTEXPR23=constexpr
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this
 # tag can be used to specify a list of macro names that should be expanded. The

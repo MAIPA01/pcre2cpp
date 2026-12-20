@@ -99,6 +99,7 @@
 #if __has_include(<version>)
 	#include <version>
 #endif
+#include <type_traits>
 
 // 1 in C++20 or newer (the newest available standard is used automatically, the API is the same).
 #if _PCRE2CPP_CPLUSPLUS >= 202002L
@@ -112,6 +113,30 @@
 	#define _PCRE2CPP_HAS_CXX23 1
 #else
 	#define _PCRE2CPP_HAS_CXX23 0
+#endif
+
+/**
+ * @brief Template with a constraint: a requires clause (C++20 concepts) or std::enable_if (C++17).
+ * @param class_name name of the template parameter
+ * @param condition constraint of the parameter
+ */
+#if _PCRE2CPP_HAS_CXX20
+	#define _PCRE2CPP_ENABLE_IF_TEMPLATE(class_name, condition) \
+		template<class class_name>                              \
+		requires (condition)
+	/// @brief constexpr since C++20.
+	#define _PCRE2CPP_CONSTEXPR20 constexpr
+#else
+	#define _PCRE2CPP_ENABLE_IF_TEMPLATE(class_name, condition) \
+		template<class class_name, std::enable_if_t<(condition), bool> = true>
+	#define _PCRE2CPP_CONSTEXPR20
+#endif
+
+#if _PCRE2CPP_HAS_CXX23
+	/// @brief constexpr since C++23.
+	#define _PCRE2CPP_CONSTEXPR23 constexpr
+#else
+	#define _PCRE2CPP_CONSTEXPR23
 #endif
 // clang-format on
 #pragma endregion

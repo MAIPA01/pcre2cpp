@@ -83,8 +83,9 @@ foreach(PCRE2CPP_VARIANT ${PCRE2CPP_TEST_VARIANTS})
 		PCRE2CPP_TEST_PROJECT_VERSION="${PROJECT_VERSION}" PCRE2CPP_TEST_VARIANT="${PCRE2CPP_VARIANT}"
 	)
 	target_include_directories(${PCRE2CPP_TEST_TARGET} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-	# clang-tidy cannot read a PCH of another clang version (e.g. clang-tidy 23 and Clang 18)
-	if(NOT PCRE2CPP_ENABLE_CLANG_TIDY)
+	# clang-tidy cannot read a PCH of another clang version (e.g. clang-tidy 23 and Clang 18); clang has no coverage
+	# mapping of the code of a PCH, so the coverage of the headers would come only from the examples
+	if(NOT PCRE2CPP_ENABLE_CLANG_TIDY AND NOT PCRE2CPP_BUILD_COVERAGE)
 		target_precompile_headers(${PCRE2CPP_TEST_TARGET} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/pch.hpp)
 	endif()
 	# the same tests of every variant have different names in ctest

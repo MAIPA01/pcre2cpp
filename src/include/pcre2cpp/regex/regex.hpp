@@ -32,6 +32,7 @@
 #include <pcre2cpp/regex/jit_options.hpp>
 #include <pcre2cpp/substitute/substitute_options.hpp>
 #include <pcre2cpp/substitute/substitute_result.hpp>
+#include <pcre2cpp/text/utf_safe_string_view.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/match_context_data.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
@@ -45,6 +46,9 @@
 #include <pcre2.h>
 
 #include <algorithm>
+#if _PCRE2CPP_HAS_CXX20
+#include <span>
+#endif
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -67,10 +71,12 @@ namespace pcre2cpp {
 	 * @brief Compiled PCRE2 pattern.
 	 * @details A pattern which cannot be compiled is reported with pcre2cpp_assert (the regex is then invalid, see
 	 * is_valid(), and never matches) or with basic_regex_exception (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS). The compiled
-	 * pattern is immutable and shared by the copies of the regex and by match results, every copy has its own match data
-	 * and its own PCRE2 match context, so copies can be used by different threads (one regex object must not be used by
-	 * several threads at the same time). Offsets and sizes are in code units of the UTF type. An exception thrown by a
-	 * callout function of the match context is rethrown by the matching function after PCRE2 returns.
+	 * pattern is immutable and shared by the copies of the regex and by match results. A regex has no state of matching:
+	 * every function of it is const and one regex can be used by many threads at the same time (except with a JIT stack
+	 * in the match context, which PCRE2 allows in one thread at a time). The match data of a search is the match data of
+	 * the thread (see the match functions) or of the result. Offsets and sizes are in code units of the UTF type. An
+	 * exception thrown by a callout function of the match context is rethrown by the matching function after PCRE2
+	 * returns. Every searched text can be a basic_utf_safe_string_view: its UTF is not checked again.
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -90,6 +96,13 @@ namespace pcre2cpp {
 		using match_context_type	 = basic_match_context<Utf>;
 		/// @brief A callout of the pattern.
 		using callout_info_type		 = basic_callout_info<Utf>;
+#if _PCRE2CPP_HAS_CXX20
+		/// @brief Serialized patterns (any contiguous bytes).
+		using bytes_view_type = std::span<const uint8_t>;
+#else
+		/// @brief Serialized patterns.
+		using bytes_view_type = std::vector<uint8_t>;
+#endif
 
 	private:
 		using _pcre2_data_t	   = utils::pcre2_data<Utf>;
@@ -102,31 +115,28 @@ namespace pcre2cpp {
 		using _char_type	   = typename _pcre2_data_t::string_char_type;
 		using _pattern_ptr	   = std::shared_ptr<const _pattern_data_t>;
 		using _offsets_type	   = utils::basic_match_offsets<Utf>;
+		using _scratch_type	   = utils::basic_match_scratch<Utf>;
+		using _dfa_state_type  = utils::basic_dfa_state<Utf>;
+		using _subject_type	   = utils::basic_subject<Utf>;
 		using _offsets_ptr	   = std::shared_ptr<_offsets_type>;
 		using _general_type	   = typename _pcre2_data_t::general_ctx_type;
 #if _PCRE2CPP_HAS_EXCEPTIONS
 		using _regex_exception = basic_regex_exception<Utf>;
 #endif
 
-		/// @brief Initial number of matches of a DFA match (enlarged when there are more).
-		static constexpr uint32_t DfaInitialPairs		= 16;
 		/// @brief Maximum number of matches of a DFA match.
-		static constexpr uint32_t DfaMaxPairs			= 65'536;
-		/// @brief Initial size of the workspace of a DFA match in ints (enlarged when it is too small).
-		static constexpr size_t DfaInitialWorkspaceSize = 1000;
+		static constexpr uint32_t DfaMaxPairs		 = 65'536;
 		/// @brief Maximum size of the workspace of a DFA match in ints.
-		static constexpr size_t DfaMaxWorkspaceSize		= 4'194'304; // 16 MiB
+		static constexpr size_t DfaMaxWorkspaceSize	 = 4'194'304; // 16 MiB
 		/// @brief Size of the header of serialized patterns (magic number, version, configuration, number of patterns).
-		static constexpr size_t SerializedHeaderSize	= 4 * sizeof(uint32_t);
+		static constexpr size_t SerializedHeaderSize = 4 * sizeof(uint32_t);
 		/// @brief Match options accepted by pcre2_jit_match (the JIT fast path).
-		static constexpr uint32_t JitFastPathOptions	= PCRE2_NOTBOL | PCRE2_NOTEOL | PCRE2_NOTEMPTY | PCRE2_NOTEMPTY_ATSTART |
-														  PCRE2_NO_UTF_CHECK | PCRE2_PARTIAL_HARD | PCRE2_PARTIAL_SOFT;
+		static constexpr uint32_t JitFastPathOptions = PCRE2_NOTBOL | PCRE2_NOTEOL | PCRE2_NOTEMPTY | PCRE2_NOTEMPTY_ATSTART |
+													   PCRE2_NO_UTF_CHECK | PCRE2_PARTIAL_HARD | PCRE2_PARTIAL_SOFT;
 
-		/// @brief Deleter of the match data.
-		struct _match_data_deleter {
-			/// @brief Frees the match data.
-			void operator()(_match_data_type* const match_data) const noexcept { _pcre2_data_t::match_data_free(match_data); }
-		};
+		/// @brief True for a temporary string: a result would refer to it after it is destroyed.
+		template<class String>
+		static constexpr bool IsTemporaryString = std::is_same_v<std::remove_cv_t<String>, string_type>;
 
 		/// @brief Deleter of a compiled code.
 		struct _code_deleter {
@@ -134,40 +144,19 @@ namespace pcre2cpp {
 			void operator()(_code_type* const code) const noexcept { _pcre2_data_t::code_free(code); }
 		};
 
-		using _match_data_ptr = std::unique_ptr<_match_data_type, _match_data_deleter>;
-
-		/// @brief Match data and workspace of DFA matches (kept for dfa_match_options_bits::Restart).
-		struct _dfa_data {
-			/// @brief Match data (the matches, not the groups).
-			_match_data_ptr match_data;
-			/// @brief Number of pairs of the match data.
-			uint32_t pairs = 0;
-			/// @brief Workspace of the DFA algorithm.
-			std::vector<int> workspace;
-		};
+		friend class basic_match_range<Utf>;
 
 		/// @brief Compiled pattern (shared with copies and match results).
 		_pattern_ptr _pattern;
-		/// @brief Offsets of the last match (own of every copy, nullptr for an invalid pattern).
-		_match_data_ptr _match_data;
 		/// @brief PCRE2 match context of the match context (own of every copy, nullptr without a match context).
 		std::unique_ptr<_context_data_t> _context;
-		/// @brief Data of DFA matches (created by the first DFA match).
-		mutable std::unique_ptr<_dfa_data> _dfa;
 
 		/// @brief Regex of a compiled pattern (deserialize).
-		explicit basic_regex(_pattern_ptr pattern)
-			: _pattern(std::move(pattern)), _match_data(_create_match_data(_pattern.get())) {}
+		explicit basic_regex(_pattern_ptr pattern) : _pattern(std::move(pattern)) {}
 
 		/// @brief Returns the native allocator of the pattern (nullptr: the allocator of PCRE2).
 		[[nodiscard]] static _general_type* _general(const _pattern_data_t* const pattern) noexcept {
 			return pattern != nullptr ? pattern->get_general_context().template get_native<Utf>() : nullptr;
-		}
-
-		/// @brief Creates match data for the compiled pattern (with the allocator of the pattern).
-		[[nodiscard]] static _match_data_ptr _create_match_data(const _pattern_data_t* const pattern) noexcept {
-				if (pattern == nullptr || !pattern->is_valid()) { return nullptr; }
-			return _match_data_ptr(_pcre2_data_t::match_data_from_pattern(pattern->get_code(), _general(pattern)));
 		}
 
 		/// @brief Creates the PCRE2 match context of a copy (nullptr without a match context).
@@ -188,7 +177,7 @@ namespace pcre2cpp {
 			return _context != nullptr ? _context->get() : nullptr;
 		}
 
-		/// @brief Rethrows an exception thrown by a callout function during the last call of PCRE2.
+		/// @brief Rethrows an exception thrown by a callout function during the last call of PCRE2 in this thread.
 		void _rethrow_callout_exception() const {
 				if (_context != nullptr) { _context->rethrow_exception(); }
 		}
@@ -232,76 +221,58 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Runs pcre2_match (pcre2_jit_match when it is safe), returns the number of groups + 1 or an error code.
-		[[nodiscard]] int _match(const string_view_type text, const size_t offset, const uint32_t options) const noexcept {
+		[[nodiscard]] int _match(const string_view_type text, const size_t offset, const uint32_t options,
+		  _match_data_type* const match_data) const noexcept {
+				if (match_data == nullptr) { return PCRE2_ERROR_NOMEMORY; }
 				if (_can_use_jit_match(text, offset, options)) {
 					return _pcre2_data_t::jit_match(_pattern->get_code(), _text_ptr(text), text.size(), offset, options,
-					  _match_data.get(), _match_context());
+					  match_data, _match_context());
 				}
-			return _pcre2_data_t::match(_pattern->get_code(), _text_ptr(text), text.size(), offset, options, _match_data.get(),
+			return _pcre2_data_t::match(_pattern->get_code(), _text_ptr(text), text.size(), offset, options, match_data,
 			  _match_context());
 		}
 
 		/**
-		 * @brief Returns empty offsets for the results of a match: the offsets of the result when only it refers to them
+		 * @brief Sets the offset and the options of the next search after a match (like pcre2_substitute: after an empty
+		 * match the next match cannot be empty at the same offset).
+		 * @return false when there is no next search
+		 */
+		[[nodiscard]] static bool _next(const size_t* const ovector, _match_data_type* const match_data, size_t& offset,
+		  uint32_t& options) noexcept {
+				// a non-empty match which ends after the offset: pcre2_next_match would continue at its end
+				if (ovector[0] < ovector[1] && ovector[1] != offset) {
+					offset	= ovector[1];
+					options = 0;
+					return true;
+				}
+			return _pcre2_data_t::next_match(match_data, &offset, &options);
+		}
+
+		/**
+		 * @brief Returns empty offsets for the result of a match: the offsets of the result when only it refers to them
 		 * (a match in a loop does not allocate), new ones otherwise.
 		 */
 		[[nodiscard]] _offsets_ptr _take_offsets(match_result_type& result, const string_view_type text,
 		  const size_t search_offset) const {
-			_offsets_ptr offsets =
-			  result._offsets.use_count() == 1 ? std::move(result._offsets) : std::make_shared<_offsets_type>();
-			offsets->reset(_pattern, _pcre2_data_t::get_ovector_count(_match_data.get()), text, search_offset);
+			_offsets_ptr offsets = result._offsets.use_count() == 1 && result._offsets->match_data == nullptr ?
+									 std::move(result._offsets) :
+									 std::make_shared<_offsets_type>();
+			offsets->reset(_pattern, text, search_offset);
 			return offsets;
 		}
 
-		/// @brief Adds the last successful match to the offsets.
-		void _append_match(_offsets_type& offsets) const {
-			offsets.append(_pcre2_data_t::get_ovector_ptr(_match_data.get()), _pcre2_data_t::get_startchar(_match_data.get()),
-			  _pcre2_data_t::get_mark(_match_data.get()));
-		}
-
-		/**
-		 * @brief Finds all matches (like the /g modifier of Perl) and calls on_match with the offsets of every match.
-		 * @details The offset and the options of the next match come from pcre2_next_match (after an empty match the next
-		 * match cannot be empty at the same offset, like in pcre2_substitute). The search stops at the first error, at a
-		 * match which ends before its start (\K in a lookahead) or when on_match returns false.
-		 */
-		template<class OnMatch>
-		void _match_loop(const string_view_type text, size_t offset, const uint32_t base_options, OnMatch& on_match) const {
-			// options of the next match set by pcre2_next_match
-			uint32_t next_options = 0;
-			// the first match checks the UTF of the text from the offset, the next matches need not check it again (it also
-			// allows the JIT fast path)
-			uint32_t utf_check	  = 0;
-
-				while (true) {
-						if (_match(text, offset, base_options | next_options | utf_check) < 0) { break; }
-
-					const size_t* const offsets = _pcre2_data_t::get_ovector_ptr(_match_data.get());
-						// \K in a lookahead can set the start after the end: such a match has no value
-						if (offsets[1] < offsets[0]) { break; }
-						if (!on_match(offsets)) { break; }
-					utf_check = PCRE2_NO_UTF_CHECK;
-						// a non-empty match which ends after the offset: pcre2_next_match would continue at its end
-						if (offsets[0] < offsets[1] && offsets[1] != offset) {
-							offset		 = offsets[1];
-							next_options = 0;
-							continue;
-						}
-						if (!_pcre2_data_t::next_match(_match_data.get(), &offset, &next_options)) { break; }
-				}
-
+		/// @brief Searches once with the match data of the thread, returns the PCRE2 code and copies a match.
+		[[nodiscard]] int _match_once(const _subject_type subject, match_result_type& result, const size_t offset,
+		  const uint32_t options) const {
+			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
+			const int match_code = _match(subject.text, offset, options | subject.options, scratch.get());
 			_rethrow_callout_exception();
-		}
-
-		/// @brief Returns the data of DFA matches (created by the first DFA match).
-		[[nodiscard]] _dfa_data& _get_dfa_data() const {
-				if (_dfa == nullptr) {
-					_dfa = std::make_unique<_dfa_data>();
-					_dfa->match_data.reset(_pcre2_data_t::match_data_create(DfaInitialPairs, _general(_pattern.get())));
-					_dfa->pairs = DfaInitialPairs;
-					_dfa->workspace.resize(DfaInitialWorkspaceSize);
+				if (match_code >= 0) {
+					_offsets_ptr offsets = _take_offsets(result, subject.text, offset);
+					offsets->append(scratch.get());
+					result = match_result_type(std::move(offsets), 0);
 				}
-			return *_dfa;
+			return match_code;
 		}
 
 		/// @brief Adds a callout of the pattern to the vector (pcre2_callout_enumerate).
@@ -371,8 +342,7 @@ namespace pcre2cpp {
 	private:
 		/// @brief Compiles a pattern with an optional compile context.
 		basic_regex(const string_view_type pattern, const compile_options opts, const compile_context* const context)
-			: _pattern(std::make_shared<const _pattern_data_t>(pattern, opts.value(), context)),
-			  _match_data(_create_match_data(_pattern.get())) {
+			: _pattern(std::make_shared<const _pattern_data_t>(pattern, opts.value(), context)) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
 				if (!_pattern->is_valid()) { throw _regex_exception(_pattern->get_error_code(), _pattern->get_error_offset()); }
 #else
@@ -383,13 +353,12 @@ namespace pcre2cpp {
 
 	public:
 		/**
-		 * @brief Copy of a regex: shares the compiled pattern and the settings of the match context, has its own match
-		 * data and PCRE2 match context.
+		 * @brief Copy of a regex: shares the compiled pattern and the settings of the match context, has its own PCRE2
+		 * match context.
 		 * @param other copied regex
 		 */
 		basic_regex(const basic_regex& other)
-			: _pattern(other._pattern), _match_data(_create_match_data(_pattern.get())),
-			  _context(_copy_context(other._context, other._pattern.get())) {}
+			: _pattern(other._pattern), _context(_copy_context(other._context, other._pattern.get())) {}
 
 		/// @brief Move constructor.
 		basic_regex(basic_regex&& other) noexcept = default;
@@ -398,18 +367,16 @@ namespace pcre2cpp {
 		~basic_regex() noexcept					  = default;
 
 		/**
-		 * @brief Copy assignment: shares the compiled pattern and the settings of the match context, has its own match
-		 * data and PCRE2 match context.
+		 * @brief Copy assignment: shares the compiled pattern and the settings of the match context, has its own PCRE2
+		 * match context.
 		 * @param other copied regex
 		 * @return this regex
 		 */
 		basic_regex& operator=(const basic_regex& other) {
 				if (this != &other) {
-					// the old memory of PCRE2 is freed before the old pattern (it can own the allocator)
-					_dfa.reset();
-					_match_data = _create_match_data(other._pattern.get());
-					_context	= _copy_context(other._context, other._pattern.get());
-					_pattern	= other._pattern;
+					// the old match context is freed before the old pattern (it can own the allocator)
+					_context = _copy_context(other._context, other._pattern.get());
+					_pattern = other._pattern;
 				}
 			return *this;
 		}
@@ -421,11 +388,9 @@ namespace pcre2cpp {
 		 */
 		basic_regex& operator=(basic_regex&& other) noexcept {
 				if (this != &other) {
-					// the old memory of PCRE2 is freed before the old pattern (it can own the allocator)
-					_dfa		= std::move(other._dfa);
-					_context	= std::move(other._context);
-					_match_data = std::move(other._match_data);
-					_pattern	= std::move(other._pattern);
+					// the old match context is freed before the old pattern (it can own the allocator)
+					_context = std::move(other._context);
+					_pattern = std::move(other._pattern);
 				}
 			return *this;
 		}
@@ -433,7 +398,7 @@ namespace pcre2cpp {
 #pragma region PATTERN
 
 		/// @brief Returns true when the pattern was compiled (an invalid regex never matches).
-		[[nodiscard]] bool is_valid() const noexcept { return _pattern != nullptr && _match_data != nullptr; }
+		[[nodiscard]] bool is_valid() const noexcept { return _pattern != nullptr && _pattern->is_valid(); }
 
 		/// @brief Returns the PCRE2 compile error code (0 for a valid regex).
 		[[nodiscard]] int get_error_code() const noexcept { return _pattern != nullptr ? _pattern->get_error_code() : 0; }
@@ -583,10 +548,11 @@ namespace pcre2cpp {
 			return names;
 		}
 
-		/// @brief Returns the size of the heap memory used by the last match of this regex in bytes.
-		[[nodiscard]] size_t get_heap_frames_size() const noexcept {
-			return _match_data != nullptr ? _pcre2_data_t::get_match_data_heapframes_size(_match_data.get()) : 0;
-		}
+		/**
+		 * @brief Returns the size of the heap memory of the interpreter kept by the match data of this thread in bytes
+		 * (it grows with the deepest backtracking of a match and is kept for the next matches of the thread).
+		 */
+		[[nodiscard]] static size_t get_thread_heap_frames_size() noexcept { return _scratch_type::get_heap_frames_size(); }
 
 		/// @brief Returns the callouts of the pattern in the order of the pattern (empty for an invalid regex).
 		[[nodiscard]] std::vector<callout_info_type> get_callouts() const {
@@ -654,45 +620,40 @@ namespace pcre2cpp {
 
 		/**
 		 * @brief Searches for a match.
+		 * @details The search uses the match data of the thread (see utils::basic_match_scratch): it does not allocate.
 		 * @param text searched text
 		 * @param offset offset where the search starts
 		 * @param opts match options
 		 * @return true when a match was found
 		 */
-		[[nodiscard]] bool match(const string_view_type text, const size_t offset = 0,
+		[[nodiscard]] bool match(const _subject_type text, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (!is_valid()) { return false; }
-			const int match_code = _match(text, offset, opts.value());
+			const _scratch_type scratch(*_pattern, 1);
+			const int match_code = _match(text.text, offset, opts.value() | text.options, scratch.get());
 			_rethrow_callout_exception();
-			return match_code > 0;
+			return match_code >= 0;
 		}
 
 		/**
 		 * @brief Searches for a match and stores its result.
-		 * @param text searched text
+		 * @details The offsets of the match are copied to the result (a few numbers, see basic_match_result); a result
+		 * which is used again (a match in a loop) does not allocate.
+		 * @param text searched text (it has to outlive the result)
 		 * @param result result: the match or the error code (match_error_codes::NoMatch when there is no match)
 		 * @param offset offset where the search starts
 		 * @param opts match options
 		 * @return true when a match was found
 		 */
-		bool match(const string_view_type text, match_result_type& result, const size_t offset = 0,
+		bool match(const _subject_type text, match_result_type& result, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (!is_valid()) {
 					result = match_result_type(match_error_codes::Null);
 					return false;
 				}
-
-			const int match_code = _match(text, offset, opts.value());
-			_rethrow_callout_exception();
-				if (match_code < 0) {
-					result = match_result_type(static_cast<match_error_codes>(match_code));
-					return false;
-				}
-
-			_offsets_ptr offsets = _take_offsets(result, text, offset);
-			_append_match(*offsets);
-			result = match_result_type(std::move(offsets), 0);
-			return true;
+			const int match_code = _match_once(text, result, offset, opts.value());
+				if (match_code < 0) { result = match_result_type(static_cast<match_error_codes>(match_code)); }
+			return match_code >= 0;
 		}
 
 		/**
@@ -702,24 +663,24 @@ namespace pcre2cpp {
 		 * @param opts match options (match_options_bits::Anchored is added)
 		 * @return true when a match starts at the offset
 		 */
-		[[nodiscard]] bool match_at(const string_view_type text, const size_t offset = 0,
+		[[nodiscard]] bool match_at(const _subject_type text, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 			return match(text, offset, opts | match_options_bits::Anchored);
 		}
 
 		/**
 		 * @brief Checks if a match starts exactly at the offset (anchored match) and stores its result.
-		 * @param text searched text
+		 * @param text searched text (it has to outlive the result)
 		 * @param result result: the match, a result without value (no match at the offset) or the error code
 		 * @param offset offset where the match has to start
 		 * @param opts match options (match_options_bits::Anchored is added)
 		 * @return true when a match starts at the offset
 		 */
-		bool match_at(const string_view_type text, match_result_type& result, const size_t offset = 0,
+		bool match_at(const _subject_type text, match_result_type& result, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (match(text, result, offset, opts | match_options_bits::Anchored)) { return true; }
 				if (result.get_error_code() == match_error_codes::NoMatch) {
-					result = match_result_type(_take_offsets(result, text, offset), match_result_type::NoIndex);
+					result = match_result_type(_take_offsets(result, text.text, offset), match_result_type::NoIndex);
 				}
 			return false;
 		}
@@ -727,25 +688,37 @@ namespace pcre2cpp {
 		/**
 		 * @brief Finds all matches (like the /g modifier of Perl) and appends their results.
 		 * @details The search continues like in pcre2_substitute (pcre2_next_match): after an empty match the next match
-		 * cannot be empty at the same offset. Every result has the search offset passed to this function. The search stops at the first error. The offsets of all matches are kept in one
-		 * block shared by the results, so a result costs only a std::shared_ptr. The UTF of the text is checked only by the
-		 * first match.
+		 * cannot be empty at the same offset. Every result has the search offset passed to this function. The search stops
+		 * at the first error. The offsets of all matches (with the start characters and the marks) are copied to one block
+		 * shared by the results, so a result costs only a std::shared_ptr. The UTF of the text is checked only by the
+		 * first match. To read the matches one by one without copies use matches().
 		 * @param text searched text (it has to outlive the results)
 		 * @param results vector to which the results are appended
 		 * @param offset offset where the search starts
 		 * @param opts match options
 		 * @return true when at least one match was found
 		 */
-		bool match_all(const string_view_type text, std::vector<match_result_type>& results, const size_t offset = 0,
+		bool match_all(const _subject_type text, std::vector<match_result_type>& results, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (!is_valid()) { return false; }
-			auto offsets = std::make_shared<_offsets_type>();
-			offsets->reset(_pattern, _pcre2_data_t::get_ovector_count(_match_data.get()), text, offset);
-			auto on_match = [&](const size_t* /*ovector*/) -> bool {
-				_append_match(*offsets);
-				return true;
-			};
-			_match_loop(text, offset, opts.value(), on_match);
+			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
+			_match_data_type* const match_data = scratch.get();
+			auto offsets					   = std::make_shared<_offsets_type>();
+			offsets->reset(_pattern, text.text, offset);
+
+			size_t search_offset  = offset;
+			uint32_t options	  = opts.value() | text.options;
+			uint32_t next_options = 0;
+				while (_match(text.text, search_offset, options | next_options, match_data) >= 0) {
+					const size_t* const ovector = _pcre2_data_t::get_ovector_ptr(match_data);
+						// \K in a lookahead can set the start after the end: such a match has no value
+						if (ovector[1] < ovector[0]) { break; }
+					offsets->append(match_data);
+					// the next matches need not check the UTF again (it also allows the JIT fast path)
+					options |= PCRE2_NO_UTF_CHECK;
+						if (!_next(ovector, match_data, search_offset, next_options)) { break; }
+				}
+			_rethrow_callout_exception();
 
 			const size_t count = offsets->size();
 			results.reserve(results.size() + count);
@@ -754,19 +727,96 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Deleted: the result would refer to a destroyed temporary string (match returns views of the text).
-		template<class String, std::enable_if_t<std::is_same_v<std::remove_cv_t<String>, string_type>, int> = 0>
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
 		bool match(String&& text, match_result_type& result, size_t offset = 0,
 		  match_options opts = match_options_bits::None) const = delete;
 
 		/// @brief Deleted: the result would refer to a destroyed temporary string (match_at returns views of the text).
-		template<class String, std::enable_if_t<std::is_same_v<std::remove_cv_t<String>, string_type>, int> = 0>
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
 		bool match_at(String&& text, match_result_type& result, size_t offset = 0,
 		  match_options opts = match_options_bits::None) const = delete;
 
 		/// @brief Deleted: the results would refer to a destroyed temporary string (match_all returns views of the text).
-		template<class String, std::enable_if_t<std::is_same_v<std::remove_cv_t<String>, string_type>, int> = 0>
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
 		bool match_all(String&& text, std::vector<match_result_type>& results, size_t offset = 0,
 		  match_options opts = match_options_bits::None) const = delete;
+
+#pragma endregion
+
+#pragma region MATCH_RANGES
+
+		/**
+		 * @brief Returns a lazy range of all matches (like match_all, a match is searched when the range is advanced).
+		 * @details The current match is read from the match data of the range: nothing is copied, the start character
+		 * and the mark are read only when they are asked for. A copy of the current result keeps its value: the next
+		 * match then gets new match data. The regex and the text have to outlive the range.
+		 * @code
+		 * for (const pcre2cpp::match_result& match : expression.matches(text)) { use(match.get_result_value()); }
+		 * @endcode
+		 * @param text searched text
+		 * @param offset offset where the search starts
+		 * @param opts match options
+		 * @return range of match results (an input range, a std::ranges::view since C++20)
+		 */
+		[[nodiscard]] basic_match_range<Utf> matches(const _subject_type text, const size_t offset = 0,
+		  const match_options opts = match_options_bits::None) const& {
+			return basic_match_range<Utf>(*this, text.text, offset, opts.value() | text.options);
+		}
+
+		/**
+		 * @brief Returns a lazy range of the parts of the text between the matches (like re.split of Python).
+		 * @details A match at the start or at the end gives an empty part, an empty match splits too (e.g. "x*" splits
+		 * "abc" into "", "a", "b", "c", "").
+		 * @param text split text
+		 * @param opts match options
+		 * @return range of views of the text (an input range, a std::ranges::view since C++20)
+		 */
+		[[nodiscard]] basic_split_range<Utf> split(const _subject_type text,
+		  const match_options opts = match_options_bits::None) const& {
+			return basic_split_range<Utf>(matches(text, 0, opts));
+		}
+
+		/**
+		 * @brief Replaces every match with the text returned by a function.
+		 * @param text text
+		 * @param replacement function called with every match (const match_result_type&), returns a text convertible to
+		 * the string view type
+		 * @param offset offset where the search starts (the text before it is kept)
+		 * @param opts match options
+		 * @return the new text
+		 */
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(Func,
+		  (std::is_convertible_v<std::invoke_result_t<Func&, const match_result_type&>, string_view_type>))
+
+		[[nodiscard]] string_type replace(const _subject_type text, Func&& replacement, const size_t offset = 0,
+		  const match_options opts = match_options_bits::None) const {
+			string_type output;
+			size_t position = 0;
+				for (const match_result_type& match : matches(text, offset, opts)) {
+					const size_t start = match.get_result_global_offset();
+					output.append(text.text.substr(position, start - position));
+					output.append(string_view_type(replacement(match)));
+					position = start + match.get_result_size();
+				}
+			output.append(text.text.substr(position));
+			return output;
+		}
+
+		/// @brief Deleted: the range would refer to a destroyed regex.
+		basic_match_range<Utf> matches(_subject_type text, size_t offset = 0,
+		  match_options opts = match_options_bits::None) const&&												= delete;
+
+		/// @brief Deleted: the range would refer to a destroyed regex.
+		basic_split_range<Utf> split(_subject_type text, match_options opts = match_options_bits::None) const&& = delete;
+
+		/// @brief Deleted: the range would refer to a destroyed temporary string.
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
+		basic_match_range<Utf> matches(String&& text, size_t offset = 0,
+		  match_options opts = match_options_bits::None) const& = delete;
+
+		/// @brief Deleted: the range would refer to a destroyed temporary string.
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
+		basic_split_range<Utf> split(String&& text, match_options opts = match_options_bits::None) const& = delete;
 
 #pragma endregion
 
@@ -776,55 +826,64 @@ namespace pcre2cpp {
 		 * @brief Searches for a match with the DFA algorithm: finds every match at the first offset where the pattern
 		 * matches (the longest first) and stores the result.
 		 * @details The DFA algorithm does not set groups and does not support back references, \\C and \\K
-		 * (match_error_codes::DfaUItem). The workspace and the match data grow as needed, except for
-		 * dfa_match_options_bits::Restart which continues the previous partial DFA match of this regex object.
+		 * (match_error_codes::DfaUItem). The workspace and the match data are kept by the result (a result used again
+		 * does not allocate) and grow as needed, except for dfa_match_options_bits::Restart which continues the previous
+		 * partial DFA match stored in the result.
 		 * @param text searched text
 		 * @param result result: the matches or the error code
 		 * @param offset offset where the search starts
 		 * @param opts DFA match options
 		 * @return true when a match was found
 		 */
-		bool dfa_match(const string_view_type text, dfa_match_result_type& result, const size_t offset = 0,
+		bool dfa_match(const _subject_type text, dfa_match_result_type& result, const size_t offset = 0,
 		  const dfa_match_options opts = dfa_match_options_bits::None) const {
 				if (!is_valid()) {
 					result = dfa_match_result_type(match_error_codes::Null);
 					return false;
 				}
 
-			_dfa_data& dfa	   = _get_dfa_data();
-			const bool restart = (opts.value() & PCRE2_DFA_RESTART) != 0;
-			int match_code	   = PCRE2_ERROR_NOMEMORY;
-				while (dfa.match_data != nullptr) {
-					match_code = _pcre2_data_t::dfa_match(_pattern->get_code(), _text_ptr(text), text.size(), offset,
-					  opts.value(), dfa.match_data.get(), _match_context(), dfa.workspace.data(), dfa.workspace.size());
+			const bool restart					   = (opts.value() & PCRE2_DFA_RESTART) != 0;
+			// the state of the result is used again when only the result refers to it; a restart continues the workspace
+			std::shared_ptr<_dfa_state_type> state = std::move(result._state);
+				if (state == nullptr || state->pattern != _pattern || state.use_count() != 1) {
+					auto fresh = std::make_shared<_dfa_state_type>(_pattern);
+						if (restart && state != nullptr && state->pattern == _pattern) { fresh->workspace = state->workspace; }
+					state = std::move(fresh);
+				}
+
+			int match_code = PCRE2_ERROR_NOMEMORY;
+				while (state->match_data != nullptr) {
+					match_code = _pcre2_data_t::dfa_match(_pattern->get_code(), _text_ptr(text.text), text.text.size(), offset,
+					  opts.value() | text.options, state->match_data.get(), _match_context(), state->workspace.data(),
+					  state->workspace.size());
 						if (restart) { break; }
-						if (match_code == PCRE2_ERROR_DFA_WSSIZE && dfa.workspace.size() < DfaMaxWorkspaceSize) {
-							dfa.workspace.resize(dfa.workspace.size() * 2);
+						if (match_code == PCRE2_ERROR_DFA_WSSIZE && state->workspace.size() < DfaMaxWorkspaceSize) {
+							state->workspace.resize(state->workspace.size() * 2);
 							continue;
 						}
 						// 0: more matches than pairs of the match data
-						if (match_code == 0 && dfa.pairs < DfaMaxPairs) {
-							dfa.pairs *= 2;
-							dfa.match_data.reset(_pcre2_data_t::match_data_create(dfa.pairs, _general(_pattern.get())));
+						if (match_code == 0 && state->pairs < DfaMaxPairs) {
 							match_code = PCRE2_ERROR_NOMEMORY;
-							continue;
+								if (state->grow()) { continue; }
 						}
 					break;
 				}
 			_rethrow_callout_exception();
 
 				if (match_code < 0) {
-					result = dfa_match_result_type(static_cast<match_error_codes>(match_code));
+					result		  = dfa_match_result_type(static_cast<match_error_codes>(match_code));
+					result._state = std::move(state);
 					return false;
 				}
 
-			const size_t count			= match_code == 0 ? dfa.pairs : static_cast<size_t>(match_code);
-			const size_t* const offsets = _pcre2_data_t::get_ovector_ptr(dfa.match_data.get());
+			const size_t count			= match_code == 0 ? state->pairs : static_cast<size_t>(match_code);
+			const size_t* const offsets = _pcre2_data_t::get_ovector_ptr(state->match_data.get());
 			std::vector<size_t> sizes;
 			sizes.reserve(count);
 				for (size_t i = 0; i != count; ++i) { sizes.push_back(offsets[(2 * i) + 1] - offsets[2 * i]); }
-			const string_view_type value = text.substr(offsets[0], sizes[0]);
+			const string_view_type value = text.text.substr(offsets[0], sizes[0]);
 			result						 = dfa_match_result_type(offset, offsets[0] - offset, value, std::move(sizes));
+			result._state				 = std::move(state);
 			return true;
 		}
 
@@ -835,14 +894,14 @@ namespace pcre2cpp {
 		 * @param opts DFA match options
 		 * @return true when a match was found
 		 */
-		[[nodiscard]] bool dfa_match(const string_view_type text, const size_t offset = 0,
+		[[nodiscard]] bool dfa_match(const _subject_type text, const size_t offset = 0,
 		  const dfa_match_options opts = dfa_match_options_bits::None) const {
 			dfa_match_result_type result;
 			return dfa_match(text, result, offset, opts);
 		}
 
 		/// @brief Deleted: the result would refer to a destroyed temporary string (dfa_match returns views of the text).
-		template<class String, std::enable_if_t<std::is_same_v<std::remove_cv_t<String>, string_type>, int> = 0>
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
 		bool dfa_match(String&& text, dfa_match_result_type& result, size_t offset = 0,
 		  dfa_match_options opts = dfa_match_options_bits::None) const = delete;
 
@@ -854,7 +913,8 @@ namespace pcre2cpp {
 		 * @brief Replaces the first match (or all matches with substitute_options_bits::Global) with the replacement.
 		 * @details The replacement can insert groups: $n, ${n}, $name, ${name}, $$, $& and more with
 		 * substitute_options_bits::Extended (see pcre2_substitute). Without a match the result is the unchanged text.
-		 * The match data of this regex is used (substitute_options_bits::Matched uses its last match).
+		 * The match data of the thread is used (see match). A regex keeps no match, so substitute_options_bits::Matched
+		 * is a wrong use (reported, the result has match_error_codes::Null); use replace to work with the matches.
 		 * @param text text
 		 * @param replacement replacement
 		 * @param offset offset where the search starts
@@ -862,15 +922,20 @@ namespace pcre2cpp {
 		 * @param mopts match options
 		 * @return the new text and the number of replacements, or the error code
 		 */
-		[[nodiscard]] substitute_result_type substitute(const string_view_type text, const string_view_type replacement,
+		[[nodiscard]] substitute_result_type substitute(const _subject_type text, const string_view_type replacement,
 		  const size_t offset = 0, const substitute_options sopts = substitute_options_bits::None,
 		  const match_options mopts = match_options_bits::None) const {
 				if (!is_valid()) { return substitute_result_type(match_error_codes::Null); }
+				if ((sopts.value() & PCRE2_SUBSTITUTE_MATCHED) != 0) {
+					_report_misuse("substitute_options_bits::Matched needs a match kept by a regex: use replace", 0);
+					return substitute_result_type(match_error_codes::Null);
+				}
 
-			const uint32_t options = sopts.value() | mopts.value() | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH;
-			bool has_callouts	   = false;
+			const uint32_t options = sopts.value() | mopts.value() | text.options | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH;
+			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
+			bool has_callouts = false;
 				if (_context != nullptr) {
-					_context->set_subject_length(text.size());
+					_context->set_subject_length(text.text.size());
 					const auto& settings = *_context->get_settings();
 					has_callouts		 = static_cast<bool>(settings.get_substitute_callout()) ||
 										   static_cast<bool>(settings.get_substitute_case_callout());
@@ -880,12 +945,12 @@ namespace pcre2cpp {
 			// substitution gets 1.5 times the text; PCRE2 does not call the substitution callouts when the output is too
 			// small, so with callouts the size is computed first (an empty output) and they are called once
 			const bool is_global	   = (sopts.value() & PCRE2_SUBSTITUTE_GLOBAL) != 0;
-			const size_t expected_size = text.size() + (is_global ? text.size() / 2 : 0) + replacement.size() + 64;
+			const size_t expected_size = text.text.size() + (is_global ? text.text.size() / 2 : 0) + replacement.size() + 64;
 			string_type output(has_callouts ? 0 : expected_size, _char_type());
 				for (;;) {
 					size_t length		 = output.size();
-					const int match_code = _pcre2_data_t::substitute(_pattern->get_code(), _text_ptr(text), text.size(), offset,
-					  options, _match_data.get(), _match_context(), _text_ptr(replacement), replacement.size(),
+					const int match_code = _pcre2_data_t::substitute(_pattern->get_code(), _text_ptr(text.text), text.text.size(),
+					  offset, options, scratch.get(), _match_context(), _text_ptr(replacement), replacement.size(),
 					  reinterpret_cast<_uchar_type*>(output.data()), &length);
 					_rethrow_callout_exception();
 						if (match_code == PCRE2_ERROR_NOMEMORY && length != PCRE2_UNSET && length > output.size()) {
@@ -946,7 +1011,7 @@ namespace pcre2cpp {
 		 * @return number of patterns or a negative PCRE2 error code (match_error_codes::BadSerializedData, BadMagic,
 		 * BadMode)
 		 */
-		[[nodiscard]] static int32_t get_serialized_patterns_count(const std::vector<uint8_t>& bytes) noexcept {
+		[[nodiscard]] static int32_t get_serialized_patterns_count(const bytes_view_type& bytes) noexcept {
 				if (bytes.size() < SerializedHeaderSize) { return PCRE2_ERROR_BADSERIALIZEDDATA; }
 			return _pcre2_data_t::serialize_get_number_of_codes(bytes.data());
 		}
@@ -959,7 +1024,7 @@ namespace pcre2cpp {
 		 * @return regexes in the order of serialization (empty and assert for invalid data)
 		 * @throws basic_regex_exception for invalid data (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
-		[[nodiscard]] static std::vector<basic_regex> deserialize(const std::vector<uint8_t>& bytes,
+		[[nodiscard]] static std::vector<basic_regex> deserialize(const bytes_view_type& bytes,
 		  const general_context& context = general_context()) {
 			const int32_t count = get_serialized_patterns_count(bytes);
 				if (count <= 0) {
@@ -1057,4 +1122,6 @@ namespace pcre2cpp {
 } // namespace pcre2cpp
 
 /// @}
+#include <pcre2cpp/match/match_range.hpp>
+
 #endif // _PCRE2CPP_REGEX_HPP_

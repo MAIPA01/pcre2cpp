@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <deque>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -92,6 +93,53 @@ namespace pcre2cpp::test {
 		func();
 		return ::testing::internal::GetCapturedStderr();
 	}
+
+	/// @brief Number of the native contexts of a general context (one for every enabled code unit width).
+	constexpr size_t NativeContexts = _PCRE2CPP_HAS_UTF8 + _PCRE2CPP_HAS_UTF16 + _PCRE2CPP_HAS_UTF32;
+
+	/// @brief Counters of counting_std_allocator.
+	struct allocation_counters {
+		/// @brief Live bytes.
+		size_t live		   = 0;
+		/// @brief Number of allocations.
+		size_t allocations = 0;
+	};
+
+	/// @brief Standard allocator which counts its allocations and live bytes.
+	template<class T>
+	struct counting_std_allocator {
+		using value_type			  = T;
+
+		/// @brief Counters (shared by the rebound copies).
+		allocation_counters* counters = nullptr;
+
+		explicit counting_std_allocator(allocation_counters* const shared) noexcept : counters(shared) {}
+
+		template<class U>
+		explicit counting_std_allocator(const counting_std_allocator<U>& other) noexcept : counters(other.counters) {}
+
+		[[nodiscard]] T* allocate(const size_t count) {
+			counters->live += count * sizeof(T);
+			++counters->allocations;
+			return std::allocator<T>().allocate(count);
+		}
+
+		void deallocate(T* const pointer, const size_t count) noexcept {
+			counters->live -= count * sizeof(T);
+			std::allocator<T>().deallocate(pointer, count);
+		}
+
+		template<class U>
+		[[nodiscard]] bool operator==(const counting_std_allocator<U>& other) const noexcept {
+			return counters == other.counters;
+		}
+
+		template<class U>
+		[[nodiscard]] bool operator!=(const counting_std_allocator<U>& other) const noexcept {
+			return counters != other.counters;
+		}
+	};
+
 } // namespace pcre2cpp::test
 
 /// @brief Expects that the statement fails an assert with the message (asserts mode) or throws EXCEPTION (exceptions mode).

@@ -3,6 +3,9 @@
 
 #include <cstdint>
 #include <optional>
+#if _PCRE2CPP_HAS_CXX20
+#include <span>
+#endif
 #include <string>
 #include <string_view>
 #include <vector>
@@ -40,6 +43,20 @@ namespace pcre2cpp::test {
 		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("12 ABc"), result));
 		EXPECT_EQ(result.get_sub_result_value(TestFixture::s("word")), TestFixture::s("ABc")) << "options and names are kept";
 	}
+
+#if _PCRE2CPP_HAS_CXX20
+	TYPED_TEST(serialization_tests, any_contiguous_bytes) {
+		const std::vector<uint8_t> bytes = TestFixture::make("a+").serialize();
+		// e.g. a part of a bigger buffer, without a copy
+		std::vector<uint8_t> buffer(3, 0);
+		buffer.insert(buffer.end(), bytes.begin(), bytes.end());
+		const std::span<const uint8_t> part = std::span<const uint8_t>(buffer).subspan(3);
+		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(part), 1);
+		const auto regexes = TestFixture::regex_type::deserialize(part);
+		ASSERT_EQ(regexes.size(), 1u);
+		EXPECT_TRUE(regexes[0].match(TestFixture::s("baa")));
+	}
+#endif
 
 	TYPED_TEST(serialization_tests, many_patterns_in_order) {
 		const std::vector<typename TestFixture::regex_type> regexes { TestFixture::make("a"), TestFixture::make("b+"),

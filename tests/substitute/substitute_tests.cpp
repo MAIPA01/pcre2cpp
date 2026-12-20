@@ -120,12 +120,20 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_substitutions_count(), 1u);
 	}
 
-	TYPED_TEST(substitute_tests, last_match_of_regex) {
+	// a regex keeps no match: substitute_options_bits::Matched is a wrong use
+	TYPED_TEST(substitute_tests, matched_option_is_a_wrong_use) {
 		const auto expression = TestFixture::make("\\d+");
 		const auto text		  = TestFixture::s("a12b3");
-		ASSERT_TRUE(expression.match(text, 2));
-		const auto result = expression.substitute(text, TestFixture::s("<$0>"), 2, substitute_options_bits::Matched);
-		EXPECT_EQ(result.get_result_value(), TestFixture::s("a1<2>b3"));
+		const auto substitute = [&]() -> auto {
+			return expression.substitute(text, TestFixture::s("<$0>"), 2, substitute_options_bits::Matched);
+		};
+#if _PCRE2CPP_HAS_EXCEPTIONS
+		EXPECT_THROW(static_cast<void>(substitute()), basic_regex_exception<TestFixture::Utf>);
+#else
+		typename TestFixture::result_type result;
+		static_cast<void>(capture_stderr([&]() -> void { result = substitute(); }));
+		EXPECT_EQ(result.get_error_code(), match_error_codes::Null);
+#endif
 	}
 
 	TYPED_TEST(substitute_tests, substitute_callout) {

@@ -17,15 +17,15 @@
 #define _PCRE2CPP_GENERAL_CONTEXT_HPP_
 
 #include <pcre2cpp/config.hpp>
-
+#include <pcre2cpp/memory/allocator.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
 #include <cstddef>
-#include <functional>
+#include <cstring>
+#include <limits>
 #include <memory>
 #include <new>
-#include <utility>
 
 /**
  * @defgroup pcre2cpp_memory memory
@@ -42,28 +42,24 @@
 namespace pcre2cpp {
 	/**
 	 * @brief Memory allocator of PCRE2 (PCRE2 general context): every memory block of PCRE2 used by a regex is allocated
-	 * by its functions.
-	 * @details Set with compile_context::set_general_context: the compiled pattern, the match data, the match context,
-	 * the JIT stack and the DFA data of the regex use it. Also used by character_tables, convert_context and
-	 * basic_regex::serialize / deserialize. The copies share the allocator, which stays alive while anything allocated by
-	 * it exists (it is copied into the compiled patterns). The executable memory of JIT is allocated by JIT itself.
-	 * A default constructed context uses the allocator of PCRE2 (malloc and free). The functions can be called by
-	 * several threads at the same time when the regexes are used by several threads.
+	 * by its allocator.
+	 * @details Set with compile_context::set_general_context: the compiled pattern, the match context, the JIT stack and
+	 * the match data of its searches use it (with it every search allocates its match data, the allocator of PCRE2 uses
+	 * the match data of the thread). Also used by character_tables, convert_context and basic_regex::serialize /
+	 * deserialize. The copies share the native contexts, which stay alive while anything allocated by them exists (the
+	 * context is copied into the compiled patterns); the allocator itself (e.g. the referenced standard allocator) has
+	 * to outlive them. The executable memory of JIT is allocated by JIT itself. A default constructed context uses the
+	 * allocator of PCRE2 (malloc and free). The functions can be called by several threads at the same time when the
+	 * regexes are used by several threads.
 	 */
 	class general_context {
-	public:
-		/// @brief Allocates a memory block, returns nullptr when it cannot (an exception is treated as nullptr).
-		using allocate_function	  = std::function<void*(size_t size)>;
-		/// @brief Frees a memory block allocated by the allocate function.
-		using deallocate_function = std::function<void(void* pointer)>;
+		/// @brief Size of the header of a block (the size of the block: PCRE2 frees a block without its size).
+		static constexpr size_t HeaderSize = sizeof(std::max_align_t);
 
-	private:
-		/// @brief Functions and the native contexts of every code unit width.
+		/// @brief Allocator and the native contexts of every code unit width.
 		struct _data {
-			/// @brief Allocate function.
-			allocate_function allocate;
-			/// @brief Deallocate function.
-			deallocate_function deallocate;
+			/// @brief Allocator.
+			pcre2cpp::allocator allocator;
 #if _PCRE2CPP_HAS_UTF8
 			/// @brief Native context of the 8-bit library.
 			typename utils::pcre2_data<utf_type::Utf8>::general_ctx_type* context8 = nullptr;
@@ -77,8 +73,8 @@ namespace pcre2cpp {
 			typename utils::pcre2_data<utf_type::Utf32>::general_ctx_type* context32 = nullptr;
 #endif
 
-			_data(allocate_function allocate_func, deallocate_function deallocate_func) noexcept
-				: allocate(std::move(allocate_func)), deallocate(std::move(deallocate_func)) {}
+			/// @brief Data of an allocator (the native contexts are created by general_context).
+			explicit _data(const pcre2cpp::allocator& alloc) noexcept : allocator(alloc) {}
 
 			_data(const _data&)			   = delete;
 			_data(_data&&)				   = delete;
@@ -98,39 +94,54 @@ namespace pcre2cpp {
 			}
 		};
 
-		/// @brief Functions and native contexts (nullptr: the allocator of PCRE2).
+		/// @brief Allocator and native contexts (nullptr: the allocator of PCRE2).
 		std::shared_ptr<_data> _data_ptr;
 
-		/// @brief Allocation function of PCRE2.
+		/// @brief Allocation function of PCRE2: a block with its size in the header (an exception is nullptr).
 		static void* _allocate(const size_t size, void* const data) noexcept {
-			auto* const context = static_cast<_data*>(data);
+				if (size > std::numeric_limits<size_t>::max() - HeaderSize) { return nullptr; }
+			const size_t total = size + HeaderSize;
+			void* block		   = nullptr;
 #if _PCRE2CPP_HAS_TRY_CATCH
 				try {
-					return context->allocate(size);
+					block = static_cast<_data*>(data)->allocator.allocate(total);
 				}
 				catch (...) {
 					return nullptr;
 				}
 #else
-			return context->allocate(size);
+			block = static_cast<_data*>(data)->allocator.allocate(total);
 #endif
+				if (block == nullptr) { return nullptr; }
+			std::memcpy(block, &total, sizeof(total));
+			return static_cast<std::byte*>(block) + HeaderSize;
 		}
 
-		/// @brief Free function of PCRE2.
+		/// @brief Free function of PCRE2 (the size is read from the header of the block).
 		static void _deallocate(void* const pointer, void* const data) noexcept {
 				if (pointer == nullptr) { return; }
-			auto* const context = static_cast<_data*>(data);
+			std::byte* const block = static_cast<std::byte*>(pointer) - HeaderSize;
+			size_t total		   = 0;
+			std::memcpy(&total, block, sizeof(total));
 #if _PCRE2CPP_HAS_TRY_CATCH
 				// NOLINTBEGIN(bugprone-empty-catch): a free function of PCRE2 cannot report errors
 				try {
-					context->deallocate(pointer);
+					static_cast<_data*>(data)->allocator.deallocate(block, total);
 				}
 				catch (...) {
 				}
 				// NOLINTEND(bugprone-empty-catch)
 #else
-			context->deallocate(pointer);
+			static_cast<_data*>(data)->allocator.deallocate(block, total);
 #endif
+		}
+
+		/// @brief Creates the native context of a code unit width with the allocator (throws std::bad_alloc).
+		template<utf_type Utf>
+		[[nodiscard]] auto* _create_native() const {
+			auto* const context = utils::pcre2_data<Utf>::general_context_create(&_allocate, &_deallocate, _data_ptr.get());
+				if (context == nullptr) { throw std::bad_alloc(); }
+			return context;
 		}
 
 	public:
@@ -138,35 +149,27 @@ namespace pcre2cpp {
 		general_context() noexcept = default;
 
 		/**
-		 * @brief Allocator with custom functions.
-		 * @param allocate allocate function (it should return memory aligned like malloc)
-		 * @param deallocate deallocate function
-		 * @throws std::bad_alloc when the functions cannot allocate the contexts of PCRE2
+		 * @brief Context of an allocator (e.g. general_context(pcre2cpp::allocator(my_pool)) or
+		 * general_context(pcre2cpp::allocator::of<std::allocator<char>>())).
+		 * @param alloc allocator functions
+		 * @throws std::bad_alloc when the allocator cannot allocate the contexts of PCRE2
 		 */
-		general_context(allocate_function allocate, deallocate_function deallocate)
-			: _data_ptr(std::make_shared<_data>(std::move(allocate), std::move(deallocate))) {
+		explicit general_context(const pcre2cpp::allocator& alloc) : _data_ptr(std::make_shared<_data>(alloc)) {
+			// the native contexts are allocated by the allocator too: without them the allocator of PCRE2 would be used
 #if _PCRE2CPP_HAS_UTF8
-			_data_ptr->context8 =
-			  utils::pcre2_data<utf_type::Utf8>::general_context_create(&_allocate, &_deallocate, _data_ptr.get());
+			_data_ptr->context8 = _create_native<utf_type::Utf8>();
 #endif
 #if _PCRE2CPP_HAS_UTF16
-			_data_ptr->context16 =
-			  utils::pcre2_data<utf_type::Utf16>::general_context_create(&_allocate, &_deallocate, _data_ptr.get());
+			_data_ptr->context16 = _create_native<utf_type::Utf16>();
 #endif
 #if _PCRE2CPP_HAS_UTF32
-			_data_ptr->context32 =
-			  utils::pcre2_data<utf_type::Utf32>::general_context_create(&_allocate, &_deallocate, _data_ptr.get());
+			_data_ptr->context32 = _create_native<utf_type::Utf32>();
 #endif
-			// the native contexts are allocated by the functions too: without them the allocator of PCRE2 would be used
-#if _PCRE2CPP_HAS_UTF8
-				if (_data_ptr->context8 == nullptr) { throw std::bad_alloc(); }
-#endif
-#if _PCRE2CPP_HAS_UTF16
-				if (_data_ptr->context16 == nullptr) { throw std::bad_alloc(); }
-#endif
-#if _PCRE2CPP_HAS_UTF32
-				if (_data_ptr->context32 == nullptr) { throw std::bad_alloc(); }
-#endif
+		}
+
+		/// @brief Returns the allocator (nullptr for the allocator of PCRE2).
+		[[nodiscard]] const pcre2cpp::allocator* get_allocator() const noexcept {
+			return _data_ptr != nullptr ? &_data_ptr->allocator : nullptr;
 		}
 
 		/// @brief Returns true when the allocator of PCRE2 is used (no custom functions).

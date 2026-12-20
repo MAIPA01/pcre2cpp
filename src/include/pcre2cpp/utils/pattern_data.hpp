@@ -87,8 +87,10 @@ namespace pcre2cpp::utils {
 		int _error_code			= 0;
 		/// @brief Offset of the compile error in the pattern.
 		size_t _error_offset	= 0;
-		/// @brief True when the pattern was compiled in UTF mode (code units of one character are skipped together).
+		/// @brief True when the pattern was compiled in UTF mode.
 		bool _utf_mode			= false;
+		/// @brief Pairs of offsets of a match: the whole match and the groups.
+		uint32_t _pairs			= 1;
 
 		/// @brief Reads the table of named groups from the compiled code.
 		void _read_named_sub_values() {
@@ -199,9 +201,9 @@ namespace pcre2cpp::utils {
 		/// @brief Reads the data of the compiled code (options, newline and named groups).
 		void _read_code_data() {
 			uint32_t all_options = 0;
-			uint32_t newline	 = 0;
 			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_ALLOPTIONS, &all_options);
-			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_NEWLINE, &newline);
+			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_CAPTURECOUNT, &_pairs);
+			++_pairs;
 			_utf_mode		   = (all_options & PCRE2_UTF) != 0;
 			_match_invalid_utf = (all_options & PCRE2_MATCH_INVALID_UTF) != 0;
 			_use_offset_limit  = (all_options & PCRE2_USE_OFFSET_LIMIT) != 0;
@@ -301,6 +303,9 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns true when the pattern was compiled in UTF mode.
 		[[nodiscard]] bool is_utf_mode() const noexcept { return _utf_mode; }
+
+		/// @brief Returns the pairs of offsets of a match (the number of groups + 1).
+		[[nodiscard]] uint32_t get_pairs() const noexcept { return _pairs; }
 
 		/**
 		 * @brief Compiles the pattern with JIT (before the object is shared).

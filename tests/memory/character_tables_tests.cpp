@@ -35,24 +35,15 @@ namespace pcre2cpp::test {
 	}
 
 	TEST(character_tables, allocated_by_general_context) {
-		size_t allocations = 0;
-		size_t frees	   = 0;
+		allocation_counters counters;
 		{
-			const general_context context(
-			  [&allocations](const size_t size) -> void* {
-				  ++allocations;
-				  return ::operator new(size);
-			  },
-			  [&frees](void* const pointer) -> void {
-				  ++frees;
-				  ::operator delete(pointer);
-			  }
-			);
+			counting_std_allocator<char> counting(&counters);
+			const general_context context { pcre2cpp::allocator(counting) };
 			const auto tables = character_tables::from_current_locale(context);
 			EXPECT_FALSE(tables.is_default());
+			EXPECT_GT(counters.live, 0u);
 		}
-		EXPECT_GT(allocations, 0u);
-		EXPECT_EQ(allocations, frees);
+		EXPECT_EQ(counters.live, 0u);
 	}
 
 	TYPED_TEST(character_tables_tests, patterns_keep_the_tables) {

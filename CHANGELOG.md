@@ -15,6 +15,12 @@ major version was increased (the installed package is compatible only with the s
   return values, `basic_match_value::value` is a string view. `match`, `match_at`, `match_all` and `dfa_match` with a
   result do not accept a temporary string (deleted overloads: the result would refer to a destroyed string).
   `basic_dfa_match_result` values are views too.
+- A regex has no state of matching (it has no match data): `substitute_options_bits::Matched` is a wrong use (reported,
+  `match_error_codes::Null`), `dfa_match_options_bits::Restart` continues the partial DFA match kept by the result (not
+  by the regex), `get_heap_frames_size()` of the last match was replaced by the static
+  `get_thread_heap_frames_size()`.
+- `general_context` is created from a `pcre2cpp::allocator` (raw functions with user data or a standard allocator), not
+  from two `std::function`s.
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
 - mstd 2.1.2 instead of 1.5.6 (mstd 2 detects the C++ standard itself).
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
@@ -83,13 +89,14 @@ major version was increased (the installed package is compatible only with the s
   (`get_match_limit()`, `get_depth_limit()`, `get_heap_limit()`), `get_first_code_unit()`,
   `get_first_code_units_table()`, `is_start_of_line_anchored()`, `get_last_code_unit()`, `get_frame_size()`,
   `has_backslash_c()`, `has_cr_or_lf()`, `has_dup_names_changed()`, `get_jit_size()`, `can_match_empty()`,
-  `get_max_lookbehind()`, `get_min_length()`, `get_size()`, `get_named_sub_expressions()`, and
-  `get_heap_frames_size()` of the last match.
+  `get_max_lookbehind()`, `get_min_length()`, `get_size()`, `get_named_sub_expressions()`.
 - Information about PCRE2 (`pcre2_config`): `get_pcre2_version()`, `get_pcre2_unicode_version()`,
   `get_pcre2_jit_target()`, `is_pcre2_unicode_supported()`, `is_pcre2_jit_supported()`, default newline, `\R` and
   limits, link size, compiled widths, size of character tables.
 - Match results: `get_mark()` (`pcre2_get_mark`), `get_start_char_global_offset()` (`pcre2_get_startchar`) and
   `get_text()`. A match into the same result reuses its offsets (no allocation in a loop).
+- `tools/verify/verify.py quick|full`: the checks of CI run locally with a short summary; `tools/patch/make_patch.py`:
+  commits, writes one patch of the commits after a base commit and checks that it applies.
 - Every option of PCRE2 10.50: `compile_options_bits::ExtendedMore` and `AltExtendedClass` were missing; every runtime
   error code in `match_error_codes` (DFA, JIT, substitution, serialization errors), including `PartialSubs` (PCRE2
   10.48), `BadOffsetLimitValue` and `FreshMatchData` (PCRE2 10.50) when `pcre2.h` defines them.
@@ -97,8 +104,24 @@ major version was increased (the installed package is compatible only with the s
   assert mode) and `get_sub_expressions_count()`.
 - `match_at` and `match_all` take match options.
 - `basic_regex_exception(int error_code)`.
-- `PCRE2CPP_PCRE2_VERSION` can be set to build with another release of PCRE2; the `PCRE2 latest` workflow builds and
-  tests pcre2cpp with the newest release of PCRE2 every week.
+- `PCRE2CPP_PCRE2_VERSION` can be set to build with another release of PCRE2.
+- Lazy ranges: `basic_regex::matches(text, offset, options)` (`basic_match_range`, every match read from the match
+  data of the range without copies, the start character and the mark only when they are asked for) and
+  `split(text, options)` (`basic_split_range`, the parts between the matches like `re.split` of Python); input ranges
+  for range-based for loops, `std::ranges::view`s since C++20. A temporary regex or text is refused at compile time.
+- `basic_regex::replace(text, function, offset, options)`: every match replaced by the text returned by a function.
+- `basic_utf_safe_string_view` (`utf_safe_string_view`): the UTF of a text is checked once by PCRE2 (`check()`,
+  `try_create()`, `utf_check_result`), every function of a regex accepts it and does not check the text again (this
+  also allows the JIT fast path).
+- `fmt::formatter` of UTF-8 match results: `{}` the match, `{:1}` a group, `{:name}` a named group, a format of the
+  string after a second colon (`{:name:>6}`).
+- `pcre2cpp::allocator`: allocator functions of raw functions or an adapter of any standard allocator (e.g.
+  `std::pmr::polymorphic_allocator`, `allocator::of<std::allocator<char>>()` for a stateless one), the concept
+  `standard_allocator` since C++20.
+- `basic_match_result::get_sub_result_index(name)`.
+- `deserialize` and `get_serialized_patterns_count` take a `std::span<const uint8_t>` since C++20.
+- `_PCRE2CPP_ENABLE_IF_TEMPLATE`, `_PCRE2CPP_CONSTEXPR20` and `_PCRE2CPP_CONSTEXPR23`: constraints are requires
+  clauses since C++20 and `std::enable_if` in C++17 (like mstd).
 - `tools/update_version.py vX.Y.Z`: sets the version in every place that holds it (CMake, `config.hpp` with the date
   of the last update, Doxyfile, README) and adds its section to this file; CI checks that the version is the same
   everywhere.
@@ -117,6 +140,9 @@ major version was increased (the installed package is compatible only with the s
 
 - `match_all` keeps the offsets of all matches in one block and creates the results in a vector of the right size,
   checks the UTF of the text only once and does not change the vector when a callout throws an exception.
+- A search without a result (`match(text)`, `match_all`, `substitute`) uses the match data of the thread (with the
+  allocator of PCRE2), so it does not allocate and one regex can be used by many threads at the same time; exceptions
+  of callouts are kept per thread.
 
 ### Fixed
 
@@ -134,6 +160,8 @@ major version was increased (the installed package is compatible only with the s
 - `convert_any_utf_to_utf8` (messages of exceptions and asserts) cut characters outside ASCII to one byte.
 - Copies of a regex shared one match data (a data race when they were used by different threads).
 - `match_at` searched the whole text instead of an anchored match.
+- The coverage of the headers was measured only by the examples: clang has no coverage mapping of the code of a
+  precompiled header, so the tests are built without it in coverage builds.
 - `is_pattern_valid` did not compile in C++17 (missing `typename`), designated initializers were used in C++17 code.
 
 ## 1.3.0

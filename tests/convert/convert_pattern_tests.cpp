@@ -115,19 +115,14 @@ namespace pcre2cpp::test {
 	}
 
 	TYPED_TEST(convert_pattern_tests, allocator_and_empty_pattern) {
-		size_t allocations = 0;
+		allocation_counters counters;
+		counting_std_allocator<char> counting(&counters);
 		convert_context context;
-		context.set_general_context(general_context(
-		  [&allocations](const size_t size) -> void* {
-			  ++allocations;
-			  return ::operator new(size);
-		  },
-		  [](void* const pointer) -> void { ::operator delete(pointer); }
-		));
+		context.set_general_context(general_context(pcre2cpp::allocator(counting)));
 		const auto result = convert_pattern<TestFixture::Utf>(typename TestFixture::regex_type::string_view_type(),
 		  convert_options_bits::Glob, context);
 		EXPECT_FALSE(result.has_error()) << utf8(result.get_error_message());
-		EXPECT_GT(allocations, 0u);
+		EXPECT_GT(counters.allocations, NativeContexts) << "the conversion uses the allocator";
 	}
 
 #if _PCRE2CPP_HAS_EXCEPTIONS

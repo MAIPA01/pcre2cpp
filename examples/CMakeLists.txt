@@ -8,6 +8,7 @@ set(PCRE2CPP_EXAMPLES
 	match_with_indexed_subexpression
 	match_with_named_subexpression
 	match_all
+	match_range
 	compile_options
 	utf16_match
 	error_handling
@@ -21,6 +22,7 @@ set(PCRE2CPP_EXAMPLES
 	convert_pattern
 	general_context
 	pattern_info
+	utf_safe_string_view
 )
 
 # UTF-16 example needs UTF-8 (std::cout), UTF-16 and UTF-32

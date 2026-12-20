@@ -113,7 +113,7 @@ Converts globs and POSIX patterns to PCRE2 patterns. (`examples/convert_pattern/
 
 ## Memory allocation {#example_general_context}
 
-Allocates every memory block of a regex with custom functions. (`examples/general_context/main.cpp`)
+Allocates every memory block of a regex with a standard allocator. (`examples/general_context/main.cpp`)
 
 @include{lineno} general_context/main.cpp
 
@@ -122,3 +122,16 @@ Allocates every memory block of a regex with custom functions. (`examples/genera
 Information about a compiled pattern and about the PCRE2 library. (`examples/pattern_info/main.cpp`)
 
 @include{lineno} pattern_info/main.cpp
+
+## Lazy ranges, split, replace and formatting {#example_match_range}
+
+Reads every match without copies, splits a text, replaces matches with a function and formats results with fmt.
+(`examples/match_range/main.cpp`)
+
+@include{lineno} match_range/main.cpp
+
+## Text checked once {#example_utf_safe_string_view}
+
+Checks the UTF of a text once, the searches do not check it again. (`examples/utf_safe_string_view/main.cpp`)
+
+@include{lineno} utf_safe_string_view/main.cpp

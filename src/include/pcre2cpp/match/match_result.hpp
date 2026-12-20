@@ -31,6 +31,8 @@
 
 #include <pcre2.h>
 
+#include <fmt/format.h>
+
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -106,6 +108,9 @@ namespace pcre2cpp {
 	 * basic_match_result_exception with PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS. With compile_options_bits::DupNames a name
 	 * refers to the first group with the name which has a value (the first group with the name when none has).
 	 * @tparam Utf UTF type
+	 * A UTF-8 result can be formatted with fmt: {} is the match, {:1} the group 1, {:name} a named group and a format
+	 * of the string can follow after a second colon ({:name:>6}); a group without a value is empty, an unknown group is a
+	 * fmt::format_error.
 	 */
 	template<utf_type Utf>
 	class basic_match_result {
@@ -127,6 +132,7 @@ namespace pcre2cpp {
 
 	private:
 		friend class basic_regex<Utf>;
+		friend class basic_match_range<Utf>;
 
 		using _offsets_type = utils::basic_match_offsets<Utf>;
 		using _offsets_ptr	= std::shared_ptr<_offsets_type>;
@@ -202,8 +208,8 @@ namespace pcre2cpp {
 
 		/// @brief Returns the index of the group with the name (BadOffset and assert or exception for an unknown name).
 		[[nodiscard]] size_t _get_named_sub_result_idx(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			const auto [first, last] = _named_indexes(name);
-				if (first == last) {
+			const size_t idx = get_sub_result_index(name);
+				if (idx == BadOffset) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
 					using char_type = typename string_type::value_type;
 					throw _match_result_exception(utils::widen_ascii<char_type>("Subexpression with provided name '") +
@@ -213,11 +219,7 @@ namespace pcre2cpp {
 					return BadOffset;
 #endif
 				}
-				// duplicated names: the first group with a value
-				for (const size_t* idx = first; idx != last; ++idx) {
-						if (_has_sub_value(*idx)) { return *idx; }
-				}
-			return *first;
+			return idx;
 		}
 
 		/// @brief Returns the group with the index (assert or exception when it has no value).
@@ -347,7 +349,7 @@ namespace pcre2cpp {
 		 * @return offset from the beginning of the text (BadOffset without value)
 		 */
 		[[nodiscard]] size_t get_start_char_global_offset() const noexcept {
-			return has_value() ? _pair_offsets()[2 * _offsets->pairs] : BadOffset;
+			return has_value() ? _offsets->get_start_char(_index) : BadOffset;
 		}
 
 		/**
@@ -527,6 +529,19 @@ namespace pcre2cpp {
 			return get_sub_result_value(_get_named_sub_result_idx(name));
 		}
 
+		/**
+		 * @brief Returns the index of the group with the name (with duplicated names the first group with a value).
+		 * @param name name of the group
+		 * @return index of the group or BadOffset for an unknown name (without assert or exception)
+		 */
+		[[nodiscard]] size_t get_sub_result_index(const string_view_type name) const noexcept {
+			const auto [first, last] = _named_indexes(name);
+				for (const size_t* idx = first; idx != last; ++idx) {
+						if (_has_sub_value(*idx)) { return *idx; }
+				}
+			return first != last ? *first : BadOffset;
+		}
+
 #pragma endregion
 #pragma endregion
 	};
@@ -546,6 +561,61 @@ namespace pcre2cpp {
 	/// @brief basic_match_result for the default UTF type.
 	using match_result = basic_match_result<DefaultUtfType>;
 } // namespace pcre2cpp
+
+#if _PCRE2CPP_HAS_UTF8
+/// @cond FMT_FORMATTER
+/**
+ * @brief Formatting of a UTF-8 match result with fmt: {} is the match, {:1} the group 1 ({:0} the match), {:name} a
+ * named group; a format of a string can follow after a second colon ({:name:>6}).
+ * @details A group without a value (and a result without a match) is empty, an unknown group is a fmt::format_error.
+ */
+template<>
+struct fmt::formatter<pcre2cpp::basic_match_result<pcre2cpp::utf_type::Utf8>> : fmt::formatter<std::string_view> {
+private:
+	/// @brief Number or name of the group (empty: the match).
+	std::string_view _group;
+
+	/// @brief Returns the formatted value of the result.
+	[[nodiscard]] std::string_view _value(const pcre2cpp::basic_match_result<pcre2cpp::utf_type::Utf8>& result) const {
+			if (_group.empty() || !result.has_value()) { return result.get_result_value(); }
+			if (_group.find_first_not_of("0123456789") == std::string_view::npos) {
+				size_t idx = 0;
+					for (const char digit : _group) { idx = (idx * 10) + static_cast<size_t>(digit - '0'); }
+					if (idx == 0) { return result.get_result_value(); }
+					if (idx > result.get_sub_results_count()) { fmt::report_error("pcre2cpp: group index out of range"); }
+				return result.get_sub_result_value(idx - 1);
+			}
+		const size_t idx = result.get_sub_result_index(_group);
+			if (idx == pcre2cpp::basic_match_result<pcre2cpp::utf_type::Utf8>::BadOffset) {
+				fmt::report_error("pcre2cpp: unknown group name");
+			}
+		return result.get_sub_result_value(idx);
+	}
+
+public:
+	/// @brief Reads the group and the format of the string.
+	// NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): parse and format of a fmt::formatter replace the base
+	constexpr auto parse(fmt::format_parse_context& context) -> decltype(context.begin()) {
+		const auto* const begin = context.begin();
+		const auto* end			= begin;
+			while (end != context.end() && *end != ':' && *end != '}') { ++end; }
+		_group = std::string_view(begin, static_cast<size_t>(end - begin));
+			if (end == context.end() || *end != ':') { return end; }
+		context.advance_to(end + 1);
+		return fmt::formatter<std::string_view>::parse(context);
+	}
+
+	/// @brief Formats the value of the group.
+	template<class FormatContext>
+	// NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method)
+	auto format(const pcre2cpp::basic_match_result<pcre2cpp::utf_type::Utf8>& result, FormatContext& context) const
+	  -> decltype(context.out()) {
+		return fmt::formatter<std::string_view>::format(_value(result), context);
+	}
+};
+
+/// @endcond
+#endif
 
 /// @}
 #endif // _PCRE2CPP_MATCH_RESULT_HPP_

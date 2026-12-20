@@ -1,4 +1,5 @@
-// Finding all matches of a long text: match_all (results are views of the text with shared offsets) and the C API of
+// Finding all matches of a long text: match_all (results are views of the text with shared offsets), the lazy range
+// matches (no copies) and the C API of
 // PCRE2, with and without JIT, and reading every value of the results. Every benchmark keeps the values of the matches
 // and of their groups as string views.
 #include <pcre2cpp/pcre2cpp.hpp>
@@ -121,6 +122,22 @@ namespace {
 			}
 	}
 
+	void BM_find_all_matches(benchmark::State& state, const bool jit) {
+		const pcre2cpp::regex expression = make_regex(state, jit);
+		const std::string_view text		 = long_text();
+			for (auto _ : state) {
+				// the same values as BM_find_all_pcre2: the lazy range reads them from its match data
+				std::vector<std::string_view> values;
+					for (const pcre2cpp::match_result& match : expression.matches(text)) {
+						values.push_back(match.get_result_value());
+							for (size_t i = 0; i != match.get_sub_results_count(); ++i) {
+								values.push_back(match.get_sub_result_value(i));
+							}
+					}
+				benchmark::DoNotOptimize(values);
+			}
+	}
+
 	void BM_substitute_all(benchmark::State& state, const bool jit) {
 		const pcre2cpp::regex expression = make_regex(state, jit);
 		const std::string_view text		 = long_text();
@@ -136,8 +153,10 @@ namespace {
 BENCHMARK_CAPTURE(BM_find_all_pcre2, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_match_all, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_match_all_values, interpreter, false)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_matches, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_pcre2, jit, true)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_match_all, jit, true)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_find_all_match_all_values, jit, true)->Arg(0)->Arg(1);
+BENCHMARK_CAPTURE(BM_find_all_matches, jit, true)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_substitute_all, interpreter, false)->Arg(0)->Arg(1);
 BENCHMARK_CAPTURE(BM_substitute_all, jit, true)->Arg(0)->Arg(1);

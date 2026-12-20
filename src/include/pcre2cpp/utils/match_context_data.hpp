@@ -82,22 +82,32 @@ namespace pcre2cpp::utils {
 		std::unique_ptr<_match_ctx_type, _context_deleter> _context;
 		/// @brief JIT stack (nullptr: the default stack of PCRE2).
 		std::unique_ptr<_jit_stack_type, _jit_stack_deleter> _jit_stack;
-		/// @brief Length of the text of the current substitution (the callout block has only a pointer to it).
-		size_t _subject_length = 0;
+
+		/// @brief State of the current call of PCRE2 in a thread (a regex can be used by many threads at the same time).
+		struct _call_state {
+			/// @brief Length of the text of the current substitution (the callout block has only a pointer to it).
+			size_t subject_length = 0;
 #if _PCRE2CPP_HAS_TRY_CATCH
-		/// @brief Exception thrown by a callout function.
-		std::exception_ptr _exception;
+			/// @brief Exception thrown by a callout function.
+			std::exception_ptr exception;
 #endif
+		};
+
+		/// @brief Returns the state of the current call in this thread.
+		[[nodiscard]] static _call_state& _thread_state() noexcept {
+			thread_local _call_state State;
+			return State;
+		}
 
 		/// @brief Runs a callout function, an exception is kept and error_value is returned.
 		template<class Result, class Func>
-		[[nodiscard]] Result _call(const Func& func, const Result error_value) noexcept {
+		[[nodiscard]] static Result _call(const Func& func, const Result error_value) noexcept {
 #if _PCRE2CPP_HAS_TRY_CATCH
 				try {
 					return func();
 				}
 				catch (...) {
-					_exception = std::current_exception();
+					_thread_state().exception = std::current_exception();
 					return error_value;
 				}
 #else
@@ -109,7 +119,7 @@ namespace pcre2cpp::utils {
 		/// @brief Callout of a match (pcre2_set_callout).
 		static int _callout(typename _pcre2_data_t::callout_block_type* const block, void* const data) noexcept {
 			auto* const self = static_cast<basic_match_context_data*>(data);
-			return self->_call([&]() -> int { return self->_settings->get_callout()(basic_callout_block<Utf>(*block)); },
+			return _call([&]() -> int { return self->_settings->get_callout()(basic_callout_block<Utf>(*block)); },
 			  PCRE2_ERROR_CALLOUT);
 		}
 
@@ -117,10 +127,10 @@ namespace pcre2cpp::utils {
 		static int _substitute_callout(typename _pcre2_data_t::substitute_callout_block_type* const block,
 		  void* const data) noexcept {
 			auto* const self = static_cast<basic_match_context_data*>(data);
-			return self->_call(
+			return _call(
 			  [&]() -> int {
 				  return self->_settings->get_substitute_callout()(basic_substitute_callout_block<Utf>(*block,
-					self->_subject_length));
+					_thread_state().subject_length));
 			  },
 			  -1
 			);
@@ -130,7 +140,7 @@ namespace pcre2cpp::utils {
 		static size_t _substitute_case_callout(const _sptr_type input, const size_t input_length, _uchar_type* const output,
 		  const size_t output_capacity, const int operation, void* const data) noexcept {
 			auto* const self = static_cast<basic_match_context_data*>(data);
-			return self->_call(
+			return _call(
 			  [&]() -> size_t {
 				  // the input and the output can overlap: the transformed text is created before writing
 				  const std::optional<typename settings_type::string_type> result =
@@ -195,12 +205,13 @@ namespace pcre2cpp::utils {
 		 * @brief Sets the length of the text of the next substitution (for the substitution callout).
 		 * @param length length of the text
 		 */
-		void set_subject_length(const size_t length) noexcept { _subject_length = length; }
+		static void set_subject_length(const size_t length) noexcept { _thread_state().subject_length = length; }
 
 		/// @brief Rethrows the exception thrown by a callout function since the last call (does nothing without it).
-		void rethrow_exception() {
+		static void rethrow_exception() {
 #if _PCRE2CPP_HAS_TRY_CATCH
-				if (_exception != nullptr) { std::rethrow_exception(std::exchange(_exception, nullptr)); }
+			std::exception_ptr& exception = _thread_state().exception;
+				if (exception != nullptr) { std::rethrow_exception(std::exchange(exception, nullptr)); }
 #endif
 		}
 	};

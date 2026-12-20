@@ -1,0 +1,67 @@
+// A regex has no state of matching: one regex is used by many threads at the same time, a nested match in a callout
+// gets its own match data.
+#include <pch.hpp>
+
+#include <atomic>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+namespace pcre2cpp::test {
+	template<class T>
+	class thread_tests : public ::testing::Test {
+	protected:
+		static constexpr utf_type Utf = T::Value;
+		using regex_type			  = basic_regex<Utf>;
+		using result_type			  = basic_match_result<Utf>;
+		using string_type			  = string_t<Utf>;
+
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+	};
+
+	TYPED_TEST_SUITE(thread_tests, all_utf_types, utf_type_names);
+
+	TYPED_TEST(thread_tests, one_regex_in_many_threads) {
+		typename TestFixture::regex_type expression(TestFixture::s("(\\w+)@(\\w+)"));
+		static_cast<void>(expression.jit_compile(jit_options_bits::Complete));
+		const auto subject = TestFixture::s("a@b, cc@dd, eee@fff");
+		std::atomic<size_t> failures { 0 };
+		std::vector<std::thread> threads;
+			for (size_t thread = 0; thread != 4; ++thread) {
+				threads.emplace_back([&]() -> void {
+					for (size_t i = 0; i != 200; ++i) {
+						typename TestFixture::result_type result;
+						std::vector<typename TestFixture::result_type> all;
+						const bool ok = expression.match(subject, result, 3) &&
+										result.get_sub_result_value(1) == TestFixture::s("dd") &&
+										expression.match_all(subject, all) && all.size() == 3 &&
+										expression.match(subject, 0, match_options_bits::NoJIT) &&
+										expression.substitute(subject, TestFixture::s("$2"), 0, substitute_options_bits::Global)
+											.get_result_value() == TestFixture::s("b, dd, fff");
+							if (!ok) { ++failures; }
+					}
+				});
+			}
+			for (std::thread& thread : threads) { thread.join(); }
+		EXPECT_EQ(failures.load(), 0u);
+	}
+
+	TYPED_TEST(thread_tests, nested_match_in_a_callout) {
+		typename TestFixture::regex_type outer(TestFixture::s("(\\d)(?C1)"));
+		const typename TestFixture::regex_type inner(TestFixture::s("x+"));
+		const auto inner_text = TestFixture::s("axxb");
+		basic_match_context<TestFixture::Utf> context;
+		size_t nested = 0;
+		context.set_callout([&](const auto&) -> int {
+			typename TestFixture::result_type result;
+				if (inner.match(inner_text, result) && result.get_result_size() == 2) { ++nested; }
+			return 0;
+		});
+		outer.set_match_context(context);
+		typename TestFixture::result_type result;
+		ASSERT_TRUE(outer.match(text<TestFixture::Utf>("a7"), result));
+		EXPECT_EQ(result.get_sub_result_value(0), TestFixture::s("7")) << "the nested match has its own match data";
+		EXPECT_EQ(nested, 1u);
+	}
+} // namespace pcre2cpp::test

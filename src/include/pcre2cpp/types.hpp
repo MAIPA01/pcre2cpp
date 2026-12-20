@@ -70,6 +70,12 @@ namespace pcre2cpp {
 	class compile_context;
 	template<utf_type Utf>
 	class basic_regex;
+	template<utf_type Utf>
+	class basic_match_range;
+	template<utf_type Utf>
+	class basic_split_range;
+	template<utf_type Utf>
+	class basic_utf_safe_string_view;
 } // namespace pcre2cpp
 
 /// @}

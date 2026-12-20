@@ -34,7 +34,9 @@
 #include <pcre2cpp/match/match_context.hpp>
 #include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/match/match_options.hpp>
+#include <pcre2cpp/match/match_range.hpp>
 #include <pcre2cpp/match/match_result.hpp>
+#include <pcre2cpp/memory/allocator.hpp>
 #include <pcre2cpp/memory/character_tables.hpp>
 #include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/regex/compile_context.hpp>
@@ -43,6 +45,7 @@
 #include <pcre2cpp/regex/regex.hpp>
 #include <pcre2cpp/substitute/substitute_options.hpp>
 #include <pcre2cpp/substitute/substitute_result.hpp>
+#include <pcre2cpp/text/utf_safe_string_view.hpp>
 #include <pcre2cpp/utils/match_context_data.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>

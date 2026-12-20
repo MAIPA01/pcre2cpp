@@ -13,6 +13,7 @@
  */
 
 #pragma once
+#pragma once
 #ifndef _PCRE2CPP_MATCH_OFFSETS_HPP_
 #define _PCRE2CPP_MATCH_OFFSETS_HPP_
 
@@ -29,15 +30,113 @@
 /**
  * @defgroup pcre2cpp_utils_match_offsets match_offsets
  * @ingroup pcre2cpp_utils
- * @brief Offsets of matches shared by match results (<pcre2cpp/utils/match_offsets.hpp>).
+ * @brief Match data of PCRE2: the match data of a thread, the offsets shared by match results and the state of DFA
+ * matches (<pcre2cpp/utils/match_offsets.hpp>).
  * @{
  */
+
 namespace pcre2cpp::utils {
+	/// @brief Deleter of PCRE2 match data.
+	template<utf_type Utf>
+	struct match_data_deleter {
+		/// @brief Frees the match data.
+		void operator()(typename pcre2_data<Utf>::match_data_type* const match_data) const noexcept {
+			pcre2_data<Utf>::match_data_free(match_data);
+		}
+	};
+
+	/// @brief Owned PCRE2 match data.
+	template<utf_type Utf>
+	using match_data_ptr = std::unique_ptr<typename pcre2_data<Utf>::match_data_type, match_data_deleter<Utf>>;
+
+	/// @brief Creates match data with the allocator of the pattern (nullptr when it cannot be allocated).
+	template<utf_type Utf>
+	[[nodiscard]] match_data_ptr<Utf> create_match_data(const basic_pattern_data<Utf>& pattern, const uint32_t pairs) noexcept {
+		return match_data_ptr<Utf>(pcre2_data<Utf>::match_data_create(pairs,
+		  pattern.get_general_context().template get_native<Utf>()));
+	}
+
 	/**
-	 * @brief Offsets of one or more matches of one text: the results of basic_regex::match and match_all refer to it.
-	 * @details One block for all matches of match_all, so a result costs only a std::shared_ptr. Every match has 2 offsets
-	 * for every pair (the whole match and the groups) and the start character (pcre2_get_startchar); the marks
-	 * (pcre2_get_mark) are kept only when a match has a mark.
+	 * @brief Match data for one call of a regex (a match whose result copies the offsets, match_all, substitute).
+	 * @details With the allocator of PCRE2 every thread reuses one match data (PCRE2 keeps the memory of the interpreter
+	 * in it, at least 20 KiB), so a call does not allocate and a regex can be used by many threads. A pattern with a
+	 * custom allocator, or a nested call on the same thread (a match in a callout), gets its own match data.
+	 * @tparam Utf UTF type
+	 */
+	template<utf_type Utf>
+	class basic_match_scratch {
+		/// @brief Match data of the thread.
+		struct _slot {
+			/// @brief Match data (nullptr before the first call).
+			match_data_ptr<Utf> data;
+			/// @brief Pairs of offsets of the match data.
+			uint32_t pairs = 0;
+			/// @brief True while a call uses the match data.
+			bool busy	   = false;
+		};
+
+		/// @brief Returns the match data of this thread.
+		[[nodiscard]] static _slot& _thread_slot() noexcept {
+			thread_local _slot Slot;
+			return Slot;
+		}
+
+		/// @brief Own match data (a custom allocator or a nested call).
+		match_data_ptr<Utf> _own;
+		/// @brief Used slot of the thread (nullptr for own match data).
+		_slot* _slot_ptr = nullptr;
+
+	public:
+		/**
+		 * @brief Takes the match data of the thread or creates own match data.
+		 * @param pattern compiled pattern
+		 * @param pairs needed pairs of offsets
+		 */
+		basic_match_scratch(const basic_pattern_data<Utf>& pattern, const uint32_t pairs) noexcept {
+				if (pattern.get_general_context().is_default()) {
+					_slot& slot = _thread_slot();
+						if (!slot.busy) {
+								if (slot.pairs < pairs) {
+									slot.data.reset(pcre2_data<Utf>::match_data_create(pairs, nullptr));
+									slot.pairs = slot.data != nullptr ? pairs : 0;
+								}
+								if (slot.data != nullptr) {
+									slot.busy = true;
+									_slot_ptr = &slot;
+									return;
+								}
+						}
+				}
+			_own = create_match_data(pattern, pairs);
+		}
+
+		basic_match_scratch(const basic_match_scratch&)			   = delete;
+		basic_match_scratch(basic_match_scratch&&)				   = delete;
+		basic_match_scratch& operator=(const basic_match_scratch&) = delete;
+		basic_match_scratch& operator=(basic_match_scratch&&)	   = delete;
+
+		/// @brief Gives the match data of the thread back.
+		~basic_match_scratch() noexcept {
+				if (_slot_ptr != nullptr) { _slot_ptr->busy = false; }
+		}
+
+		/// @brief Returns the size of the heap memory of the interpreter in the match data of this thread.
+		[[nodiscard]] static size_t get_heap_frames_size() noexcept {
+			const _slot& slot = _thread_slot();
+			return slot.data != nullptr ? pcre2_data<Utf>::get_match_data_heapframes_size(slot.data.get()) : 0;
+		}
+
+		/// @brief Returns the match data (nullptr when it could not be allocated).
+		[[nodiscard]] typename pcre2_data<Utf>::match_data_type* get() const noexcept {
+			return _slot_ptr != nullptr ? _slot_ptr->data.get() : _own.get();
+		}
+	};
+
+	/**
+	 * @brief Matches of one text: the results of basic_regex::match, match_all and matches refer to it.
+	 * @details Copied matches (match, match_all): every match has 2 offsets for every pair (the whole match and the
+	 * groups) and the start character (pcre2_get_startchar); the marks (pcre2_get_mark) are kept only when a match has a
+	 * mark. A live match (matches): the one match is read from the own match data, nothing is copied.
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -47,62 +146,115 @@ namespace pcre2cpp::utils {
 		/// @brief String view type of the UTF type.
 		using string_view_type = typename pcre2_data<Utf>::string_view_type;
 
+		/// @brief Compiled pattern (named groups, marks point into it, it owns the allocator of the match data).
+		std::shared_ptr<const basic_pattern_data<Utf>> pattern;
+		/// @brief Live match data (nullptr for copied matches).
+		match_data_ptr<Utf> match_data;
+		/// @brief Offsets of the live match data.
+		const size_t* ovector = nullptr;
 		/// @brief Searched text.
 		string_view_type text;
 		/// @brief Search offset.
 		size_t search_offset = 0;
-
-		/// @brief Compiled pattern (named groups, marks point into it).
-		std::shared_ptr<const basic_pattern_data<Utf>> pattern;
 		/// @brief Pairs of offsets of a match (the whole match and the groups).
-		size_t pairs = 1;
-		/// @brief Offsets of all matches (stride() values for every match).
+		size_t pairs		 = 1;
+		/// @brief Offsets of the copied matches (stride() values for every match).
 		std::vector<size_t> offsets;
-		/// @brief Marks of the matches (empty when no match has a mark).
+		/// @brief Marks of the copied matches (empty when no match has a mark).
 		std::vector<const uchar_type*> marks;
 
-		/// @brief Returns the number of values of one match.
+		/// @brief Returns the number of values of one copied match.
 		[[nodiscard]] size_t stride() const noexcept { return (2 * pairs) + 1; }
 
 		/// @brief Returns the number of matches.
-		[[nodiscard]] size_t size() const noexcept { return offsets.size() / stride(); }
+		[[nodiscard]] size_t size() const noexcept { return match_data != nullptr ? 1 : offsets.size() / stride(); }
 
 		/// @brief Returns the offsets of a match.
-		[[nodiscard]] const size_t* get(const size_t idx) const noexcept { return offsets.data() + (idx * stride()); }
+		[[nodiscard]] const size_t* get(const size_t idx) const noexcept {
+			return match_data != nullptr ? ovector : offsets.data() + (idx * stride());
+		}
+
+		/// @brief Returns the offset of the start character of a match.
+		[[nodiscard]] size_t get_start_char(const size_t idx) const noexcept {
+			return match_data != nullptr ? pcre2_data<Utf>::get_startchar(match_data.get()) : get(idx)[2 * pairs];
+		}
 
 		/// @brief Returns the mark of a match (nullptr without mark).
 		[[nodiscard]] const uchar_type* get_mark(const size_t idx) const noexcept {
+				if (match_data != nullptr) { return pcre2_data<Utf>::get_mark(match_data.get()); }
 			return idx < marks.size() ? marks[idx] : nullptr;
 		}
 
-		/// @brief Removes all matches and sets the pattern, the text and the search offset.
-		void reset(std::shared_ptr<const basic_pattern_data<Utf>> new_pattern, const size_t new_pairs,
-		  const string_view_type new_text, const size_t new_search_offset) noexcept {
+		/// @brief Removes all copied matches and sets the pattern, the text and the search offset.
+		void reset(std::shared_ptr<const basic_pattern_data<Utf>> new_pattern, const string_view_type new_text,
+		  const size_t new_search_offset) noexcept {
+			pairs		  = new_pattern->get_pairs();
 			pattern		  = std::move(new_pattern);
-			pairs		  = new_pairs;
 			text		  = new_text;
 			search_offset = new_search_offset;
 			offsets.clear();
 			marks.clear();
 		}
 
+		/// @brief Makes the matches live: creates own match data (false when it cannot be allocated).
+		[[nodiscard]] bool make_live() noexcept {
+				if (match_data == nullptr) {
+					match_data = create_match_data(*pattern, static_cast<uint32_t>(pairs));
+						if (match_data == nullptr) { return false; }
+					ovector = pcre2_data<Utf>::get_ovector_ptr(match_data.get());
+				}
+			return true;
+		}
+
 		/**
-		 * @brief Adds a match.
-		 * @param ovector offsets of PCRE2 (2 * pairs)
-		 * @param start_char offset of the start character
-		 * @param mark mark of the match (nullptr without mark)
+		 * @brief Copies the match of match data.
+		 * @param data match data after a successful match
 		 */
-		void append(const size_t* const ovector, const size_t start_char, const uchar_type* const mark) {
-			const size_t idx = size();
-				for (size_t i = 0; i != 2 * pairs; ++i) { offsets.push_back(ovector[i]); }
-			offsets.push_back(start_char);
-				if (mark != nullptr) {
+		void append(typename pcre2_data<Utf>::match_data_type* const data) {
+			const size_t idx		   = size();
+			const size_t* const vector = pcre2_data<Utf>::get_ovector_ptr(data);
+			offsets.insert(offsets.end(), vector, vector + (2 * pairs));
+			offsets.push_back(pcre2_data<Utf>::get_startchar(data));
+				if (const uchar_type* const mark = pcre2_data<Utf>::get_mark(data)) {
 					marks.resize(idx, nullptr);
 					marks.push_back(mark);
 				}
 		}
 	};
+
+	/**
+	 * @brief Match data and workspace of DFA matches (kept by a DFA result for dfa_match_options_bits::Restart).
+	 * @tparam Utf UTF type
+	 */
+	template<utf_type Utf>
+	struct basic_dfa_state {
+		/// @brief Initial pairs of the match data.
+		static constexpr uint32_t InitialPairs		 = 16;
+		/// @brief Initial size of the workspace.
+		static constexpr size_t InitialWorkspaceSize = 1000;
+
+		/// @brief Compiled pattern (it owns the allocator of the match data).
+		std::shared_ptr<const basic_pattern_data<Utf>> pattern;
+		/// @brief Match data (the matches, not the groups).
+		match_data_ptr<Utf> match_data;
+		/// @brief Pairs of the match data.
+		uint32_t pairs			   = InitialPairs;
+		/// @brief Workspace of the DFA algorithm.
+		std::vector<int> workspace = std::vector<int>(InitialWorkspaceSize);
+
+		/// @brief Creates the state of a pattern (match_data is nullptr when it cannot be allocated).
+		explicit basic_dfa_state(std::shared_ptr<const basic_pattern_data<Utf>> compiled)
+			: pattern(std::move(compiled)), match_data(create_match_data(*pattern, InitialPairs)) {}
+
+		/// @brief Creates match data with twice as many pairs (false when it cannot be allocated).
+		[[nodiscard]] bool grow() noexcept {
+			pairs *= 2;
+			match_data = create_match_data(*pattern, pairs);
+			return match_data != nullptr;
+		}
+	};
 } // namespace pcre2cpp::utils
 
 /// @}
+
 #endif // _PCRE2CPP_MATCH_OFFSETS_HPP_
