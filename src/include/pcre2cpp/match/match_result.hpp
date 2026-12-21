@@ -18,12 +18,15 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <mstd/hash.hpp>
+
 #include <pcre2cpp/exceptions/exceptions.hpp>
 #include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/ranges.hpp>
 #include <pcre2cpp/utils/result_comparisons.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
 #if _PCRE2CPP_HAS_ASSERTS
@@ -131,8 +134,11 @@ namespace pcre2cpp {
 		using string_view_type											   = typename utils::pcre2_data<Utf>::string_view_type;
 		/// @brief Matched value.
 		using match_value_type											   = basic_match_value<Utf>;
+		/// @brief Lazy view of the groups of a match (values of the type T).
+		template<class T>
+		using sub_results_view = utils::sub_results_view<basic_match_result, T>;
 		/// @brief Groups of a match (std::nullopt for a group without value).
-		using sub_match_values											   = std::vector<std::optional<sub_match_value>>;
+		using sub_match_values = sub_results_view<std::optional<sub_match_value>>;
 
 	private:
 		friend class basic_regex<Utf>;
@@ -258,17 +264,6 @@ namespace pcre2cpp {
 			return sub_match_value { _sub_start(idx) - _match_start(), _sub_size(idx) };
 		}
 
-		/// @brief Maps every group with value with the function, groups without value become the default value.
-		template<class T, class Func>
-		[[nodiscard]] std::vector<T> _map_sub_results(const Func& func, const T& default_value) const {
-			std::vector<T> values;
-			values.reserve(get_sub_results_count());
-				for (size_t i = 0; i != get_sub_results_count(); ++i) {
-					values.push_back(_has_sub_value(i) ? func(i) : default_value);
-				}
-			return values;
-		}
-
 	public:
 #pragma region CONSTRUCTORS
 		/// @brief Result without error and without value.
@@ -386,45 +381,59 @@ namespace pcre2cpp {
 
 #pragma region ALL_SUB_RESULTS
 
-		/// @brief Returns all groups (empty without value).
-		[[nodiscard]] sub_match_values get_sub_results() const {
-			return _map_sub_results(
-			  [this](const size_t idx) -> std::optional<sub_match_value> {
-				  return sub_match_value { _sub_start(idx) - _match_start(), _sub_size(idx) };
-			  },
-			  std::optional<sub_match_value>()
-			);
+		/// @brief Returns all groups: a lazy view (std::nullopt for a group without value, empty without value).
+		[[nodiscard]] sub_match_values get_sub_results() const noexcept {
+			return { *this, [](const basic_match_result& result, const size_t idx) -> std::optional<sub_match_value> {
+						if (!result._has_sub_value(idx)) { return std::nullopt; }
+					return sub_match_value { result._sub_start(idx) - result._match_start(), result._sub_size(idx) };
+					} };
 		}
 
 		/// @brief Returns the number of groups of the pattern (0 without value).
 		[[nodiscard]] size_t get_sub_results_count() const noexcept { return has_value() ? _offsets->pairs - 1 : 0; }
 
-		/// @brief Returns the offsets of the groups from the beginning of the text (BadOffset for a group without value).
-		[[nodiscard]] std::vector<size_t> get_sub_results_global_offsets() const {
-			return _map_sub_results([this](const size_t idx) -> size_t { return _sub_start(idx); }, BadOffset);
+		/// @brief Returns the offsets of the groups from the beginning of the text: a lazy view (BadOffset for a group
+		/// without value).
+		[[nodiscard]] sub_results_view<size_t> get_sub_results_global_offsets() const noexcept {
+			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
+						return result.get_sub_result_global_offset(idx);
+					} };
 		}
 
-		/// @brief Returns the offsets of the groups relative to the search offset (BadOffset for a group without value).
-		[[nodiscard]] std::vector<size_t> get_sub_results_relative_offsets() const {
-			return _map_sub_results([this](const size_t idx) -> size_t { return _sub_start(idx) - _search_offset(); }, BadOffset);
+		/// @brief Returns the offsets of the groups relative to the search offset: a lazy view (BadOffset for a group
+		/// without value).
+		[[nodiscard]] sub_results_view<size_t> get_sub_results_relative_offsets() const noexcept {
+			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
+						return result.get_sub_result_relative_offset(idx);
+					} };
 		}
 
-		/// @brief Returns the offsets of the groups in the matched value (BadOffset for a group without value).
-		[[nodiscard]] std::vector<size_t> get_sub_results_in_result_offsets() const {
-			return _map_sub_results([this](const size_t idx) -> size_t { return _sub_start(idx) - _match_start(); }, BadOffset);
+		/// @brief Returns the offsets of the groups in the matched value: a lazy view (BadOffset for a group without
+		/// value).
+		[[nodiscard]] sub_results_view<size_t> get_sub_results_in_result_offsets() const noexcept {
+			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
+						return result.get_sub_result_in_result_offset(idx);
+					} };
 		}
 
-		/// @brief Returns the sizes of the groups (0 for a group without value).
-		[[nodiscard]] std::vector<size_t> get_sub_results_sizes() const {
-			return _map_sub_results([this](const size_t idx) -> size_t { return _sub_size(idx); }, size_t { 0 });
+		/// @brief Returns the sizes of the groups: a lazy view (0 for a group without value).
+		[[nodiscard]] sub_results_view<size_t> get_sub_results_sizes() const noexcept {
+			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
+						return result.get_sub_result_size(idx);
+					} };
 		}
 
-		/// @brief Returns the values of the groups, views of the text (empty for a group without value).
-		[[nodiscard]] std::vector<string_view_type> get_sub_results_values() const {
-			return _map_sub_results(
-			  [this](const size_t idx) -> string_view_type { return _text().substr(_sub_start(idx), _sub_size(idx)); },
-			  string_view_type()
-			);
+		/**
+		 * @brief Returns the values of the groups, views of the text: a lazy view (empty for a group without value).
+		 * @code
+		 * for (std::string_view group : result.get_sub_results_values()) { use(group); } // no allocation
+		 * std::vector<std::string_view> groups = result.get_sub_results_values().to_vector();
+		 * @endcode
+		 */
+		[[nodiscard]] sub_results_view<string_view_type> get_sub_results_values() const noexcept {
+			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> string_view_type {
+						return result.get_sub_result_value(idx);
+					} };
 		}
 
 #pragma endregion
@@ -557,10 +566,9 @@ namespace pcre2cpp {
 			size_t hash = std::hash<int>()(static_cast<int>(_error_code));
 				if (!has_value()) { return hash; }
 			const string_view_type text = _text();
-			utils::hash_combine(hash, std::hash<const void*>()(text.data()));
-			utils::hash_combine(hash, text.size());
+			mstd::hash_append(hash, static_cast<const void*>(text.data()), text.size());
 			const size_t* const offsets = _pair_offsets();
-				for (size_t i = 0; i != 2 * _offsets->pairs; ++i) { utils::hash_combine(hash, offsets[i]); }
+			mstd::hash_range(hash, offsets, offsets + (2 * _offsets->pairs));
 			return hash;
 		}
 

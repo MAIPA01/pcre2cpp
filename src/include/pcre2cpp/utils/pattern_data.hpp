@@ -26,6 +26,7 @@
 
 #include <pcre2.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -52,15 +53,13 @@ namespace pcre2cpp::utils {
 	class basic_pattern_data {
 	public:
 		/// @brief PCRE2 types and functions.
-		using pcre2_data_type		 = pcre2_data<Utf>;
+		using pcre2_data_type  = pcre2_data<Utf>;
 		/// @brief Compiled code of PCRE2.
-		using code_type				 = typename pcre2_data_type::code_type;
+		using code_type		   = typename pcre2_data_type::code_type;
 		/// @brief String view of the UTF type.
-		using string_view_type		 = typename pcre2_data_type::string_view_type;
+		using string_view_type = typename pcre2_data_type::string_view_type;
 		/// @brief String type.
-		using string_type			 = typename pcre2_data_type::string_type;
-		/// @brief Name of a named group to its index minus one.
-		using named_sub_values_table = typename pcre2_data_type::named_sub_values_table;
+		using string_type	   = typename pcre2_data_type::string_type;
 
 	private:
 		/// @brief Deleter of the compiled code.
@@ -106,9 +105,10 @@ namespace pcre2cpp::utils {
 		character_tables _character_tables;
 		/// @brief Compiled code (nullptr when the pattern has an error).
 		std::unique_ptr<code_type, _code_deleter> _code;
-		/// @brief Named groups.
-		named_sub_values_table _named_sub_values;
-		/// @brief Indexes of the named groups (the groups of one name are next to each other).
+		/// @brief Names of the named groups, sorted like the name table of PCRE2 (duplicated names are next to each other
+		/// in the order of their groups); the views refer to the name table of the compiled code.
+		std::vector<string_view_type> _named_sub_names;
+		/// @brief Indexes of the groups of _named_sub_names.
 		std::vector<size_t> _named_sub_indexes;
 		/// @brief Match modes compiled with JIT (PCRE2 JIT options, 0 without JIT).
 		uint32_t _jit_options	= 0;
@@ -137,7 +137,8 @@ namespace pcre2cpp::utils {
 			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_NAMEENTRYSIZE, &name_entry_size);
 			pcre2_data_type::get_info(_code.get(), PCRE2_INFO_NAMETABLE, static_cast<void*>(&name_table));
 
-			_named_sub_values.reserve(name_count);
+			_named_sub_names.reserve(name_count);
+			_named_sub_indexes.reserve(name_count);
 				for (uint32_t i = 0; i != name_count; ++i) {
 					// an entry: the number of the group (2 code units in the 8-bit library, 1 in the others), the name and
 					// a zero (entries are padded with zeros to the longest name)
@@ -155,10 +156,7 @@ namespace pcre2cpp::utils {
 
 					// the table is sorted by name and duplicated names (compile_options_bits::DupNames) are next to each
 					// other in the order of their groups
-					const string_view_type name_view(reinterpret_cast<const string_char_type*>(name), name_size);
-					const auto [found, inserted] =
-					  _named_sub_values.emplace(name_view, std::pair<size_t, size_t>(_named_sub_indexes.size(), 0));
-					++found->second.second;
+					_named_sub_names.emplace_back(reinterpret_cast<const string_char_type*>(name), name_size);
 					_named_sub_indexes.push_back(group - 1);
 				}
 		}
@@ -329,10 +327,10 @@ namespace pcre2cpp::utils {
 		/// @brief Returns the offset of the compile error in the pattern (0 when the pattern was compiled).
 		[[nodiscard]] size_t get_error_offset() const noexcept { return _error_offset; }
 
-		/// @brief Returns the table of named groups.
-		[[nodiscard]] const named_sub_values_table& get_named_sub_values() const noexcept { return _named_sub_values; }
+		/// @brief Returns the names of the named groups (sorted, a name for every group of get_named_sub_indexes()).
+		[[nodiscard]] const std::vector<string_view_type>& get_named_sub_names() const noexcept { return _named_sub_names; }
 
-		/// @brief Returns the indexes of the named groups (ranges of get_named_sub_values()).
+		/// @brief Returns the indexes of the named groups (the groups of get_named_sub_names()).
 		[[nodiscard]] const std::vector<size_t>& get_named_sub_indexes() const noexcept { return _named_sub_indexes; }
 
 		/**
@@ -341,10 +339,10 @@ namespace pcre2cpp::utils {
 		 * @return range of indexes in the order of the groups (empty for an unknown name)
 		 */
 		[[nodiscard]] std::pair<const size_t*, const size_t*> find_named_sub_indexes(const string_view_type name) const noexcept {
-			const auto found = _named_sub_values.find(name);
-				if (found == _named_sub_values.end()) { return { nullptr, nullptr }; }
-			const size_t* const first = _named_sub_indexes.data() + found->second.first;
-			return { first, first + found->second.second };
+			// binary search: the name table of PCRE2 is sorted by name
+			const auto [first, last]   = std::equal_range(_named_sub_names.begin(), _named_sub_names.end(), name);
+			const size_t* const values = _named_sub_indexes.data();
+			return { values + (first - _named_sub_names.begin()), values + (last - _named_sub_names.begin()) };
 		}
 
 		/// @brief Returns true when the pattern was compiled in UTF mode.

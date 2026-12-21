@@ -93,11 +93,11 @@ namespace pcre2cpp::test {
 		const offsets sizes															  = { 0, 1, 1 };
 		const std::vector<typename TestFixture::result_type::string_view_type> values = { text<TestFixture::Utf>(""),
 			text<TestFixture::Utf>("b"), text<TestFixture::Utf>("c") };
-		EXPECT_EQ(result.get_sub_results_global_offsets(), global_offsets);
-		EXPECT_EQ(result.get_sub_results_relative_offsets(), global_offsets);
-		EXPECT_EQ(result.get_sub_results_in_result_offsets(), in_result_offsets);
-		EXPECT_EQ(result.get_sub_results_sizes(), sizes);
-		EXPECT_EQ(result.get_sub_results_values(), values);
+		EXPECT_EQ(result.get_sub_results_global_offsets().to_vector(), global_offsets);
+		EXPECT_EQ(result.get_sub_results_relative_offsets().to_vector(), global_offsets);
+		EXPECT_EQ(result.get_sub_results_in_result_offsets().to_vector(), in_result_offsets);
+		EXPECT_EQ(result.get_sub_results_sizes().to_vector(), sizes);
+		EXPECT_EQ(result.get_sub_results_values().to_vector(), values);
 	}
 
 	TYPED_TEST(match_result_tests, offsets_relative_to_search_offset) {
@@ -109,8 +109,8 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_result().value, TestFixture::s("12"));
 		const std::vector<size_t> global_offsets   = { 2, 3 };
 		const std::vector<size_t> relative_offsets = { 1, 2 };
-		EXPECT_EQ(result.get_sub_results_global_offsets(), global_offsets);
-		EXPECT_EQ(result.get_sub_results_relative_offsets(), relative_offsets);
+		EXPECT_EQ(result.get_sub_results_global_offsets().to_vector(), global_offsets);
+		EXPECT_EQ(result.get_sub_results_relative_offsets().to_vector(), relative_offsets);
 		EXPECT_EQ(result.get_sub_result_size(1), 1u);
 	}
 

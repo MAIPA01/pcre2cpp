@@ -189,6 +189,21 @@ jobs:
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
 
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libclang-rt-18-dev
+      # ThreadSanitizer of clang 18 does not support the 32 random bits of mmap of the runner kernel
+      - run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18
+          -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_THREAD_SANITIZER=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+        env:
+          TSAN_OPTIONS: halt_on_error=1
+
   fuzz:
     runs-on: ubuntu-24.04
     steps:

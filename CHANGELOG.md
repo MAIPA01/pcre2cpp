@@ -36,6 +36,10 @@ major version was increased (the installed package is compatible only with the s
 - `PCRE2CPP_SHARED_LIBS` is no longer needed: PCRE2 functions are called directly, so static and shared PCRE2 work the
   same way.
 - The constructors of `basic_match_result` used by `basic_regex` are private.
+- `get_sub_results()`, `get_sub_results_values()`, `get_sub_results_sizes()` and the `get_sub_results_*_offsets()`
+  functions return lazy views (`utils::sub_results_view`: `size()`, `operator[]`, iterators, `to_vector()`, a
+  `std::ranges::view` since C++20) instead of vectors: nothing is allocated. The view keeps a copy of the result, so it
+  can outlive the result. `named_sub_values_table` was removed.
 - `match_all` returns `true` only when this call found a match (it returned `true` for any non-empty vector).
 - `match(text)` and `match_at(text)` without a result are not `noexcept` (they rethrow exceptions of callouts), and the
   functions which allocate (`get_error_message()`, `get_sub_results_*()`, `match` with a result, `match_all`,
@@ -131,6 +135,8 @@ major version was increased (the installed package is compatible only with the s
 - Benchmarks of `split` and `replace` with the same loops of the C API.
 - `release_thread_match_data()`: frees the match data and the JIT stacks of the thread (also safe during a search).
 - `split(text, max_splits, split_options, match_options)` with `split_options_bits::KeepGroups` and `SkipEmpty`.
+- `PCRE2CPP_ENABLE_THREAD_SANITIZER` (preset `linux-clang-thread-sanitizer`) and a CI job of the tests with
+  ThreadSanitizer.
 - `deserialize` and `get_serialized_patterns_count` take a `std::span<const uint8_t>` since C++20.
 - `_PCRE2CPP_ENABLE_IF_TEMPLATE`, `_PCRE2CPP_CONSTEXPR20` and `_PCRE2CPP_CONSTEXPR23`: constraints are requires
   clauses since C++20 and `std::enable_if` in C++17 (like mstd).
@@ -157,6 +163,11 @@ major version was increased (the installed package is compatible only with the s
   of callouts are kept per thread. A JIT stack of a match context is created for every thread (and for every depth of
   nested searches in callouts) with `pcre2_jit_stack_assign` and a function, so a match context with a JIT stack can
   be used by many threads too.
+- `dfa_match(text)` without a result uses the match data and the DFA workspace of the thread (no allocation).
+- `split` without `KeepGroups` reads only the offsets of the match (one pair), not of every group.
+- Names of groups are kept in two sorted vectors (views of the name table of PCRE2) and found by a binary search, not
+  in an `unordered_map` of strings.
+- Hashes use `mstd::hash_combine`, `hash_append` and `hash_range`.
 
 ### Fixed
 

@@ -2,7 +2,7 @@
 """Runs the checks of the CI locally and prints only a short summary.
 
 quick: clang-format, GCC C++17 debug build with tests, C++20 module and version consistency.
-full: quick and clang C++23 release, modules, sanitizers, coverage, clang-tidy, fuzzer, install test, single header
+full: quick and clang C++23 release, modules, sanitizers, ThreadSanitizer, coverage, clang-tidy, fuzzer, install test, single header
 and documentation. Benchmarks run only when asked for (--only bench).
 
 Every step writes its whole output to build/verify/<step>.log; the summary shows the first error lines of a failed
@@ -90,6 +90,10 @@ def step_sanitizers(log, args):
     preset(log, 'linux-gcc-sanitizers', args.jobs)
 
 
+def step_tsan(log, args):
+    preset(log, 'linux-clang-thread-sanitizer', args.jobs)
+
+
 def step_coverage(log, args):
     build = ROOT / 'build' / 'linux-clang-coverage'
     shutil.rmtree(build / 'coverage_report', ignore_errors=True)
@@ -158,7 +162,7 @@ def step_bench(log, args):
 
 
 QUICK = ['format', 'gcc17', 'module', 'version']
-FULL = QUICK + ['clang23', 'modules', 'sanitizers', 'coverage', 'tidy', 'fuzz', 'install', 'single_header', 'docs']
+FULL = QUICK + ['clang23', 'modules', 'sanitizers', 'tsan', 'coverage', 'tidy', 'fuzz', 'install', 'single_header', 'docs']
 STEPS = {name[5:]: function for name, function in globals().items() if name.startswith('step_')}
 
 

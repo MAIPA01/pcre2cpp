@@ -14,6 +14,7 @@ option(PCRE2CPP_BUILD_BENCHMARKS 				"Build benchmarks of pcre2cpp, PCRE2 C API 
 option(PCRE2CPP_BUILD_COVERAGE 					"Enable coverage reporting (clang only)" 												OFF)
 option(PCRE2CPP_BUILD_FUZZERS 					"Build libFuzzer targets of compiling and matching (clang only)" 						OFF)
 option(PCRE2CPP_ENABLE_SANITIZERS 				"Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang)" 			OFF)
+option(PCRE2CPP_ENABLE_THREAD_SANITIZER 		"Build tests with ThreadSanitizer (GCC/Clang)" 											OFF)
 option(PCRE2CPP_BUILD_DOCUMENTATION 			"Add documentation target (pcre2cpp_docs)" 												OFF)
 
 option(PCRE2CPP_ENABLE_CLANG_TIDY 				"Run clang-tidy while building tests and pcre2cpp_header_check" 						OFF)

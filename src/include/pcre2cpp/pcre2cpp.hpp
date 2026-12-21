@@ -50,6 +50,7 @@
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/ranges.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
 #if _PCRE2CPP_HAS_ASSERTS
 #include <pcre2cpp/utils/assert.hpp>

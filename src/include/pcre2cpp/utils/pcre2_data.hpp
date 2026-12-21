@@ -32,7 +32,6 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 
 /**
@@ -135,9 +134,6 @@ namespace pcre2cpp::utils {
 		using string_view_type					= std::basic_string_view<string_type::value_type>;                               \
 		/** @brief C++ character. */                                                                                             \
 		using string_char_type					= string_type::value_type;                                                       \
-		/** @brief Name of a named group to its first index and the number of groups with the name (the names point into the */  \
-		/** compiled pattern, the indexes are in basic_pattern_data::get_named_sub_indexes). */                                  \
-		using named_sub_values_table			= std::unordered_map<string_view_type, std::pair<size_t, size_t>>;               \
                                                                                                                                  \
 		/** @brief UTF type. */                                                                                                  \
 		static constexpr utf_type Utf			= UTF;                                                                           \

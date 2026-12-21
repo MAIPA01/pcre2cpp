@@ -32,6 +32,14 @@ namespace pcre2cpp::test {
 		EXPECT_NE(expression, regex_type(TestFixture::s("a+"), compile_options_bits::None, context));
 		EXPECT_EQ(regex_type(TestFixture::s("a+"), compile_options_bits::None, context),
 		  regex_type(TestFixture::s("a+"), compile_options_bits::None, context));
+		// every setting which decides the matches makes the regexes different
+		const auto with = [&](const compile_context& other) -> regex_type {
+			return regex_type(TestFixture::s("a+"), compile_options_bits::None, other);
+		};
+		const regex_type with_lf = with(context);
+		EXPECT_NE(with_lf, with(compile_context(context).set_extra_options(extra_compile_options_bits::MatchWord)));
+		EXPECT_NE(with_lf, with(compile_context(context).set_bsr(bsr_type::AnyCrLf)));
+		EXPECT_NE(with_lf, with(compile_context(context).set_character_tables(character_tables::from_current_locale())));
 
 		// JIT and the match context do not change the matches
 		regex_type compiled(TestFixture::s("a+"));

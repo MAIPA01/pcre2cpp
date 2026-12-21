@@ -231,6 +231,7 @@ namespace pcre2cpp::test {
 		EXPECT_THROW(static_cast<void>(expression.match_at(text)), std::runtime_error);
 		EXPECT_THROW(expression.match_all(text, results), std::runtime_error);
 		EXPECT_THROW(expression.dfa_match(text, dfa_result), std::runtime_error);
+		EXPECT_THROW(static_cast<void>(expression.dfa_match(text)), std::runtime_error);
 		EXPECT_THROW(static_cast<void>(expression.substitute(text, TestFixture::s("b"))), std::runtime_error);
 		// the exception is not kept after it was rethrown
 		expression.reset_match_context();

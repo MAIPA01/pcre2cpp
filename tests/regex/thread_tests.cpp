@@ -3,6 +3,7 @@
 #include <pch.hpp>
 
 #include <atomic>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -37,10 +38,43 @@ namespace pcre2cpp::test {
 										result.get_sub_result_value(1) == TestFixture::s("dd") &&
 										expression.match_all(subject, all) && all.size() == 3 &&
 										expression.match(subject, 0, match_options_bits::NoJIT) &&
+										expression.dfa_match(subject, 4) && !expression.dfa_match(subject, 18) &&
 										expression.substitute(subject, TestFixture::s("$2"), 0, substitute_options_bits::Global)
 											.get_result_value() == TestFixture::s("b, dd, fff");
 							if (!ok) { ++failures; }
 					}
+				});
+			}
+			for (std::thread& thread : threads) { thread.join(); }
+		EXPECT_EQ(failures.load(), 0u);
+	}
+
+	TYPED_TEST(thread_tests, exceptions_of_callouts_stay_in_their_threads) {
+		// the callout throws for odd digits: every thread gets only the exceptions of its own searches
+		typename TestFixture::regex_type expression(TestFixture::s("(\\d)(?C1)"));
+		basic_match_context<TestFixture::Utf> context;
+		context.set_callout([](const basic_callout_block<TestFixture::Utf>& block) -> int {
+			if ((block.get_subject()[block.get_current_position() - 1] - '0') % 2 != 0) { throw std::runtime_error("odd"); }
+		return 0;
+		});
+		expression.set_match_context(context);
+		std::atomic<size_t> failures { 0 };
+		std::vector<std::thread> threads;
+			for (size_t thread = 0; thread != 4; ++thread) {
+				threads.emplace_back([&, thread]() -> void {
+					const auto subject = TestFixture::s(std::string(1, static_cast<char>('0' + thread)));
+					const bool odd	   = thread % 2 != 0;
+						for (size_t i = 0; i != 100; ++i) {
+							bool thrown = false;
+							bool found	= false;
+								try {
+									found = expression.match(subject) && expression.dfa_match(subject);
+								}
+								catch (const std::runtime_error&) {
+									thrown = true;
+								}
+								if (thrown != odd || found == odd) { ++failures; }
+						}
 				});
 			}
 			for (std::thread& thread : threads) { thread.join(); }

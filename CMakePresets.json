@@ -183,6 +183,13 @@
       }
     },
     {
+      "name": "thread-sanitizer",
+      "hidden": true,
+      "cacheVariables": {
+        "PCRE2CPP_ENABLE_THREAD_SANITIZER": "ON"
+      }
+    },
+    {
       "name": "benchmarks",
       "hidden": true,
       "cacheVariables": {
@@ -582,6 +589,17 @@
       ]
     },
     {
+      "name": "linux-clang-thread-sanitizer",
+      "displayName": "Linux clang ThreadSanitizer",
+      "inherits": [
+        "linux",
+        "clang",
+        "cpp20",
+        "debug",
+        "thread-sanitizer"
+      ]
+    },
+    {
       "name": "linux-clang-fuzzers",
       "displayName": "Linux clang libFuzzer targets",
       "inherits": [
@@ -819,6 +837,10 @@
     {
       "name": "linux-gcc-sanitizers",
       "configurePreset": "linux-gcc-sanitizers"
+    },
+    {
+      "name": "linux-clang-thread-sanitizer",
+      "configurePreset": "linux-clang-thread-sanitizer"
     },
     {
       "name": "linux-clang-fuzzers",
@@ -1106,6 +1128,13 @@
     {
       "name": "linux-gcc-sanitizers",
       "configurePreset": "linux-gcc-sanitizers",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang-thread-sanitizer",
+      "configurePreset": "linux-clang-thread-sanitizer",
       "output": {
         "outputOnFailure": true
       }

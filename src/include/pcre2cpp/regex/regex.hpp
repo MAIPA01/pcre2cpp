@@ -18,6 +18,8 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <mstd/hash.hpp>
+
 #include <pcre2cpp/exceptions/exceptions.hpp>
 #include <pcre2cpp/match/callout.hpp>
 #include <pcre2cpp/match/dfa_match_result.hpp>
@@ -316,6 +318,24 @@ namespace pcre2cpp {
 		}
 
 		/**
+		 * @brief Runs pcre2_dfa_match, the workspace grows when it is too small (except for a restart, which needs the
+		 * workspace of the previous match).
+		 */
+		[[nodiscard]] int _dfa_match(const _subject_type text, const size_t offset, const uint32_t options,
+		  _match_data_type* const match_data, std::vector<int>& workspace) const {
+				if (match_data == nullptr) { return PCRE2_ERROR_NOMEMORY; }
+				for (;;) {
+					const int match_code = _pcre2_data_t::dfa_match(_pattern->get_code(), _text_ptr(text.text), text.text.size(),
+					  offset, options | text.options, match_data, _match_context(), workspace.data(), workspace.size());
+						if (match_code != PCRE2_ERROR_DFA_WSSIZE || (options & PCRE2_DFA_RESTART) != 0 ||
+							workspace.size() >= DfaMaxWorkspaceSize) {
+							return match_code;
+						}
+					workspace.resize(workspace.size() * 2);
+				}
+		}
+
+		/**
 		 * @brief Runs pcre2_substitute until the output is large enough.
 		 * @param prepare called with the match data, the offset and the options before every call of PCRE2 (it can change
 		 * them; false stops with match_error_codes::NoMatch)
@@ -529,12 +549,8 @@ namespace pcre2cpp {
 				if (_pattern == nullptr) { return 0; }
 			const auto& source = _pattern->get_source();
 				if (!source.has_value()) { return std::hash<const void*>()(_pattern.get()); }
-			size_t hash = std::hash<string_view_type>()(source->text);
-			utils::hash_combine(hash, source->options);
-			utils::hash_combine(hash, source->extra_options);
-			utils::hash_combine(hash, (static_cast<size_t>(source->newline) << 8u) | source->bsr);
-			utils::hash_combine(hash, std::hash<const void*>()(source->tables));
-			return hash;
+			return mstd::hash_combine(source->text, source->options, source->extra_options, source->newline, source->bsr,
+			  static_cast<const void*>(source->tables));
 		}
 
 		/// @brief Returns the number of groups (capturing parentheses) of the pattern (0 for an invalid regex).
@@ -662,14 +678,10 @@ namespace pcre2cpp {
 		[[nodiscard]] std::vector<std::pair<string_type, size_t>> get_named_sub_expressions() const {
 			std::vector<std::pair<string_type, size_t>> names;
 				if (!is_valid()) { return names; }
-			const auto& indexes = _pattern->get_named_sub_indexes();
+			const auto& sub_names = _pattern->get_named_sub_names();
+			const auto& indexes	  = _pattern->get_named_sub_indexes();
 			names.reserve(indexes.size());
-				for (const auto& [name, range] : _pattern->get_named_sub_values()) {
-						for (size_t i = 0; i != range.second; ++i) {
-							names.emplace_back(string_type(name), indexes[range.first + i]);
-						}
-				}
-			std::sort(names.begin(), names.end());
+				for (size_t i = 0; i != indexes.size(); ++i) { names.emplace_back(string_type(sub_names[i]), indexes[i]); }
 			return names;
 		}
 
@@ -896,7 +908,10 @@ namespace pcre2cpp {
 		 */
 		[[nodiscard]] basic_split_range<Utf> split(const _subject_type text, const size_t max_splits = 0,
 		  const split_options sopts = split_options_bits::None, const match_options mopts = match_options_bits::None) const& {
-			return basic_split_range<Utf>(matches(text, 0, mopts), max_splits, sopts);
+			// without the groups of the separators the matches need only the offsets of the whole match
+			const bool groups = (sopts.value() & static_cast<uint8_t>(split_options_bits::KeepGroups)) != 0;
+			return basic_split_range<Utf>(basic_match_range<Utf>(*this, text.text, 0, mopts.value() | text.options, groups),
+			  max_splits, sopts);
 		}
 
 		/**
@@ -978,16 +993,9 @@ namespace pcre2cpp {
 
 			int match_code = PCRE2_ERROR_NOMEMORY;
 				while (state->match_data != nullptr) {
-					match_code = _pcre2_data_t::dfa_match(_pattern->get_code(), _text_ptr(text.text), text.text.size(), offset,
-					  opts.value() | text.options, state->match_data.get(), _match_context(), state->workspace.data(),
-					  state->workspace.size());
-						if (restart) { break; }
-						if (match_code == PCRE2_ERROR_DFA_WSSIZE && state->workspace.size() < DfaMaxWorkspaceSize) {
-							state->workspace.resize(state->workspace.size() * 2);
-							continue;
-						}
+					match_code = _dfa_match(text, offset, opts.value(), state->match_data.get(), state->workspace);
 						// 0: more matches than pairs of the match data
-						if (match_code == 0 && state->pairs < DfaMaxPairs) {
+						if (!restart && match_code == 0 && state->pairs < DfaMaxPairs) {
 							match_code = PCRE2_ERROR_NOMEMORY;
 								if (state->grow()) { continue; }
 						}
@@ -1014,6 +1022,8 @@ namespace pcre2cpp {
 
 		/**
 		 * @brief Checks if the pattern matches with the DFA algorithm.
+		 * @details Uses the match data and the DFA workspace of the thread (no allocation after the first search of the
+		 * thread), dfa_match_options_bits::Restart is used with a temporary result.
 		 * @param text searched text
 		 * @param offset offset where the search starts
 		 * @param opts DFA match options
@@ -1021,8 +1031,19 @@ namespace pcre2cpp {
 		 */
 		[[nodiscard]] bool dfa_match(const _subject_type text, const size_t offset = 0,
 		  const dfa_match_options opts = dfa_match_options_bits::None) const {
-			dfa_match_result_type result;
-			return dfa_match(text, result, offset, opts);
+				if ((opts.value() & PCRE2_DFA_RESTART) != 0) {
+					// a restart needs the workspace of a result
+					dfa_match_result_type result;
+					return dfa_match(text, result, offset, opts);
+				}
+				if (!is_valid()) { return false; }
+			// one pair is enough to know about a match (0: more matches than pairs)
+			_scratch_type scratch(*_pattern, 1);
+			std::vector<int>& workspace = scratch.get_workspace();
+				if (workspace.empty()) { workspace.resize(_dfa_state_type::InitialWorkspaceSize); }
+			const int match_code = _dfa_match(text, offset, opts.value(), scratch.get(), workspace);
+			_rethrow_callout_exception();
+			return match_code >= 0;
 		}
 
 		/// @brief Deleted: the result would refer to a destroyed temporary string (dfa_match returns views of the text).

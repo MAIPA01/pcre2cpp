@@ -26,6 +26,7 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/ranges.hpp>
 
 #include <pcre2.h>
 
@@ -48,22 +49,6 @@
 
 namespace pcre2cpp {
 	namespace utils {
-#if _PCRE2CPP_HAS_CXX20
-		/// @brief End of a lazy range.
-		using range_sentinel = std::default_sentinel_t;
-
-		/// @brief Base of a lazy range (a std::ranges::view since C++20).
-		template<class Range>
-		using range_base = std::ranges::view_interface<Range>;
-#else
-		/// @brief End of a lazy range.
-		struct range_sentinel {};
-
-		/// @brief Base of a lazy range (a std::ranges::view since C++20).
-		template<class Range>
-		struct range_base {};
-#endif
-
 		/**
 		 * @brief Input iterator of a lazy range: the range keeps the current value and searches the next one.
 		 * @tparam Range range with _current, _done and _advance()
@@ -183,6 +168,8 @@ namespace pcre2cpp {
 		uint32_t _next_options	 = 0;
 		/// @brief Error which ended the search (None: no more matches).
 		match_error_codes _error = match_error_codes::None;
+		/// @brief False when the groups are not needed (one pair of offsets: PCRE2 does not copy the groups).
+		bool _groups			 = true;
 		/// @brief True after the first search.
 		bool _started			 = false;
 		/// @brief True at the end.
@@ -191,9 +178,9 @@ namespace pcre2cpp {
 		match_result_type _current;
 
 		/// @brief Range of the matches of a regex.
-		basic_match_range(const regex_type& regex, const string_view_type text, const size_t offset,
-		  const uint32_t options) noexcept
-			: _regex(&regex), _text(text), _search_offset(offset), _offset(offset), _options(options) {}
+		basic_match_range(const regex_type& regex, const string_view_type text, const size_t offset, const uint32_t options,
+		  const bool groups = true) noexcept
+			: _regex(&regex), _text(text), _search_offset(offset), _offset(offset), _options(options), _groups(groups) {}
 
 		/// @brief Ends the search with an error (None: no more matches).
 		void _finish(const match_error_codes error) noexcept {
@@ -218,6 +205,7 @@ namespace pcre2cpp {
 				if (block == nullptr || _current._offsets.use_count() != 1) {
 					auto offsets = std::make_shared<_offsets_type>();
 					offsets->reset(_regex->_pattern, _text, _search_offset);
+						if (!_groups) { offsets->pairs = 1; }
 						if (!offsets->make_live()) {
 							_finish(match_error_codes::NoMemory);
 							return;

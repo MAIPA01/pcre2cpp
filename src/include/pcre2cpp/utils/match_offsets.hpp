@@ -76,6 +76,8 @@ namespace pcre2cpp::utils {
 			bool busy			 = false;
 			/// @brief The match data is freed when the call ends (release during a call).
 			bool release_pending = false;
+			/// @brief Workspace of DFA matches.
+			std::vector<int> workspace;
 		};
 
 		/// @brief Returns the match data of this thread.
@@ -86,6 +88,8 @@ namespace pcre2cpp::utils {
 
 		/// @brief Own match data (a custom allocator or a nested call).
 		match_data_ptr<Utf> _own;
+		/// @brief Own workspace of DFA matches.
+		std::vector<int> _own_workspace;
 		/// @brief Used slot of the thread (nullptr for own match data).
 		_slot* _slot_ptr = nullptr;
 
@@ -135,12 +139,18 @@ namespace pcre2cpp::utils {
 			slot.release_pending = false;
 			slot.data.reset();
 			slot.pairs = 0;
+			std::vector<int>().swap(slot.workspace);
 		}
 
 		/// @brief Returns the size of the heap memory of the interpreter in the match data of this thread.
 		[[nodiscard]] static size_t get_heap_frames_size() noexcept {
 			const _slot& slot = _thread_slot();
 			return slot.data != nullptr ? pcre2_data<Utf>::get_match_data_heapframes_size(slot.data.get()) : 0;
+		}
+
+		/// @brief Returns the workspace of DFA matches (empty before the first DFA match).
+		[[nodiscard]] std::vector<int>& get_workspace() noexcept {
+			return _slot_ptr != nullptr ? _slot_ptr->workspace : _own_workspace;
 		}
 
 		/// @brief Returns the match data (nullptr when it could not be allocated).

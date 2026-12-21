@@ -18,6 +18,8 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <mstd/hash.hpp>
+
 #include <pcre2cpp/exceptions/exceptions.hpp>
 #include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/types.hpp>
@@ -157,8 +159,8 @@ namespace pcre2cpp {
 			size_t hash = std::hash<int>()(static_cast<int>(get_error_code()));
 				if (!has_value()) { return hash; }
 			const _value_result_data& data = *_value_data();
-			utils::hash_combine(hash, std::hash<const void*>()(data.value.data()));
-				for (const size_t size : data.sizes) { utils::hash_combine(hash, size); }
+			mstd::hash_append(hash, static_cast<const void*>(data.value.data()));
+			mstd::hash_range(hash, data.sizes.begin(), data.sizes.end());
 			return hash;
 		}
 

@@ -47,7 +47,7 @@ namespace pcre2cpp::test {
 		EXPECT_NE(data.get_code(), nullptr);
 		EXPECT_EQ(data.get_error_code(), 0);
 		EXPECT_EQ(data.get_error_offset(), 0u);
-		EXPECT_TRUE(data.get_named_sub_values().empty());
+		EXPECT_TRUE(data.get_named_sub_names().empty());
 		EXPECT_FALSE(data.is_utf_mode());
 	}
 
@@ -57,7 +57,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(data.get_code(), nullptr);
 		EXPECT_EQ(data.get_error_code(), PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS);
 		EXPECT_EQ(data.get_error_offset(), 4u);
-		EXPECT_TRUE(data.get_named_sub_values().empty());
+		EXPECT_TRUE(data.get_named_sub_names().empty());
 	}
 
 	TYPED_TEST(pattern_data, compiles_empty_pattern_without_data) {
@@ -75,7 +75,7 @@ namespace pcre2cpp::test {
 	// regression: the name table of the 16-bit and 32-bit libraries has 1 code unit with the group number, not 2
 	TYPED_TEST(pattern_data, reads_named_groups_of_every_width) {
 		const auto data = TestFixture::compile(R"((?<year>\d{4})-(?<m>\d\d)-(x)?(?<day_of_month>\d\d))");
-		ASSERT_EQ(data.get_named_sub_values().size(), 3u);
+		ASSERT_EQ(data.get_named_sub_names().size(), 3u);
 		EXPECT_EQ(named_indexes(data, "year"), std::vector<size_t> { 0 });
 		EXPECT_EQ(named_indexes(data, "m"), std::vector<size_t> { 1 });
 		EXPECT_EQ(named_indexes(data, "day_of_month"), std::vector<size_t> { 3 });
@@ -85,9 +85,21 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(pattern_data, duplicated_names_keep_every_group) {
 		const auto data = TestFixture::compile("(?<n>a)|(x)(?<n>b)", PCRE2_DUPNAMES);
-		ASSERT_EQ(data.get_named_sub_values().size(), 1u);
+		ASSERT_EQ(data.get_named_sub_names().size(), 2u) << "a name for every group";
 		const std::vector<size_t> expected { 0, 2 };
 		EXPECT_EQ(named_indexes(data, "n"), expected);
+	}
+
+	TYPED_TEST(pattern_data, finds_every_one_of_many_names) {
+		// the names are sorted by PCRE2: a binary search finds every one of them
+		std::string pattern;
+			for (size_t i = 0; i != 300; ++i) { pattern += "(?<g" + std::to_string(299 - i) + ">a)"; }
+		const auto data = TestFixture::compile(pattern);
+		ASSERT_EQ(data.get_named_sub_names().size(), 300u);
+			for (size_t i = 0; i != 300; ++i) {
+				EXPECT_EQ(named_indexes(data, "g" + std::to_string(i)), std::vector<size_t> { 299 - i });
+			}
+		EXPECT_TRUE(named_indexes(data, "g300").empty());
 	}
 
 	TYPED_TEST(pattern_data, reads_group_numbers_above_255) {

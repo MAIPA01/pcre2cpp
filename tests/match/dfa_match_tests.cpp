@@ -86,6 +86,8 @@ namespace pcre2cpp::test {
 		std::string subject;
 			for (int i = 0; i != 100; ++i) { subject += "abc"; }
 		EXPECT_TRUE(expression.dfa_match(text<TestFixture::Utf>(subject + "x"), result)) << utf8(result.get_error_message());
+		EXPECT_TRUE(expression.dfa_match(text<TestFixture::Utf>(subject + "x"))) << "the workspace of the thread grows too";
+		EXPECT_FALSE(expression.dfa_match(text<TestFixture::Utf>(subject)));
 	}
 
 	TYPED_TEST(dfa_match_tests, no_match_and_errors) {
@@ -117,12 +119,19 @@ namespace pcre2cpp::test {
 		  text<TestFixture::Utf>("c"), result, 0, dfa_match_options_bits::PartialHard | dfa_match_options_bits::Restart
 		)) << utf8(result.get_error_message());
 		EXPECT_EQ(result.get_result_value(), TestFixture::s("c")) << "the offsets are in the new text";
+
+		// the partial match of another pattern cannot be continued
+		EXPECT_FALSE(expression.dfa_match(text<TestFixture::Utf>("xab"), result, 0, dfa_match_options_bits::PartialHard));
+		EXPECT_FALSE(TestFixture::make("abd").dfa_match(text<TestFixture::Utf>("c"), result, 0,
+		  dfa_match_options_bits::PartialHard | dfa_match_options_bits::Restart));
+		EXPECT_EQ(result.get_error_code(), match_error_codes::DfaBadRestart);
 	}
 
 	TYPED_TEST(dfa_match_tests, restart_without_partial_match) {
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(TestFixture::make("abc").dfa_match(text<TestFixture::Utf>("c"), result, 0, dfa_match_options_bits::Restart));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::DfaBadRestart);
+		EXPECT_FALSE(TestFixture::make("abc").dfa_match(text<TestFixture::Utf>("c"), 0, dfa_match_options_bits::Restart));
 	}
 
 	TYPED_TEST(dfa_match_tests, copies_have_own_workspace) {

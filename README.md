@@ -73,20 +73,21 @@ release.
 
 These options are used while testing or changing code in the project
 
-| CMake option name              | Description                                                                         |          Default          |
-|:-------------------------------|:------------------------------------------------------------------------------------|:-------------------------:|
-| `PCRE2CPP_BUILD_TESTS`         | Build pcre2cpp tests                                                                | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_BUILD_MODULES`       | Build C++20 module (`import pcre2cpp;`)                                             |            OFF            |
-| `PCRE2CPP_BUILD_EXAMPLES`      | Build examples (they are also tests)                                                | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_BUILD_BENCHMARKS`    | Build `pcre2cpp-benchmarks` (Google Benchmark, build in Release)                    |            OFF            |
-| `PCRE2CPP_BUILD_COVERAGE`      | Add `coverage_report_pcre2cpp-tests` target (clang only)                            |            OFF            |
-| `PCRE2CPP_BUILD_FUZZERS`       | Build libFuzzer target `fuzz_regex` (clang only)                                    |            OFF            |
-| `PCRE2CPP_ENABLE_SANITIZERS`   | Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang)        |            OFF            |
-| `PCRE2CPP_BUILD_DOCUMENTATION` | Add `pcre2cpp_docs` target (doxygen), output: `<build>/docs/html`                   |            OFF            |
-| `PCRE2CPP_ENABLE_CLANG_TIDY`   | Run clang-tidy while building tests and `pcre2cpp_header_check`                     |            OFF            |
-| `PCRE2CPP_ENABLE_CLANG_FORMAT` | Add `pcre2cpp_format` and `pcre2cpp_format_check` targets                           | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_INSTALL`             | Enables installation of this project                                                | `${PROJECT_IS_TOP_LEVEL}` |
-| `PCRE2CPP_INSTALL_TEST`        | Builds tests against installed pcre2cpp (`CMAKE_PREFIX_PATH` must point to it)      |            OFF            |
+| CMake option name                  | Description                                                                    |          Default          |
+|:-----------------------------------|:-------------------------------------------------------------------------------|:-------------------------:|
+| `PCRE2CPP_BUILD_TESTS`             | Build pcre2cpp tests                                                           | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_BUILD_MODULES`           | Build C++20 module (`import pcre2cpp;`)                                        |            OFF            |
+| `PCRE2CPP_BUILD_EXAMPLES`          | Build examples (they are also tests)                                           | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_BUILD_BENCHMARKS`        | Build `pcre2cpp-benchmarks` (Google Benchmark, build in Release)               |            OFF            |
+| `PCRE2CPP_BUILD_COVERAGE`          | Add `coverage_report_pcre2cpp-tests` target (clang only)                       |            OFF            |
+| `PCRE2CPP_BUILD_FUZZERS`           | Build libFuzzer target `fuzz_regex` (clang only)                               |            OFF            |
+| `PCRE2CPP_ENABLE_SANITIZERS`       | Build tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC/Clang)   |            OFF            |
+| `PCRE2CPP_ENABLE_THREAD_SANITIZER` | Build tests with ThreadSanitizer (GCC/Clang)                                   |            OFF            |
+| `PCRE2CPP_BUILD_DOCUMENTATION`     | Add `pcre2cpp_docs` target (doxygen), output: `<build>/docs/html`              |            OFF            |
+| `PCRE2CPP_ENABLE_CLANG_TIDY`       | Run clang-tidy while building tests and `pcre2cpp_header_check`                |            OFF            |
+| `PCRE2CPP_ENABLE_CLANG_FORMAT`     | Add `pcre2cpp_format` and `pcre2cpp_format_check` targets                      | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_INSTALL`                 | Enables installation of this project                                           | `${PROJECT_IS_TOP_LEVEL}` |
+| `PCRE2CPP_INSTALL_TEST`            | Builds tests against installed pcre2cpp (`CMAKE_PREFIX_PATH` must point to it) |            OFF            |
 
 ## Installation
 
@@ -151,7 +152,8 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   The ranges are `std::ranges::view`s since C++20.
 - `basic_match_result<Utf>`: matched value and groups by index and by name as views of the text (no copies), global /
   relative / in result offsets and sizes, mark and start character, error codes (`match_error_codes`) and their
-  messages, `fmt::format("{:1} {:name:>6}", result)` for UTF-8. The results of one `match_all` share one block of
+  messages, `fmt::format("{:1} {:name:>6}", result)` for UTF-8. All groups at once (`get_sub_results_values()`, sizes,
+  offsets) are lazy views without allocation (`to_vector()` copies them). The results of one `match_all` share one block of
   offsets. A result outlives the regex which created it, the searched text has to outlive the result (a temporary
   string is refused at compile time).
 - `utf_safe_string_view`: the UTF of a text is checked once by PCRE2, the searches do not check it again.
@@ -230,6 +232,7 @@ if (expression.match("ab23", result, 1)) {
     result.get_sub_result_value("number");          // "23"
     result.get_sub_result_global_offset("number");  // 2
     result.has_sub_value("letter");                 // false
+    for (std::string_view group : result.get_sub_results_values()) {} // "23", "" (lazy, no allocation)
 }
 ```
 
@@ -345,7 +348,8 @@ ctest --preset linux-clang-debug-cpp23
   ([coverage](https://maipa01.github.io/pcre2cpp/coverage/)).
 - **Installation test**: `./install_test.sh` (`install_test.bat` on Windows) installs pcre2cpp and builds the tests
   against it.
-- **Sanitizers**: `-DPCRE2CPP_ENABLE_SANITIZERS=ON` builds the tests with ASan and UBSan.
+- **Sanitizers**: `-DPCRE2CPP_ENABLE_SANITIZERS=ON` builds the tests with ASan and UBSan,
+  `-DPCRE2CPP_ENABLE_THREAD_SANITIZER=ON` (preset `linux-clang-thread-sanitizer`) with TSan.
 - **Fuzzing**: `-DPCRE2CPP_BUILD_FUZZERS=ON` (clang), then e.g. `<build>/tests/fuzz_regex -max_total_time=60`.
 - **Module**: after changing the API run `python3 tools/modules/generate_module.py clang++` (CI checks that
   `src/module/pcre2cpp.mpp` is up to date).

@@ -79,7 +79,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 				for (size_t i = 0; i != jit_results.size(); ++i) {
 					require(jit_results[i].get_result_global_offset() == results[i].get_result_global_offset());
 					require(jit_results[i].get_result_value() == results[i].get_result_value());
-					require(jit_results[i].get_sub_results_global_offsets() == results[i].get_sub_results_global_offsets());
+					require(jit_results[i].get_sub_results_global_offsets().to_vector() ==
+							results[i].get_sub_results_global_offsets().to_vector());
 				}
 		}
 

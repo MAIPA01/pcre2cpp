@@ -157,6 +157,8 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(TestFixture::parts(comma.split(TestFixture::t("a,,b"), 0, split_options_bits::SkipEmpty)),
 		  TestFixture::list("a", "b"));
 		const typename TestFixture::regex_type operators(TestFixture::s("([+*])|(-)"));
+		EXPECT_EQ(TestFixture::parts(operators.split(TestFixture::t("1+2-3"))), TestFixture::list("1", "2", "3"))
+		  << "the groups are not read without KeepGroups";
 		EXPECT_EQ(TestFixture::parts(operators.split(TestFixture::t("1+2-3"), 0, split_options_bits::KeepGroups)),
 		  TestFixture::list("1", "+", "", "2", "", "-", "3"));
 		EXPECT_EQ(TestFixture::parts(operators.split(TestFixture::t("+1-"), 1,
@@ -212,6 +214,44 @@ namespace pcre2cpp::test {
 		EXPECT_THROW(++match, std::runtime_error);
 		EXPECT_EQ(match, range.end());
 		EXPECT_EQ(range.get_error_code(), match_error_codes::Callout);
+	}
+
+	TYPED_TEST(match_range_tests, lazy_views_of_groups) {
+		const typename TestFixture::regex_type expression(TestFixture::s("(\\d+)-(x)?(\\d+)"));
+		const auto subject = TestFixture::t("a 12-34");
+		auto values		   = [&]() -> auto {
+			// the view keeps the result: it is valid after the result is destroyed
+			typename TestFixture::result_type result;
+			EXPECT_TRUE(expression.match(subject, result));
+			return result.get_sub_results_values();
+		}();
+		ASSERT_EQ(values.size(), 3u);
+		EXPECT_FALSE(values.empty());
+		EXPECT_EQ(values[0], TestFixture::s("12"));
+		EXPECT_TRUE(values[1].empty()) << "a group without value";
+		std::vector<typename TestFixture::string_type> copied;
+			for (const auto value : values) { copied.emplace_back(value); }
+		EXPECT_EQ(copied, TestFixture::list("12", "", "34"));
+		EXPECT_EQ(values.to_vector().size(), 3u);
+		auto first = values.begin();
+		EXPECT_EQ(*first++, TestFixture::s("12"));
+		EXPECT_NE(first, values.end());
+		const auto other = values;
+		EXPECT_NE(values.begin(), other.begin()) << "iterators of different views";
+		EXPECT_EQ(other.begin(), other.begin());
+
+		typename TestFixture::result_type result;
+		ASSERT_TRUE(expression.match(subject, result));
+		EXPECT_FALSE(result.get_sub_results()[1].has_value());
+		EXPECT_EQ(result.get_sub_results()[2]->relative_offset, 3u);
+		EXPECT_EQ(result.get_sub_results_sizes()[2], 2u);
+		EXPECT_TRUE(typename TestFixture::result_type().get_sub_results_values().empty());
+		EXPECT_TRUE(typename TestFixture::result_type::template sub_results_view<size_t>().empty());
+#if _PCRE2CPP_HAS_CXX20
+		static_assert(std::ranges::view<typename TestFixture::result_type::template sub_results_view<size_t>>);
+		static_assert(std::ranges::forward_range<typename TestFixture::result_type::sub_match_values>);
+		EXPECT_EQ(std::ranges::count_if(values, [](const auto value) { return !value.empty(); }), 2);
+#endif
 	}
 
 #if _PCRE2CPP_HAS_CXX20
