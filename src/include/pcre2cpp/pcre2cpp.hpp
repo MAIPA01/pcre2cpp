@@ -43,6 +43,7 @@
 #include <pcre2cpp/regex/compile_options.hpp>
 #include <pcre2cpp/regex/jit_options.hpp>
 #include <pcre2cpp/regex/regex.hpp>
+#include <pcre2cpp/regex/regex_cache.hpp>
 #include <pcre2cpp/substitute/substitute_options.hpp>
 #include <pcre2cpp/substitute/substitute_result.hpp>
 #include <pcre2cpp/text/utf_safe_string_view.hpp>

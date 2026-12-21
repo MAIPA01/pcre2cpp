@@ -23,6 +23,7 @@ set(PCRE2CPP_EXAMPLES
 	general_context
 	pattern_info
 	utf_safe_string_view
+	regex_cache
 )
 
 # UTF-16 example needs UTF-8 (std::cout), UTF-16 and UTF-32

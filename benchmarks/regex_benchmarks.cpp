@@ -74,6 +74,22 @@ namespace {
 			}
 	}
 
+	void BM_compile_pcre2cpp_jit(benchmark::State& state) {
+			for (auto _ : state) {
+				pcre2cpp::regex expression(Pattern);
+				benchmark::DoNotOptimize(expression.jit_compile());
+			}
+	}
+
+	// the pattern of the cache is compiled once: every get is a lookup and a copy of the regex
+	void BM_compile_cache_pcre2cpp_jit(benchmark::State& state) {
+		pcre2cpp::regex_cache cache(pcre2cpp::regex_cache::DefaultCapacity, pcre2cpp::jit_options_bits::Complete);
+			for (auto _ : state) {
+				pcre2cpp::regex expression = cache.get(Pattern);
+				benchmark::DoNotOptimize(expression);
+			}
+	}
+
 #pragma endregion
 
 #pragma region MATCH
@@ -196,7 +212,7 @@ namespace {
 
 #pragma region COPY
 
-	// a copy shares the compiled pattern and allocates its own match data
+	// a copy shares the compiled pattern
 	void BM_copy_pcre2cpp(benchmark::State& state) {
 		const pcre2cpp::regex expression(Pattern);
 			for (auto _ : state) {
@@ -211,6 +227,8 @@ namespace {
 BENCHMARK(BM_compile_std_regex);
 BENCHMARK(BM_compile_pcre2);
 BENCHMARK(BM_compile_pcre2cpp);
+BENCHMARK(BM_compile_pcre2cpp_jit);
+BENCHMARK(BM_compile_cache_pcre2cpp_jit);
 BENCHMARK(BM_match_std_regex);
 BENCHMARK(BM_match_pcre2);
 BENCHMARK(BM_match_pcre2cpp);

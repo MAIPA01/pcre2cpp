@@ -24,43 +24,44 @@ export namespace pcre2cpp {
 	using pcre2cpp::DefaultUtfType, pcre2cpp::allocator, pcre2cpp::basic_callout_block, pcre2cpp::basic_callout_info,
 	  pcre2cpp::basic_convert_result, pcre2cpp::basic_dfa_match_result, pcre2cpp::basic_match_context,
 	  pcre2cpp::basic_match_range, pcre2cpp::basic_match_result, pcre2cpp::basic_match_value, pcre2cpp::basic_regex,
-	  pcre2cpp::basic_split_range, pcre2cpp::basic_substitute_callout_block, pcre2cpp::basic_substitute_result,
-	  pcre2cpp::basic_utf_safe_string_view, pcre2cpp::bsr_type, pcre2cpp::callout_block, pcre2cpp::callout_flags,
-	  pcre2cpp::callout_flags_bits, pcre2cpp::callout_info, pcre2cpp::character_tables, pcre2cpp::compile_context,
-	  pcre2cpp::compile_options, pcre2cpp::compile_options_bits, pcre2cpp::convert_any_utf_to_utf8, pcre2cpp::convert_context,
-	  pcre2cpp::convert_options, pcre2cpp::convert_options_bits, pcre2cpp::convert_pattern, pcre2cpp::convert_result,
-	  pcre2cpp::default_utf_type, pcre2cpp::dfa_match_options, pcre2cpp::dfa_match_options_bits, pcre2cpp::dfa_match_result,
-	  pcre2cpp::extra_compile_options, pcre2cpp::extra_compile_options_bits, pcre2cpp::general_context,
-	  pcre2cpp::generate_error_message, pcre2cpp::get_pcre2_compiled_widths, pcre2cpp::get_pcre2_default_bsr,
-	  pcre2cpp::get_pcre2_default_depth_limit, pcre2cpp::get_pcre2_default_heap_limit, pcre2cpp::get_pcre2_default_match_limit,
-	  pcre2cpp::get_pcre2_default_newline, pcre2cpp::get_pcre2_default_parens_nest_limit, pcre2cpp::get_pcre2_effective_link_size,
-	  pcre2cpp::get_pcre2_jit_target, pcre2cpp::get_pcre2_link_size, pcre2cpp::get_pcre2_tables_length,
-	  pcre2cpp::get_pcre2_unicode_version, pcre2cpp::get_pcre2_version, pcre2cpp::is_jit_available, pcre2cpp::is_pattern_valid,
-	  pcre2cpp::is_pcre2_backslash_c_disabled, pcre2cpp::is_pcre2_jit_supported, pcre2cpp::is_pcre2_unicode_supported,
-	  pcre2cpp::jit_free_unused_memory, pcre2cpp::jit_options, pcre2cpp::jit_options_bits, pcre2cpp::match_context,
-	  pcre2cpp::match_error_codes, pcre2cpp::match_options, pcre2cpp::match_options_bits, pcre2cpp::match_range,
-	  pcre2cpp::match_result, pcre2cpp::match_value, pcre2cpp::newline_type, pcre2cpp::operator|, pcre2cpp::optimize_directive,
-	  pcre2cpp::regex, pcre2cpp::release_thread_match_data, pcre2cpp::split_options, pcre2cpp::split_options_bits,
-	  pcre2cpp::split_range, pcre2cpp::standard_allocator, pcre2cpp::sub_match_value, pcre2cpp::substitute_callout_block,
-	  pcre2cpp::substitute_case, pcre2cpp::substitute_options, pcre2cpp::substitute_options_bits, pcre2cpp::substitute_result,
-	  pcre2cpp::utf_check_result, pcre2cpp::utf_safe_string_view, pcre2cpp::utf_type;
+	  pcre2cpp::basic_regex_cache, pcre2cpp::basic_split_range, pcre2cpp::basic_substitute_callout_block,
+	  pcre2cpp::basic_substitute_result, pcre2cpp::basic_utf_safe_string_view, pcre2cpp::bsr_type, pcre2cpp::callout_block,
+	  pcre2cpp::callout_flags, pcre2cpp::callout_flags_bits, pcre2cpp::callout_info, pcre2cpp::character_tables,
+	  pcre2cpp::compile_context, pcre2cpp::compile_options, pcre2cpp::compile_options_bits, pcre2cpp::convert_any_utf_to_utf8,
+	  pcre2cpp::convert_context, pcre2cpp::convert_options, pcre2cpp::convert_options_bits, pcre2cpp::convert_pattern,
+	  pcre2cpp::convert_result, pcre2cpp::default_utf_type, pcre2cpp::dfa_match_options, pcre2cpp::dfa_match_options_bits,
+	  pcre2cpp::dfa_match_result, pcre2cpp::extra_compile_options, pcre2cpp::extra_compile_options_bits,
+	  pcre2cpp::general_context, pcre2cpp::generate_error_message, pcre2cpp::get_pcre2_compiled_widths,
+	  pcre2cpp::get_pcre2_default_bsr, pcre2cpp::get_pcre2_default_depth_limit, pcre2cpp::get_pcre2_default_heap_limit,
+	  pcre2cpp::get_pcre2_default_match_limit, pcre2cpp::get_pcre2_default_newline, pcre2cpp::get_pcre2_default_parens_nest_limit,
+	  pcre2cpp::get_pcre2_effective_link_size, pcre2cpp::get_pcre2_jit_target, pcre2cpp::get_pcre2_link_size,
+	  pcre2cpp::get_pcre2_tables_length, pcre2cpp::get_pcre2_unicode_version, pcre2cpp::get_pcre2_version,
+	  pcre2cpp::is_jit_available, pcre2cpp::is_pattern_valid, pcre2cpp::is_pcre2_backslash_c_disabled,
+	  pcre2cpp::is_pcre2_jit_supported, pcre2cpp::is_pcre2_unicode_supported, pcre2cpp::jit_free_unused_memory,
+	  pcre2cpp::jit_options, pcre2cpp::jit_options_bits, pcre2cpp::match_context, pcre2cpp::match_error_codes,
+	  pcre2cpp::match_options, pcre2cpp::match_options_bits, pcre2cpp::match_range, pcre2cpp::match_result, pcre2cpp::match_value,
+	  pcre2cpp::newline_type, pcre2cpp::operator|, pcre2cpp::optimize_directive, pcre2cpp::regex, pcre2cpp::regex_cache,
+	  pcre2cpp::release_thread_match_data, pcre2cpp::split_options, pcre2cpp::split_options_bits, pcre2cpp::split_range,
+	  pcre2cpp::standard_allocator, pcre2cpp::sub_match_value, pcre2cpp::substitute_callout_block, pcre2cpp::substitute_case,
+	  pcre2cpp::substitute_options, pcre2cpp::substitute_options_bits, pcre2cpp::substitute_result, pcre2cpp::utf_check_result,
+	  pcre2cpp::utf_safe_string_view, pcre2cpp::utf_type;
 #if _PCRE2CPP_HAS_UTF8
 	using pcre2cpp::u8callout_block, pcre2cpp::u8callout_info, pcre2cpp::u8convert_result, pcre2cpp::u8dfa_match_result,
 	  pcre2cpp::u8match_context, pcre2cpp::u8match_range, pcre2cpp::u8match_result, pcre2cpp::u8match_value, pcre2cpp::u8regex,
-	  pcre2cpp::u8split_range, pcre2cpp::u8substitute_callout_block, pcre2cpp::u8substitute_result,
+	  pcre2cpp::u8regex_cache, pcre2cpp::u8split_range, pcre2cpp::u8substitute_callout_block, pcre2cpp::u8substitute_result,
 	  pcre2cpp::u8utf_safe_string_view;
 #endif
 #if _PCRE2CPP_HAS_UTF16
 	using pcre2cpp::u16callout_block, pcre2cpp::u16callout_info, pcre2cpp::u16convert_result, pcre2cpp::u16dfa_match_result,
 	  pcre2cpp::u16match_context, pcre2cpp::u16match_range, pcre2cpp::u16match_result, pcre2cpp::u16match_value,
-	  pcre2cpp::u16regex, pcre2cpp::u16split_range, pcre2cpp::u16substitute_callout_block, pcre2cpp::u16substitute_result,
-	  pcre2cpp::u16utf_safe_string_view;
+	  pcre2cpp::u16regex, pcre2cpp::u16regex_cache, pcre2cpp::u16split_range, pcre2cpp::u16substitute_callout_block,
+	  pcre2cpp::u16substitute_result, pcre2cpp::u16utf_safe_string_view;
 #endif
 #if _PCRE2CPP_HAS_UTF32
 	using pcre2cpp::u32callout_block, pcre2cpp::u32callout_info, pcre2cpp::u32convert_result, pcre2cpp::u32dfa_match_result,
 	  pcre2cpp::u32match_context, pcre2cpp::u32match_range, pcre2cpp::u32match_result, pcre2cpp::u32match_value,
-	  pcre2cpp::u32regex, pcre2cpp::u32split_range, pcre2cpp::u32substitute_callout_block, pcre2cpp::u32substitute_result,
-	  pcre2cpp::u32utf_safe_string_view;
+	  pcre2cpp::u32regex, pcre2cpp::u32regex_cache, pcre2cpp::u32split_range, pcre2cpp::u32substitute_callout_block,
+	  pcre2cpp::u32substitute_result, pcre2cpp::u32utf_safe_string_view;
 #endif
 #if _PCRE2CPP_HAS_EXCEPTIONS
 	using pcre2cpp::basic_match_result_exception, pcre2cpp::basic_pcre2cpp_exception, pcre2cpp::basic_regex_exception,

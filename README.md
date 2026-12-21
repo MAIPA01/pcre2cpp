@@ -165,6 +165,8 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   `basic_substitute_result` with the new text and the number of replacements.
 - JIT: `jit_compile()` (much faster matching, `pcre2_jit_match` is used when it is safe), `is_jit_available()`, JIT stack
   in the match context, `jit_free_unused_memory()`.
+- `regex_cache` (optional): a pattern used many times is compiled (and JIT compiled) once, `get(pattern)` returns a copy
+  of the cached regex (least recently used patterns are removed, safe for many threads).
 - `dfa_match`: all matches at the first matching offset with the DFA algorithm (`basic_dfa_match_result`), shortest
   match, restart of partial matches.
 - `compile_context`: newline, `\R`, limits of patterns, extra options (`extra_compile_options_bits`, every
@@ -308,6 +310,19 @@ const pcre2cpp::regex sources(
 sources.match("src/a/main.cpp"); // true
 ```
 
+### Regex Cache
+
+Regexes are still created with their constructors. A `regex_cache` is an optional addition for patterns known only at
+run time and used many times: a cached regex is returned in about 20 ns, compiling the same pattern takes about 1.3 µs
+(8 µs with JIT).
+
+```cpp
+pcre2cpp::regex_cache cache(64, pcre2cpp::jit_options_bits::Complete); // 64 patterns, compiled with JIT
+for (const auto& [rule, line] : rules) {
+    if (cache.get(rule).match(line)) {} // compiled only the first time
+}
+```
+
 ### Offsets
 
 ![offsets graph](docs/images/offsets_graph.png "Offsets Graph")
@@ -317,7 +332,8 @@ sources.match("src/a/main.cpp"); // true
 `pcre2cpp-benchmarks` (`-DPCRE2CPP_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`) compares pcre2cpp with the C API
 of PCRE2 (the cost of the wrapper) and with `std::regex`: compiling, matching (also with JIT and DFA), matching with all
 groups, all matches of a text, all matches of a long text (`match_all` with and without reading the values, the lazy
-range `matches`, with and without JIT), `split`, `replace`, substitution and copying a regex. With JIT `matches`,
+range `matches`, with and without JIT), `split`, `replace`, substitution, copying a regex and getting it from a
+`regex_cache`. With JIT `matches`,
 `split` and `replace` are as fast as the same loops of the C API. CI runs them on every change (artifact `benchmarks`), compare locally for
 real numbers:
 

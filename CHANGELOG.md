@@ -137,6 +137,9 @@ major version was increased (the installed package is compatible only with the s
 - `split(text, max_splits, split_options, match_options)` with `split_options_bits::KeepGroups` and `SkipEmpty`.
 - `PCRE2CPP_ENABLE_THREAD_SANITIZER` (preset `linux-clang-thread-sanitizer`) and a CI job of the tests with
   ThreadSanitizer.
+- `basic_regex_cache` (`regex_cache`, `<pcre2cpp/regex/regex_cache.hpp>`): optional cache of compiled patterns with a
+  capacity (least recently used patterns are removed), a compile context and JIT options for every pattern, safe for many
+  threads; `get(pattern, options)` returns a copy of the cached regex. Benchmarks of compiling with JIT and of the cache.
 - `deserialize` and `get_serialized_patterns_count` take a `std::span<const uint8_t>` since C++20.
 - `_PCRE2CPP_ENABLE_IF_TEMPLATE`, `_PCRE2CPP_CONSTEXPR20` and `_PCRE2CPP_CONSTEXPR23`: constraints are requires
   clauses since C++20 and `std::enable_if` in C++17 (like mstd).
