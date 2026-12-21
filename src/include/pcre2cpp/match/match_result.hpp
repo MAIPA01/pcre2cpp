@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -549,6 +550,21 @@ namespace pcre2cpp {
 		}
 
 		/**
+		 * @brief Returns the hash of the result (equal results have equal hashes, see operator==): the error code, the
+		 * text and the offsets of the match and of its groups.
+		 */
+		[[nodiscard]] size_t get_hash() const noexcept {
+			size_t hash = std::hash<int>()(static_cast<int>(_error_code));
+				if (!has_value()) { return hash; }
+			const string_view_type text = _text();
+			utils::hash_combine(hash, std::hash<const void*>()(text.data()));
+			utils::hash_combine(hash, text.size());
+			const size_t* const offsets = _pair_offsets();
+				for (size_t i = 0; i != 2 * _offsets->pairs; ++i) { utils::hash_combine(hash, offsets[i]); }
+			return hash;
+		}
+
+		/**
 		 * @brief Returns the index of the group with the name (with duplicated names the first group with a value).
 		 * @param name name of the group
 		 * @return index of the group or BadOffset for an unknown name (without assert or exception)
@@ -580,6 +596,13 @@ namespace pcre2cpp {
 	/// @brief basic_match_result for the default UTF type.
 	using match_result = basic_match_result<DefaultUtfType>;
 } // namespace pcre2cpp
+
+/// @brief Hash of a match result (equal results have equal hashes), e.g. for std::unordered_set of results.
+template<pcre2cpp::utf_type Utf>
+struct std::hash<pcre2cpp::basic_match_result<Utf>> {
+	/// @brief Returns the hash of the result.
+	[[nodiscard]] size_t operator()(const pcre2cpp::basic_match_result<Utf>& result) const noexcept { return result.get_hash(); }
+};
 
 #if _PCRE2CPP_HAS_UTF8
 /// @cond FMT_FORMATTER

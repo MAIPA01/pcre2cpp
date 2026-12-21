@@ -3,6 +3,7 @@
 
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace pcre2cpp::test {
@@ -56,6 +57,15 @@ namespace pcre2cpp::test {
 		EXPECT_NE(failed, first);
 		EXPECT_EQ(failed, typename TestFixture::result_type(match_error_codes::NoMatch));
 		EXPECT_EQ(typename TestFixture::result_type(), typename TestFixture::result_type());
+
+		// equal results have equal hashes
+		const std::hash<typename TestFixture::result_type> hash;
+		EXPECT_EQ(hash(first), hash(again));
+		EXPECT_EQ(hash(first), first.get_hash());
+		EXPECT_NE(hash(first), hash(all[1]));
+		EXPECT_EQ(hash(failed), hash(typename TestFixture::result_type(match_error_codes::NoMatch)));
+		const std::unordered_set<typename TestFixture::result_type> unique { first, again, all[0], all[1] };
+		EXPECT_EQ(unique.size(), 2u);
 	}
 
 	TYPED_TEST(result_comparison_tests, dfa_results) {
@@ -76,5 +86,10 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(failed, match_error_codes::NoMatch);
 		EXPECT_NE(failed, first);
 		EXPECT_EQ(typename TestFixture::dfa_result_type(), typename TestFixture::dfa_result_type());
+
+		const std::hash<typename TestFixture::dfa_result_type> hash;
+		EXPECT_EQ(hash(first), hash(again));
+		EXPECT_NE(hash(first), hash(later));
+		EXPECT_EQ(hash(failed), failed.get_hash());
 	}
 } // namespace pcre2cpp::test

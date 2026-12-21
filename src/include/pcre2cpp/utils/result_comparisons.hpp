@@ -21,6 +21,8 @@
 
 #include <pcre2cpp/match/match_error_codes.hpp>
 
+#include <cstddef>
+
 /**
  * @defgroup pcre2cpp_utils_result_comparisons result_comparisons
  * @ingroup pcre2cpp_utils
@@ -29,6 +31,11 @@
  */
 
 namespace pcre2cpp::utils {
+	/// @brief Adds a hash to a combined hash (like boost::hash_combine).
+	constexpr void hash_combine(size_t& hash, const size_t value) noexcept {
+		hash ^= value + 0x9E37'79B9u + (hash << 6u) + (hash >> 2u);
+	}
+
 	/**
 	 * @brief Comparisons of a result (base of a result type): with a result (Result::_equals: the same match of the same
 	 * text or the same error), with an error code (get_error_code()) and with a text (the value of a match).

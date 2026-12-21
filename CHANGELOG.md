@@ -125,7 +125,10 @@ major version was increased (the installed package is compatible only with the s
 - Comparisons of `basic_match_result` and `basic_dfa_match_result`: with a result (the same match of the same text or
   the same error), with a `match_error_codes` and with a text (the value of the match).
 - `basic_regex::substitute(match, replacement, options)`: replaces a match found before (like
-  `PCRE2_SUBSTITUTE_MATCHED`): the match is searched again with the offset and the options of its search.
+  `PCRE2_SUBSTITUTE_MATCHED`): the match is searched again with the offset and the options of its search (every result,
+  also of `match_all`, keeps them: one search).
+- `get_hash()` and `std::hash` of `basic_match_result` and `basic_dfa_match_result` (equal results have equal hashes).
+- Benchmarks of `split` and `replace` with the same loops of the C API.
 - `release_thread_match_data()`: frees the match data and the JIT stacks of the thread (also safe during a search).
 - `split(text, max_splits, split_options, match_options)` with `split_options_bits::KeepGroups` and `SkipEmpty`.
 - `deserialize` and `get_serialized_patterns_count` take a `std::span<const uint8_t>` since C++20.

@@ -254,12 +254,12 @@ namespace pcre2cpp {
 		 * @brief Returns empty offsets for the result of a match: the offsets of the result when only it refers to them
 		 * (a match in a loop does not allocate), new ones otherwise.
 		 */
-		[[nodiscard]] _offsets_ptr _take_offsets(match_result_type& result, const string_view_type text, const size_t offset,
-		  const uint32_t options) const {
+		[[nodiscard]] _offsets_ptr _take_offsets(match_result_type& result, const string_view_type text,
+		  const size_t offset) const {
 			_offsets_ptr offsets = result._offsets.use_count() == 1 && result._offsets->match_data == nullptr ?
 									 std::move(result._offsets) :
 									 std::make_shared<_offsets_type>();
-			offsets->reset(_pattern, text, offset, options);
+			offsets->reset(_pattern, text, offset);
 			return offsets;
 		}
 
@@ -271,8 +271,8 @@ namespace pcre2cpp {
 			const int match_code		  = _match(subject.text, offset, search_options, scratch.get());
 			_rethrow_callout_exception();
 				if (match_code >= 0) {
-					_offsets_ptr offsets = _take_offsets(result, subject.text, offset, search_options);
-					offsets->append(scratch.get());
+					_offsets_ptr offsets = _take_offsets(result, subject.text, offset);
+					offsets->append(scratch.get(), offset, search_options);
 					result = match_result_type(std::move(offsets), 0);
 				}
 			return match_code;
@@ -304,26 +304,11 @@ namespace pcre2cpp {
 		 */
 		[[nodiscard]] std::optional<std::pair<size_t, uint32_t>> _search_again(const match_result_type& match,
 		  _match_data_type* const match_data) const {
-			const _offsets_type& block = *match._offsets;
-			std::optional<std::pair<size_t, uint32_t>> search;
-				if (block.match_data != nullptr) {
-						// the live match of a range: one search
-						if (_match(block.text, block.live_offset, block.live_options, match_data) >= 0) {
-							search.emplace(block.live_offset, block.live_options);
-						}
-					_rethrow_callout_exception();
-				}
-				else {
-					// a copied match: the searches of match_all up to it
-					size_t left = match._index + 1;
-					_search_all(block.text, block.search_offset, block.options, match_data,
-					  [&](const size_t offset, const uint32_t options) -> bool {
-						  if (--left != 0) { return true; }
-					  search.emplace(offset, options);
-					  return false;
-					  });
-				}
-				if (!search.has_value()) { return std::nullopt; }
+			const _offsets_type& block				 = *match._offsets;
+			const std::pair<size_t, uint32_t> search = block.get_search(match._index);
+			const int match_code					 = _match(block.text, search.first, search.second, match_data);
+			_rethrow_callout_exception();
+				if (match_code < 0) { return std::nullopt; }
 			const size_t* const ovector = _pcre2_data_t::get_ovector_ptr(match_data);
 			const size_t* const offsets = block.get(match._index);
 				if (ovector[0] != offsets[0] || ovector[1] != offsets[1]) { return std::nullopt; }
@@ -544,15 +529,11 @@ namespace pcre2cpp {
 				if (_pattern == nullptr) { return 0; }
 			const auto& source = _pattern->get_source();
 				if (!source.has_value()) { return std::hash<const void*>()(_pattern.get()); }
-			size_t hash		   = std::hash<string_view_type>()(source->text);
-			const auto combine = [&hash](const size_t value) -> void {
-				// boost::hash_combine
-				hash ^= value + 0x9E37'79B9u + (hash << 6u) + (hash >> 2u);
-			};
-			combine(source->options);
-			combine(source->extra_options);
-			combine((static_cast<size_t>(source->newline) << 8u) | source->bsr);
-			combine(std::hash<const void*>()(source->tables));
+			size_t hash = std::hash<string_view_type>()(source->text);
+			utils::hash_combine(hash, source->options);
+			utils::hash_combine(hash, source->extra_options);
+			utils::hash_combine(hash, (static_cast<size_t>(source->newline) << 8u) | source->bsr);
+			utils::hash_combine(hash, std::hash<const void*>()(source->tables));
 			return hash;
 		}
 
@@ -824,9 +805,7 @@ namespace pcre2cpp {
 		  const match_options opts = match_options_bits::None) const {
 				if (match(text, result, offset, opts | match_options_bits::Anchored)) { return true; }
 				if (result.get_error_code() == match_error_codes::NoMatch) {
-					result =
-					  match_result_type(_take_offsets(result, text.text, offset, opts.value() | text.options | PCRE2_ANCHORED),
-						match_result_type::NoIndex);
+					result = match_result_type(_take_offsets(result, text.text, offset), match_result_type::NoIndex);
 				}
 			return false;
 		}
@@ -850,10 +829,10 @@ namespace pcre2cpp {
 			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
 			_match_data_type* const match_data = scratch.get();
 			auto offsets					   = std::make_shared<_offsets_type>();
-			offsets->reset(_pattern, text.text, offset, opts.value() | text.options);
+			offsets->reset(_pattern, text.text, offset);
 			_search_all(text.text, offset, opts.value() | text.options, match_data,
-			  [&](size_t /*offset*/, uint32_t /*options*/) -> bool {
-				  offsets->append(match_data);
+			  [&](const size_t search_offset, const uint32_t search_options) -> bool {
+				  offsets->append(match_data, search_offset, search_options);
 				  return true;
 			  });
 
@@ -1085,9 +1064,9 @@ namespace pcre2cpp {
 		 * substitute_options_bits::Matched of the C API: the text, the offset and the match options are the ones of the
 		 * search of the match.
 		 * @details PCRE2 needs the match in its match data (which a global substitution overwrites), so the match is
-		 * searched again with the same offset and options into the match data of the thread: one search for a result of
-		 * match, match_at and matches, the searches of match_all up to the match for its results. The match has to be of
-		 * the same pattern (see operator==), otherwise the result has match_error_codes::DiffSubsPattern.
+		 * searched again with the same offset and options into the match data of the thread (one search, every result
+		 * keeps them). The match has to be of the same pattern (see operator==), otherwise the result has
+		 * match_error_codes::DiffSubsPattern.
 		 * @param match result of a match (its text has to exist)
 		 * @param replacement replacement
 		 * @param sopts substitute options (substitute_options_bits::Matched is added)

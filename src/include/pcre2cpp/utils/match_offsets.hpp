@@ -25,6 +25,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <utility>
 #include <vector>
 
 /**
@@ -151,8 +152,8 @@ namespace pcre2cpp::utils {
 	/**
 	 * @brief Matches of one text: the results of basic_regex::match, match_all and matches refer to it.
 	 * @details Copied matches (match, match_all): every match has 2 offsets for every pair (the whole match and the
-	 * groups) and the start character (pcre2_get_startchar); the marks (pcre2_get_mark) are kept only when a match has a
-	 * mark. A live match (matches): the one match is read from the own match data, nothing is copied.
+	 * groups), the start character (pcre2_get_startchar) and the offset and the options of its search (substitute with a
+	 * match searches it again); the marks (pcre2_get_mark) are kept only when a match has a mark. A live match (matches): the one match is read from the own match data, nothing is copied.
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -172,21 +173,20 @@ namespace pcre2cpp::utils {
 		string_view_type text;
 		/// @brief Search offset.
 		size_t search_offset  = 0;
-		/// @brief Match options of the search (of the first match).
-		uint32_t options	  = 0;
 		/// @brief Offset of the search of the live match.
 		size_t live_offset	  = 0;
 		/// @brief Match options of the search of the live match.
 		uint32_t live_options = 0;
 		/// @brief Pairs of offsets of a match (the whole match and the groups).
 		size_t pairs		  = 1;
-		/// @brief Offsets of the copied matches (stride() values for every match).
+		/// @brief Offsets of the copied matches (stride() values for every match: the pairs, the start character, the
+		/// offset and the options of the search).
 		std::vector<size_t> offsets;
 		/// @brief Marks of the copied matches (empty when no match has a mark).
 		std::vector<const uchar_type*> marks;
 
 		/// @brief Returns the number of values of one copied match.
-		[[nodiscard]] size_t stride() const noexcept { return (2 * pairs) + 1; }
+		[[nodiscard]] size_t stride() const noexcept { return (2 * pairs) + 3; }
 
 		/// @brief Returns the number of matches.
 		[[nodiscard]] size_t size() const noexcept { return match_data != nullptr ? 1 : offsets.size() / stride(); }
@@ -201,16 +201,22 @@ namespace pcre2cpp::utils {
 			return match_data != nullptr ? pcre2_data<Utf>::get_startchar(match_data.get()) : get(idx)[2 * pairs];
 		}
 
+		/// @brief Returns the offset and the options of the search of a match.
+		[[nodiscard]] std::pair<size_t, uint32_t> get_search(const size_t idx) const noexcept {
+				if (match_data != nullptr) { return { live_offset, live_options }; }
+			const size_t* const values = get(idx) + (2 * pairs);
+			return { values[1], static_cast<uint32_t>(values[2]) };
+		}
+
 		/// @brief Returns the mark of a match (nullptr without mark).
 		[[nodiscard]] const uchar_type* get_mark(const size_t idx) const noexcept {
 				if (match_data != nullptr) { return pcre2_data<Utf>::get_mark(match_data.get()); }
 			return idx < marks.size() ? marks[idx] : nullptr;
 		}
 
-		/// @brief Removes all copied matches and sets the pattern, the text, the search offset and the match options.
+		/// @brief Removes all copied matches and sets the pattern, the text and the search offset.
 		void reset(std::shared_ptr<const basic_pattern_data<Utf>> new_pattern, const string_view_type new_text,
-		  const size_t new_search_offset, const uint32_t new_options) noexcept {
-			options		  = new_options;
+		  const size_t new_search_offset) noexcept {
 			pairs		  = new_pattern->get_pairs();
 			pattern		  = std::move(new_pattern);
 			text		  = new_text;
@@ -232,12 +238,16 @@ namespace pcre2cpp::utils {
 		/**
 		 * @brief Copies the match of match data.
 		 * @param data match data after a successful match
+		 * @param offset offset of the search
+		 * @param search_options match options of the search
 		 */
-		void append(typename pcre2_data<Utf>::match_data_type* const data) {
+		void append(typename pcre2_data<Utf>::match_data_type* const data, const size_t offset, const uint32_t search_options) {
 			const size_t idx		   = size();
 			const size_t* const vector = pcre2_data<Utf>::get_ovector_ptr(data);
 			offsets.insert(offsets.end(), vector, vector + (2 * pairs));
 			offsets.push_back(pcre2_data<Utf>::get_startchar(data));
+			offsets.push_back(offset);
+			offsets.push_back(search_options);
 				if (const uchar_type* const mark = pcre2_data<Utf>::get_mark(data)) {
 					marks.resize(idx, nullptr);
 					marks.push_back(mark);

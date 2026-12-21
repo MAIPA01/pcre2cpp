@@ -217,7 +217,7 @@ namespace pcre2cpp {
 
 				if (block == nullptr || _current._offsets.use_count() != 1) {
 					auto offsets = std::make_shared<_offsets_type>();
-					offsets->reset(_regex->_pattern, _text, _search_offset, _options);
+					offsets->reset(_regex->_pattern, _text, _search_offset);
 						if (!offsets->make_live()) {
 							_finish(match_error_codes::NoMemory);
 							return;

@@ -156,8 +156,8 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   string is refused at compile time).
 - `utf_safe_string_view`: the UTF of a text is checked once by PCRE2, the searches do not check it again.
 - Comparisons: `regex == regex` (the text of the pattern and the settings which decide the matches, `get_pattern()`,
-  `std::hash`), `result == result` (the same match of the same text), `result == match_error_codes::NoMatch` and
-  `result == "text"`.
+  `std::hash`), `result == result` (the same match of the same text, also `std::hash`), `result == match_error_codes::NoMatch`
+  and `result == "text"`.
 - `substitute(match, replacement)`: replaces a match found before (like `PCRE2_SUBSTITUTE_MATCHED` of the C API).
 - `substitute`: the first or every match replaced (`$1`, `${name}`, extended replacements with case forcing),
   `basic_substitute_result` with the new text and the number of replacements.
@@ -314,8 +314,8 @@ sources.match("src/a/main.cpp"); // true
 `pcre2cpp-benchmarks` (`-DPCRE2CPP_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release`) compares pcre2cpp with the C API
 of PCRE2 (the cost of the wrapper) and with `std::regex`: compiling, matching (also with JIT and DFA), matching with all
 groups, all matches of a text, all matches of a long text (`match_all` with and without reading the values, the lazy
-range `matches`, with and without JIT), substitution and copying a regex. With JIT `matches` is as fast as a loop of
-the C API. CI runs them on every change (artifact `benchmarks`), compare locally for
+range `matches`, with and without JIT), `split`, `replace`, substitution and copying a regex. With JIT `matches`,
+`split` and `replace` are as fast as the same loops of the C API. CI runs them on every change (artifact `benchmarks`), compare locally for
 real numbers:
 
 ```shell

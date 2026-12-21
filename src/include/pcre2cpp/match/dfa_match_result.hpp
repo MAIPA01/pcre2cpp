@@ -26,6 +26,7 @@
 #include <pcre2cpp/utils/result_comparisons.hpp>
 
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -148,6 +149,19 @@ namespace pcre2cpp {
 		/// @brief Returns true when the result has at least one match.
 		[[nodiscard]] bool has_value() const noexcept { return _value_data() != nullptr; }
 
+		/**
+		 * @brief Returns the hash of the result (equal results have equal hashes, see operator==): the error code, the
+		 * position in the text and the sizes of the matches.
+		 */
+		[[nodiscard]] size_t get_hash() const noexcept {
+			size_t hash = std::hash<int>()(static_cast<int>(get_error_code()));
+				if (!has_value()) { return hash; }
+			const _value_result_data& data = *_value_data();
+			utils::hash_combine(hash, std::hash<const void*>()(data.value.data()));
+				for (const size_t size : data.sizes) { utils::hash_combine(hash, size); }
+			return hash;
+		}
+
 		/// @brief Returns the search offset (BadOffset without value).
 		[[nodiscard]] size_t get_search_offset() const noexcept {
 			const _value_result_data* const data = _value_data();
@@ -231,6 +245,15 @@ namespace pcre2cpp {
 	/// @brief basic_dfa_match_result for the default UTF type.
 	using dfa_match_result = basic_dfa_match_result<DefaultUtfType>;
 } // namespace pcre2cpp
+
+/// @brief Hash of a DFA match result (equal results have equal hashes), e.g. for std::unordered_set of results.
+template<pcre2cpp::utf_type Utf>
+struct std::hash<pcre2cpp::basic_dfa_match_result<Utf>> {
+	/// @brief Returns the hash of the result.
+	[[nodiscard]] size_t operator()(const pcre2cpp::basic_dfa_match_result<Utf>& result) const noexcept {
+		return result.get_hash();
+	}
+};
 
 /// @}
 #endif // _PCRE2CPP_DFA_MATCH_RESULT_HPP_
