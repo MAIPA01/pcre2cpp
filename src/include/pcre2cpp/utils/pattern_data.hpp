@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 #if _PCRE2CPP_HAS_TRY_CATCH
@@ -56,6 +57,8 @@ namespace pcre2cpp::utils {
 		using code_type				 = typename pcre2_data_type::code_type;
 		/// @brief String view of the UTF type.
 		using string_view_type		 = typename pcre2_data_type::string_view_type;
+		/// @brief String type.
+		using string_type			 = typename pcre2_data_type::string_type;
 		/// @brief Name of a named group to its index minus one.
 		using named_sub_values_table = typename pcre2_data_type::named_sub_values_table;
 
@@ -69,6 +72,36 @@ namespace pcre2cpp::utils {
 		// the allocator and the tables are declared before the code: they are destroyed after it
 		/// @brief Allocator of the code (kept alive while the code exists).
 		general_context _general_context;
+
+	public:
+		/// @brief Text of a pattern with the settings which decide its matches (compared by basic_regex::operator==).
+		struct source_type {
+			/// @brief Text of the pattern.
+			string_type text;
+			/// @brief Compile options.
+			uint32_t options	   = 0;
+			/// @brief Extra compile options of the compile context.
+			uint32_t extra_options = 0;
+			/// @brief Newline of the compile context (0: the default of PCRE2).
+			uint32_t newline	   = 0;
+			/// @brief \\R of the compile context (0: the default of PCRE2).
+			uint32_t bsr		   = 0;
+			/// @brief Character tables (nullptr: the tables of PCRE2).
+			const uint8_t* tables  = nullptr;
+
+			/// @brief Returns true for the same text and settings.
+			[[nodiscard]] bool operator==(const source_type& other) const noexcept {
+				return text == other.text && options == other.options && extra_options == other.extra_options &&
+					   newline == other.newline && bsr == other.bsr && tables == other.tables;
+			}
+
+			/// @brief Returns true for a different text or different settings.
+			[[nodiscard]] bool operator!=(const source_type& other) const noexcept { return !(*this == other); }
+		};
+
+	private:
+		/// @brief Text and settings of the pattern (std::nullopt for a deserialized pattern).
+		std::optional<source_type> _source;
 		/// @brief Character tables used by the code (kept alive while the code exists).
 		character_tables _character_tables;
 		/// @brief Compiled code (nullptr when the pattern has an error).
@@ -229,10 +262,17 @@ namespace pcre2cpp::utils {
 
 			_recursion_guard_data guard_data;
 			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context;
+			_source.emplace();
+			_source->text	 = string_type(pattern);
+			_source->options = options;
 				if (settings != nullptr) {
-					_general_context  = settings->get_general_context();
-					_character_tables = settings->get_character_tables();
-					context			  = _create_compile_context(*settings, guard_data);
+					_general_context	   = settings->get_general_context();
+					_character_tables	   = settings->get_character_tables();
+					_source->extra_options = settings->get_extra_options().value();
+					_source->newline	   = settings->get_newline() ? static_cast<uint32_t>(*settings->get_newline()) : 0u;
+					_source->bsr		   = settings->get_bsr() ? static_cast<uint32_t>(*settings->get_bsr()) : 0u;
+					_source->tables		   = _character_tables.is_default() ? nullptr : _character_tables.data();
+					context				   = _create_compile_context(*settings, guard_data);
 						if (context == nullptr) {
 							_error_code = PCRE2_ERROR_HEAP_FAILED;
 							return;
@@ -255,9 +295,12 @@ namespace pcre2cpp::utils {
 		 * @param code compiled code of PCRE2 (owned by this object, nullptr is an invalid pattern with PCRE2_ERROR_NULL)
 		 * @param context allocator of the code
 		 * @param tables character tables used by the code
+		 * @param source text and settings of the pattern (std::nullopt for a deserialized pattern)
 		 */
-		basic_pattern_data(code_type* const code, general_context context, character_tables tables)
-			: _general_context(std::move(context)), _character_tables(std::move(tables)), _code(code) {
+		basic_pattern_data(code_type* const code, general_context context, character_tables tables,
+		  std::optional<source_type> source = std::nullopt)
+			: _general_context(std::move(context)), _source(std::move(source)), _character_tables(std::move(tables)),
+			  _code(code) {
 				if (_code == nullptr) {
 					_error_code = PCRE2_ERROR_NULL;
 					return;
@@ -273,6 +316,9 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns true when the pattern was compiled.
 		[[nodiscard]] bool is_valid() const noexcept { return _code != nullptr; }
+
+		/// @brief Returns the text and the settings of the pattern (std::nullopt for a deserialized pattern).
+		[[nodiscard]] const std::optional<source_type>& get_source() const noexcept { return _source; }
 
 		/// @brief Returns the compiled code (nullptr when the pattern has an error).
 		[[nodiscard]] const code_type* get_code() const noexcept { return _code.get(); }

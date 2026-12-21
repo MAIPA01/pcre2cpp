@@ -119,6 +119,15 @@ major version was increased (the installed package is compatible only with the s
   `std::pmr::polymorphic_allocator`, `allocator::of<std::allocator<char>>()` for a stateless one), the concept
   `standard_allocator` since C++20.
 - `basic_match_result::get_sub_result_index(name)`.
+- `basic_regex::get_pattern()`, `operator==` (the text of the pattern, the compile options and the settings of the
+  compile context which decide the matches; deserialized patterns are equal only to their copies), `get_hash()` and
+  `std::hash<basic_regex>`.
+- Comparisons of `basic_match_result` and `basic_dfa_match_result`: with a result (the same match of the same text or
+  the same error), with a `match_error_codes` and with a text (the value of the match).
+- `basic_regex::substitute(match, replacement, options)`: replaces a match found before (like
+  `PCRE2_SUBSTITUTE_MATCHED`): the match is searched again with the offset and the options of its search.
+- `release_thread_match_data()`: frees the match data and the JIT stacks of the thread (also safe during a search).
+- `split(text, max_splits, split_options, match_options)` with `split_options_bits::KeepGroups` and `SkipEmpty`.
 - `deserialize` and `get_serialized_patterns_count` take a `std::span<const uint8_t>` since C++20.
 - `_PCRE2CPP_ENABLE_IF_TEMPLATE`, `_PCRE2CPP_CONSTEXPR20` and `_PCRE2CPP_CONSTEXPR23`: constraints are requires
   clauses since C++20 and `std::enable_if` in C++17 (like mstd).
@@ -142,7 +151,9 @@ major version was increased (the installed package is compatible only with the s
   checks the UTF of the text only once and does not change the vector when a callout throws an exception.
 - A search without a result (`match(text)`, `match_all`, `substitute`) uses the match data of the thread (with the
   allocator of PCRE2), so it does not allocate and one regex can be used by many threads at the same time; exceptions
-  of callouts are kept per thread.
+  of callouts are kept per thread. A JIT stack of a match context is created for every thread (and for every depth of
+  nested searches in callouts) with `pcre2_jit_stack_assign` and a function, so a match context with a JIT stack can
+  be used by many threads too.
 
 ### Fixed
 

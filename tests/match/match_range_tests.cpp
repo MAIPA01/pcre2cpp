@@ -152,6 +152,19 @@ namespace pcre2cpp::test {
 		const typename TestFixture::regex_type empty_matches(TestFixture::s("x*"));
 		EXPECT_EQ(TestFixture::parts(empty_matches.split(TestFixture::t("abc"))), TestFixture::list("", "a", "b", "c", ""));
 
+		// a limit of splits, the groups of the separators and skipped empty parts
+		EXPECT_EQ(TestFixture::parts(comma.split(TestFixture::t("a, b, c"), 1)), TestFixture::list("a", "b, c"));
+		EXPECT_EQ(TestFixture::parts(comma.split(TestFixture::t("a,,b"), 0, split_options_bits::SkipEmpty)),
+		  TestFixture::list("a", "b"));
+		const typename TestFixture::regex_type operators(TestFixture::s("([+*])|(-)"));
+		EXPECT_EQ(TestFixture::parts(operators.split(TestFixture::t("1+2-3"), 0, split_options_bits::KeepGroups)),
+		  TestFixture::list("1", "+", "", "2", "", "-", "3"));
+		EXPECT_EQ(TestFixture::parts(operators.split(TestFixture::t("+1-"), 1,
+					split_options_bits::KeepGroups | split_options_bits::SkipEmpty)),
+		  TestFixture::list("+", "1-"));
+		const typename TestFixture::regex_type spaces(TestFixture::s(" "));
+		EXPECT_TRUE(TestFixture::parts(spaces.split(TestFixture::t("  "), 0, split_options_bits::SkipEmpty)).empty());
+
 		auto range = comma.split(TestFixture::t("a"));
 		auto part  = range.begin();
 		EXPECT_EQ(*part, TestFixture::s("a"));

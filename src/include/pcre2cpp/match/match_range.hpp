@@ -20,6 +20,7 @@
 #include <pcre2cpp/config.hpp>
 
 #include <pcre2cpp/match/match_error_codes.hpp>
+#include <pcre2cpp/match/match_options.hpp>
 #include <pcre2cpp/match/match_result.hpp>
 #include <pcre2cpp/regex/regex.hpp>
 #include <pcre2cpp/types.hpp>
@@ -216,7 +217,7 @@ namespace pcre2cpp {
 
 				if (block == nullptr || _current._offsets.use_count() != 1) {
 					auto offsets = std::make_shared<_offsets_type>();
-					offsets->reset(_regex->_pattern, _text, _search_offset);
+					offsets->reset(_regex->_pattern, _text, _search_offset, _options);
 						if (!offsets->make_live()) {
 							_finish(match_error_codes::NoMemory);
 							return;
@@ -225,7 +226,9 @@ namespace pcre2cpp {
 					_current = match_result_type(std::move(offsets), 0);
 				}
 
-			const int match_code = _regex->_match(_text, _offset, _options | _next_options, block->match_data.get());
+			block->live_offset	 = _offset;
+			block->live_options	 = _options | _next_options;
+			const int match_code = _regex->_match(_text, _offset, block->live_options, block->match_data.get());
 				if (match_code < 0) {
 					_finish(match_code == PCRE2_ERROR_NOMATCH ? match_error_codes::None :
 																static_cast<match_error_codes>(match_code));
@@ -257,8 +260,9 @@ namespace pcre2cpp {
 
 	/**
 	 * @brief Lazy range of the parts of a text between the matches (basic_regex::split), like re.split of Python.
-	 * @details A match at the start or at the end gives an empty part, an empty match splits too. The regex and the text
-	 * have to outlive the range.
+	 * @details A match at the start or at the end gives an empty part, an empty match splits too. With a maximum number
+	 * of splits the rest of the text is the last part, split_options_bits::KeepGroups adds the groups of the separators
+	 * and split_options_bits::SkipEmpty skips the empty parts. The regex and the text have to outlive the range.
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -279,22 +283,40 @@ namespace pcre2cpp {
 		basic_match_range<Utf> _matches;
 		/// @brief Current match.
 		typename basic_match_range<Utf>::iterator _match;
+		/// @brief Maximum number of splits (0: no limit).
+		size_t _max_splits = 0;
+		/// @brief Number of the separators used.
+		size_t _splits	   = 0;
 		/// @brief Offset of the next part.
-		size_t _position = 0;
+		size_t _position   = 0;
+		/// @brief Index of the next group of the current separator (KeepGroups).
+		size_t _group	   = 0;
+		/// @brief Split options.
+		uint32_t _options  = 0;
 		/// @brief True after the first part.
-		bool _started	 = false;
+		bool _started	   = false;
+		/// @brief True while the groups of the current separator are the parts.
+		bool _in_groups	   = false;
 		/// @brief True when the last part is the current one.
-		bool _last		 = false;
+		bool _last		   = false;
 		/// @brief True at the end.
-		bool _done		 = false;
+		bool _done		   = false;
 		/// @brief Current part.
 		string_view_type _current;
 
 		/// @brief Range of the parts between the matches.
-		explicit basic_split_range(basic_match_range<Utf> matches) noexcept : _matches(std::move(matches)) {}
+		basic_split_range(basic_match_range<Utf> matches, const size_t max_splits, const split_options options) noexcept
+			: _matches(std::move(matches)), _max_splits(max_splits), _options(options.value()) {}
 
-		/// @brief Moves to the next part.
-		void _advance() {
+		/// @brief Moves to the next separator.
+		void _next_separator() {
+			_in_groups = false;
+			++_splits;
+			++_match;
+		}
+
+		/// @brief Moves to the next part (also an empty one).
+		void _step() {
 				if (_last) {
 					_done = true;
 					return;
@@ -308,8 +330,15 @@ namespace pcre2cpp {
 							return;
 						}
 				}
+				if (_in_groups) {
+						if (_group < _match->get_sub_results_count()) {
+							_current = _match->get_sub_result_value(_group++);
+							return;
+						}
+					_next_separator();
+				}
 			const string_view_type text = _matches._text;
-				if (_match == _matches.end()) {
+				if (_match == _matches.end() || (_max_splits != 0 && _splits == _max_splits)) {
 					_current = text.substr(_position);
 					_last	 = true;
 					return;
@@ -317,7 +346,17 @@ namespace pcre2cpp {
 			const size_t start = _match->get_result_global_offset();
 			_current		   = text.substr(_position, start - _position);
 			_position		   = start + _match->get_result_size();
-			++_match;
+				if ((_options & static_cast<uint32_t>(split_options_bits::KeepGroups)) != 0) {
+					_in_groups = true;
+					_group	   = 0;
+				}
+				else { _next_separator(); }
+		}
+
+		/// @brief Moves to the next part (SkipEmpty skips the empty ones).
+		void _advance() {
+			const bool skip_empty = (_options & static_cast<uint32_t>(split_options_bits::SkipEmpty)) != 0;
+				do { _step(); } while (skip_empty && !_done && _current.empty());
 		}
 
 	public:

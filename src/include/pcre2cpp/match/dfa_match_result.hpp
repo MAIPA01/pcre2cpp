@@ -23,6 +23,7 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/result_comparisons.hpp>
 
 #include <cstddef>
 #include <limits>
@@ -49,7 +50,8 @@ namespace pcre2cpp {
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
-	class basic_dfa_match_result {
+	class basic_dfa_match_result
+		: public utils::result_comparisons<basic_dfa_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
 		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
@@ -61,6 +63,7 @@ namespace pcre2cpp {
 
 	private:
 		friend class basic_regex<Utf>;
+		friend struct utils::result_comparisons<basic_dfa_match_result, typename utils::pcre2_data<Utf>::string_view_type>;
 
 #if _PCRE2CPP_HAS_EXCEPTIONS
 		using _match_result_exception = basic_match_result_exception<Utf>;
@@ -89,6 +92,15 @@ namespace pcre2cpp {
 			: _data(_value_result_data { search_offset, relative_offset, value, std::move(sizes) }) {}
 
 		/// @brief Returns the data of a result with value or nullptr.
+		/// @brief Returns true for the same matches of the same text (a view of the same text) or the same error.
+		[[nodiscard]] static bool _equals(const basic_dfa_match_result& left, const basic_dfa_match_result& right) noexcept {
+				if (left.get_error_code() != right.get_error_code() || left.has_value() != right.has_value()) { return false; }
+				if (!left.has_value()) { return true; }
+			const _value_result_data& left_data	 = *left._value_data();
+			const _value_result_data& right_data = *right._value_data();
+			return left_data.value.data() == right_data.value.data() && left_data.sizes == right_data.sizes;
+		}
+
 		[[nodiscard]] const _value_result_data* _value_data() const noexcept {
 			const auto* const data = std::get_if<_value_result_data>(&_data);
 			return data != nullptr && !data->sizes.empty() ? data : nullptr;

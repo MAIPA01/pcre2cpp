@@ -104,6 +104,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 			require(match.get_result_value() == results[idx].get_result_value());
 			require(match.get_start_char_global_offset() == results[idx].get_start_char_global_offset());
 			require(match.get_mark() == results[idx].get_mark());
+			require(match == results[idx]);
 			++idx;
 		}
 	require(idx == results.size());
@@ -116,6 +117,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 			const std::string with_function = expression.replace(subject,
 			  [](const pcre2cpp::match_result& match) { return "<" + std::string(match.get_result_value()) + ">"; });
 			require(with_function == replaced.get_result_value());
+			// substitute with the first match found before gives the same text
+				if (!results.empty()) {
+					const pcre2cpp::substitute_result matched =
+					  expression.substitute(results.front(), "<$0>", pcre2cpp::substitute_options_bits::Global);
+					require(matched.has_error() || matched.get_result_value() == replaced.get_result_value());
+				}
 		}
 
 	// split: the parts and the matches give the text back

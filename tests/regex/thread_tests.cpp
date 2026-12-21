@@ -64,4 +64,46 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_sub_result_value(0), TestFixture::s("7")) << "the nested match has its own match data";
 		EXPECT_EQ(nested, 1u);
 	}
+
+	TYPED_TEST(thread_tests, jit_stacks_of_the_threads) {
+		typename TestFixture::regex_type expression(TestFixture::s("(a|b)*c"));
+		static_cast<void>(expression.jit_compile());
+		basic_match_context<TestFixture::Utf> context;
+		context.set_jit_stack(32 * 1024, 512 * 1024);
+		expression.set_match_context(context);
+		const auto subject = TestFixture::s(std::string(2000, 'a') + "c");
+		std::atomic<size_t> failures { 0 };
+		std::vector<std::thread> threads;
+			for (size_t thread = 0; thread != 4; ++thread) {
+				threads.emplace_back([&]() -> void {
+					for (size_t i = 0; i != 50; ++i) {
+							if (!expression.match(subject)) { ++failures; }
+					}
+				release_thread_match_data();
+				});
+			}
+			for (std::thread& thread : threads) { thread.join(); }
+		EXPECT_EQ(failures.load(), 0u);
+	}
+
+	TYPED_TEST(thread_tests, release_during_a_search) {
+		typename TestFixture::regex_type expression(TestFixture::s("(\\d)(?C1)"));
+		static_cast<void>(expression.jit_compile());
+		basic_match_context<TestFixture::Utf> context;
+		context.set_jit_stack(32 * 1024, 64 * 1024).set_callout([&](const auto&) -> int {
+			// a nested search with the same JIT stack settings, then a release in the middle of the search
+			const typename TestFixture::regex_type inner(TestFixture::s("x"));
+			const bool found = inner.match(TestFixture::s("x"));
+			release_thread_match_data();
+			return found ? 0 : 1;
+		});
+		expression.set_match_context(context);
+		typename TestFixture::result_type result;
+		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("a7"), result));
+		EXPECT_EQ(result.get_sub_result_value(0), TestFixture::s("7")) << "the match data was kept until the end";
+		EXPECT_EQ(TestFixture::regex_type::get_thread_heap_frames_size(), 0u) << "freed after the search";
+		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("5")));
+		release_thread_match_data();
+		release_thread_match_data();
+	}
 } // namespace pcre2cpp::test

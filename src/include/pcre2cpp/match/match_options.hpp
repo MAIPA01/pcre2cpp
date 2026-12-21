@@ -101,7 +101,7 @@ namespace pcre2cpp {
 		PartialHard		   = PCRE2_PARTIAL_HARD,
 		/// @brief Return match_error_codes::Partial for a partial match if no full matches are found
 		PartialSoft		   = PCRE2_PARTIAL_SOFT,
-		/// @brief Continue a partial match with more text (the workspace of the previous dfa_match of the same regex)
+		/// @brief Continue a partial match with more text (the workspace of the previous dfa_match kept by the result)
 		Restart			   = PCRE2_DFA_RESTART,
 		/// @brief Stop at the first (shortest) match
 		Shortest		   = PCRE2_DFA_SHORTEST
@@ -118,6 +118,30 @@ namespace pcre2cpp {
 	 */
 	[[nodiscard]] constexpr dfa_match_options operator|(const dfa_match_options_bits opt0,
 	  const dfa_match_options_bits opt1) noexcept {
+		return mstd::operator|(opt0, opt1);
+	}
+
+	/// @brief Options of basic_regex::split.
+	enum class split_options_bits : uint8_t {
+		/// @brief No options set (default)
+		None	   = 0u,
+		/// @brief The groups of every separator are parts too, after the part before it (like re.split of Python); a
+		/// group without a value is an empty part
+		KeepGroups = 1u << 0u,
+		/// @brief Empty parts are skipped
+		SkipEmpty  = 1u << 1u
+	};
+
+	/// @brief Set of split options (mstd::flags of split_options_bits).
+	using split_options = mstd::flags<split_options_bits>;
+
+	/**
+	 * @brief Combines two split options.
+	 * @param opt0 first option
+	 * @param opt1 second option
+	 * @return set of both options
+	 */
+	[[nodiscard]] constexpr split_options operator|(const split_options_bits opt0, const split_options_bits opt1) noexcept {
 		return mstd::operator|(opt0, opt1);
 	}
 } // namespace pcre2cpp

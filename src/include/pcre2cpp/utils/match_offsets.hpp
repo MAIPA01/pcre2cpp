@@ -70,9 +70,11 @@ namespace pcre2cpp::utils {
 			/// @brief Match data (nullptr before the first call).
 			match_data_ptr<Utf> data;
 			/// @brief Pairs of offsets of the match data.
-			uint32_t pairs = 0;
+			uint32_t pairs		 = 0;
 			/// @brief True while a call uses the match data.
-			bool busy	   = false;
+			bool busy			 = false;
+			/// @brief The match data is freed when the call ends (release during a call).
+			bool release_pending = false;
 		};
 
 		/// @brief Returns the match data of this thread.
@@ -117,7 +119,21 @@ namespace pcre2cpp::utils {
 
 		/// @brief Gives the match data of the thread back.
 		~basic_match_scratch() noexcept {
-				if (_slot_ptr != nullptr) { _slot_ptr->busy = false; }
+				if (_slot_ptr == nullptr) { return; }
+			_slot_ptr->busy = false;
+				if (_slot_ptr->release_pending) { release(); }
+		}
+
+		/// @brief Frees the match data of this thread (after the call which uses it when it is called during the call).
+		static void release() noexcept {
+			_slot& slot = _thread_slot();
+				if (slot.busy) {
+					slot.release_pending = true;
+					return;
+				}
+			slot.release_pending = false;
+			slot.data.reset();
+			slot.pairs = 0;
 		}
 
 		/// @brief Returns the size of the heap memory of the interpreter in the match data of this thread.
@@ -155,9 +171,15 @@ namespace pcre2cpp::utils {
 		/// @brief Searched text.
 		string_view_type text;
 		/// @brief Search offset.
-		size_t search_offset = 0;
+		size_t search_offset  = 0;
+		/// @brief Match options of the search (of the first match).
+		uint32_t options	  = 0;
+		/// @brief Offset of the search of the live match.
+		size_t live_offset	  = 0;
+		/// @brief Match options of the search of the live match.
+		uint32_t live_options = 0;
 		/// @brief Pairs of offsets of a match (the whole match and the groups).
-		size_t pairs		 = 1;
+		size_t pairs		  = 1;
 		/// @brief Offsets of the copied matches (stride() values for every match).
 		std::vector<size_t> offsets;
 		/// @brief Marks of the copied matches (empty when no match has a mark).
@@ -185,9 +207,10 @@ namespace pcre2cpp::utils {
 			return idx < marks.size() ? marks[idx] : nullptr;
 		}
 
-		/// @brief Removes all copied matches and sets the pattern, the text and the search offset.
+		/// @brief Removes all copied matches and sets the pattern, the text, the search offset and the match options.
 		void reset(std::shared_ptr<const basic_pattern_data<Utf>> new_pattern, const string_view_type new_text,
-		  const size_t new_search_offset) noexcept {
+		  const size_t new_search_offset, const uint32_t new_options) noexcept {
+			options		  = new_options;
 			pairs		  = new_pattern->get_pairs();
 			pattern		  = std::move(new_pattern);
 			text		  = new_text;

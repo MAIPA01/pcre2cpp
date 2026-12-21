@@ -147,13 +147,18 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
 - `match` (anywhere after an offset), `match_at` (exactly at an offset, anchored), `match_all` (every match, like the
   `/g` modifier of Perl, also with empty matches and UTF characters), `matches` (a lazy range of every match, read
   without copies), `split` (a lazy range of the parts between the matches) and `replace` (every match replaced by the
-  text of a function). The ranges are `std::ranges::view`s since C++20.
+  text of a function). `split` can limit the number of splits, keep the groups of the separators and skip empty parts.
+  The ranges are `std::ranges::view`s since C++20.
 - `basic_match_result<Utf>`: matched value and groups by index and by name as views of the text (no copies), global /
   relative / in result offsets and sizes, mark and start character, error codes (`match_error_codes`) and their
   messages, `fmt::format("{:1} {:name:>6}", result)` for UTF-8. The results of one `match_all` share one block of
   offsets. A result outlives the regex which created it, the searched text has to outlive the result (a temporary
   string is refused at compile time).
 - `utf_safe_string_view`: the UTF of a text is checked once by PCRE2, the searches do not check it again.
+- Comparisons: `regex == regex` (the text of the pattern and the settings which decide the matches, `get_pattern()`,
+  `std::hash`), `result == result` (the same match of the same text), `result == match_error_codes::NoMatch` and
+  `result == "text"`.
+- `substitute(match, replacement)`: replaces a match found before (like `PCRE2_SUBSTITUTE_MATCHED` of the C API).
 - `substitute`: the first or every match replaced (`$1`, `${name}`, extended replacements with case forcing),
   `basic_substitute_result` with the new text and the number of replacements.
 - JIT: `jit_compile()` (much faster matching, `pcre2_jit_match` is used when it is safe), `is_jit_available()`, JIT stack
@@ -173,7 +178,9 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
 - `compile_options_bits`, `match_options_bits`, `dfa_match_options_bits`, `substitute_options_bits` and
   `jit_options_bits` combined with `operator|` (every option of PCRE2 10.50), `is_pattern_valid()`.
 - A regex has no state of matching: the compiled pattern is shared by the copies and one regex can be used by many
-  threads at the same time (a search without a result uses the match data of the thread, so it does not allocate).
+  threads at the same time (a search without a result uses the match data of the thread, so it does not allocate; a
+  JIT stack of a match context is created for every thread). `release_thread_match_data()` frees the memory which a
+  thread keeps for its next searches.
 - C++17, C++20 (concepts, `std::span`, `std::ranges`) and C++23, the newest standard of the compiler is used.
 
 ## Usage Examples
@@ -274,6 +281,8 @@ for (const pcre2cpp::match_result& match : pair.matches(text)) { // no copies, o
 
 const pcre2cpp::regex comma(",\\s*");
 for (std::string_view part : comma.split("x, y,,z")) {} // "x", "y", "", "z"
+comma.split("x, y,,z", 1);                                  // "x", "y,,z"
+comma.split("x, y,,z", 0, pcre2cpp::split_options_bits::SkipEmpty); // "x", "y", "z"
 
 pair.replace(text, [](const pcre2cpp::match_result& match) { return fmt::format("{:value}={:key}", match, match); });
 // "1=a 22=bb"

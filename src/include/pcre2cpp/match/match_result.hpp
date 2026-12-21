@@ -24,6 +24,7 @@
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/result_comparisons.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
 #if _PCRE2CPP_HAS_ASSERTS
 #include <pcre2cpp/utils/assert.hpp>
@@ -33,6 +34,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -113,7 +115,8 @@ namespace pcre2cpp {
 	 * fmt::format_error.
 	 */
 	template<utf_type Utf>
-	class basic_match_result {
+	class basic_match_result
+		: public utils::result_comparisons<basic_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
 		static constexpr size_t BadOffset								   = std::numeric_limits<size_t>::max();
@@ -133,6 +136,7 @@ namespace pcre2cpp {
 	private:
 		friend class basic_regex<Utf>;
 		friend class basic_match_range<Utf>;
+		friend struct utils::result_comparisons<basic_match_result, typename utils::pcre2_data<Utf>::string_view_type>;
 
 		using _offsets_type = utils::basic_match_offsets<Utf>;
 		using _offsets_ptr	= std::shared_ptr<_offsets_type>;
@@ -198,6 +202,21 @@ namespace pcre2cpp {
 			const size_t start = _sub_start(idx);
 			const size_t end   = _pair_offsets()[(2 * (idx + 1)) + 1];
 			return end < start ? 0 : end - start;
+		}
+
+		/// @brief Returns true for the same match of the same text (the same offsets of a view of the same text) or the same
+		/// error.
+		[[nodiscard]] static bool _equals(const basic_match_result& left, const basic_match_result& right) noexcept {
+				if (left._error_code != right._error_code || left.has_value() != right.has_value()) { return false; }
+				if (!left.has_value() || (left._offsets == right._offsets && left._index == right._index)) { return true; }
+			const string_view_type left_text  = left._text();
+			const string_view_type right_text = right._text();
+				if (left_text.data() != right_text.data() || left_text.size() != right_text.size() ||
+					left._offsets->pairs != right._offsets->pairs) {
+					return false;
+				}
+			const size_t* const offsets = left._pair_offsets();
+			return std::equal(offsets, offsets + (2 * left._offsets->pairs), right._pair_offsets());
 		}
 
 		/// @brief Returns the indexes of the groups with the name (empty for an unknown name or without a pattern).

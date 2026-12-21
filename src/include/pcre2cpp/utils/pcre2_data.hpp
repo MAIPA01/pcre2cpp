@@ -435,9 +435,10 @@ namespace pcre2cpp::utils {
 		/** @brief pcre2_jit_stack_free. */                                                                                      \
 		static void jit_stack_free(jit_stack_type* const stack) noexcept { pcre2_jit_stack_free_##WIDTH(stack); }                \
                                                                                                                                  \
-		/** @brief pcre2_jit_stack_assign. */                                                                                    \
-		static void jit_stack_assign(match_ctx_type* const context, jit_stack_type* const stack) noexcept {                      \
-			pcre2_jit_stack_assign_##WIDTH(context, nullptr, stack);                                                             \
+		/** @brief pcre2_jit_stack_assign with a function which returns the JIT stack of a match. */                             \
+		static void jit_stack_assign(match_ctx_type* const context, jit_stack_type* (*const callback)(void*),                    \
+		  void* const data) noexcept {                                                                                           \
+			pcre2_jit_stack_assign_##WIDTH(context, callback, data);                                                             \
 		}                                                                                                                        \
                                                                                                                                  \
 		/** @brief pcre2_serialize_encode. */                                                                                    \

@@ -136,6 +136,40 @@ namespace pcre2cpp::test {
 #endif
 	}
 
+	// substitute with a match: like substitute_options_bits::Matched of the C API
+	TYPED_TEST(substitute_tests, match_found_before) {
+		auto expression	   = TestFixture::make("(\\d+)");
+		const auto subject = text<TestFixture::Utf>("a1 b22 c333");
+		std::vector<typename TestFixture::regex_type::match_result_type> all;
+		ASSERT_TRUE(expression.match_all(subject, all));
+		EXPECT_EQ(expression.substitute(all[1], TestFixture::s("<$1>")).get_result_value(), TestFixture::s("a1 b<22> c333"));
+		const auto global = expression.substitute(all[1], TestFixture::s("<$1>"), substitute_options_bits::Global);
+		EXPECT_EQ(global.get_result_value(), TestFixture::s("a1 b<22> c<333>"));
+		EXPECT_EQ(global.get_substitutions_count(), 2u);
+			for (const auto& match : expression.matches(subject)) {
+					if (match == TestFixture::s("333")) {
+						EXPECT_EQ(expression.substitute(match, TestFixture::s("[$0]")).get_result_value(),
+						  TestFixture::s("a1 b22 c[333]"));
+					}
+			}
+		typename TestFixture::regex_type::match_result_type at;
+		ASSERT_TRUE(expression.match_at(subject, at, 1));
+		EXPECT_EQ(expression.substitute(at, TestFixture::s("#")).get_result_value(), TestFixture::s("a# b22 c333"));
+
+		// the same pattern after JIT compiling, another pattern, a result without a match
+		static_cast<void>(expression.jit_compile());
+		EXPECT_EQ(expression.substitute(all[0], TestFixture::s("#")).get_result_value(), TestFixture::s("a# b22 c333"));
+		EXPECT_EQ(TestFixture::make("\\d").substitute(all[0], TestFixture::s("#")).get_error_code(),
+		  match_error_codes::DiffSubsPattern);
+		typename TestFixture::regex_type::match_result_type failed;
+		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("x"), failed));
+		EXPECT_EQ(expression.substitute(failed, TestFixture::s("#")).get_error_code(), match_error_codes::NoMatch);
+		EXPECT_EQ(
+		  expression.substitute(typename TestFixture::regex_type::match_result_type(), TestFixture::s("#")).get_error_code(),
+		  match_error_codes::NoMatch
+		);
+	}
+
 	TYPED_TEST(substitute_tests, substitute_callout) {
 		auto expression = TestFixture::make("(\\d)(x)?");
 		std::vector<uint32_t> numbers;

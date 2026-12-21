@@ -32,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 #if _PCRE2CPP_HAS_TRY_CATCH
 #include <exception>
 #endif
@@ -80,8 +81,67 @@ namespace pcre2cpp::utils {
 		std::shared_ptr<const settings_type> _settings;
 		/// @brief PCRE2 match context (nullptr when it could not be allocated).
 		std::unique_ptr<_match_ctx_type, _context_deleter> _context;
-		/// @brief JIT stack (nullptr: the default stack of PCRE2).
-		std::unique_ptr<_jit_stack_type, _jit_stack_deleter> _jit_stack;
+		/// @brief True when the matches use the JIT stacks of the threads.
+		bool _uses_jit_stacks = false;
+
+		/// @brief JIT stacks of a thread: one for every size and depth of nested calls of PCRE2 (a callout can search with
+		/// the same context, and a JIT stack cannot be used by two matches at the same time).
+		struct _thread_jit_stacks {
+			/// @brief JIT stack of sizes and a depth.
+			struct entry {
+				/// @brief Start size.
+				size_t start_size = 0;
+				/// @brief Maximum size.
+				size_t max_size	  = 0;
+				/// @brief Depth of the calls.
+				size_t depth	  = 0;
+				/// @brief JIT stack.
+				std::unique_ptr<_jit_stack_type, _jit_stack_deleter> stack;
+			};
+
+			/// @brief JIT stacks of the thread.
+			std::vector<entry> stacks;
+			/// @brief Number of the running calls of PCRE2 with a match context in the thread.
+			size_t depth		 = 0;
+			/// @brief The stacks are freed when the last call ends (release_thread_jit_stacks during a call).
+			bool release_pending = false;
+		};
+
+		/// @brief Returns the JIT stacks of this thread.
+		[[nodiscard]] static _thread_jit_stacks& _thread_stacks() noexcept {
+			thread_local _thread_jit_stacks Stacks;
+			return Stacks;
+		}
+
+		/// @brief Returns the JIT stack of the current call in this thread (pcre2_jit_stack_assign), nullptr: the stack of
+		/// PCRE2 (32 KiB on the machine stack) when it cannot be allocated.
+		static _jit_stack_type* _jit_stack(void* const data) noexcept {
+			const auto& settings	   = *static_cast<const basic_match_context_data*>(data)->_settings;
+			const size_t start_size	   = settings.get_jit_stack_start_size();
+			const size_t max_size	   = settings.get_jit_stack_max_size();
+			_thread_jit_stacks& stacks = _thread_stacks();
+				for (const auto& entry : stacks.stacks) {
+						if (entry.start_size == start_size && entry.max_size == max_size && entry.depth == stacks.depth) {
+							return entry.stack.get();
+						}
+				}
+			// the allocator of PCRE2: the stacks live until the end of the thread, a custom allocator can end before it
+			std::unique_ptr<_jit_stack_type, _jit_stack_deleter> stack(_pcre2_data_t::jit_stack_create(start_size, max_size,
+			  nullptr));
+				if (stack == nullptr) { return nullptr; }
+			_jit_stack_type* const result = stack.get();
+#if _PCRE2CPP_HAS_TRY_CATCH
+				try {
+					stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) });
+				}
+				catch (...) {
+					return nullptr;
+				}
+#else
+			stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) });
+#endif
+			return result;
+		}
 
 		/// @brief State of the current call of PCRE2 in a thread (a regex can be used by many threads at the same time).
 		struct _call_state {
@@ -180,9 +240,8 @@ namespace pcre2cpp::utils {
 					_pcre2_data_t::set_substitute_case_callout(context, &_substitute_case_callout, this);
 				}
 				if (_settings->get_jit_stack_max_size() != 0) {
-					_jit_stack.reset(_pcre2_data_t::jit_stack_create(_settings->get_jit_stack_start_size(),
-					  _settings->get_jit_stack_max_size(), general));
-						if (_jit_stack != nullptr) { _pcre2_data_t::jit_stack_assign(context, _jit_stack.get()); }
+					_uses_jit_stacks = true;
+					_pcre2_data_t::jit_stack_assign(context, &_jit_stack, this);
 				}
 		}
 
@@ -198,8 +257,45 @@ namespace pcre2cpp::utils {
 		/// @brief Returns the settings.
 		[[nodiscard]] const std::shared_ptr<const settings_type>& get_settings() const noexcept { return _settings; }
 
-		/// @brief Returns true when a JIT stack was created.
-		[[nodiscard]] bool has_jit_stack() const noexcept { return _jit_stack != nullptr; }
+		/// @brief Returns true when the matches use the JIT stacks of the threads (a JIT stack was set).
+		[[nodiscard]] bool has_jit_stack() const noexcept { return _uses_jit_stacks; }
+
+		/// @brief A call of PCRE2 with the context in this thread (nested calls get other JIT stacks).
+		class call_guard {
+			/// @brief True when the call uses the JIT stacks.
+			bool _active;
+
+		public:
+			/// @brief Starts a call (active: the context has a JIT stack).
+			explicit call_guard(const bool active) noexcept : _active(active) {
+					if (_active) { ++_thread_stacks().depth; }
+			}
+
+			call_guard(const call_guard&)			 = delete;
+			call_guard(call_guard&&)				 = delete;
+			call_guard& operator=(const call_guard&) = delete;
+			call_guard& operator=(call_guard&&)		 = delete;
+
+			/// @brief Ends the call (frees the stacks of a pending release after the last call).
+			~call_guard() noexcept {
+					if (!_active) { return; }
+				_thread_jit_stacks& stacks = _thread_stacks();
+					if (--stacks.depth == 0 && stacks.release_pending) {
+						stacks.release_pending = false;
+						stacks.stacks.clear();
+					}
+			}
+		};
+
+		/// @brief Frees the JIT stacks of this thread (after the running calls when it is called during a call).
+		static void release_thread_jit_stacks() noexcept {
+			_thread_jit_stacks& stacks = _thread_stacks();
+				if (stacks.depth != 0) {
+					stacks.release_pending = true;
+					return;
+				}
+			stacks.stacks.clear();
+		}
 
 		/**
 		 * @brief Sets the length of the text of the next substitution (for the substitution callout).

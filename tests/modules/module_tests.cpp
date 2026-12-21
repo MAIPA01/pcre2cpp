@@ -101,4 +101,15 @@ TEST(module, ranges_text_and_format) {
 	EXPECT_TRUE(expression.match(safe, result));
 	EXPECT_EQ(fmt::format("{:n:>3}", result), "  1");
 	EXPECT_TRUE(pcre2cpp::standard_allocator<std::allocator<int>>);
+
+	EXPECT_EQ(expression, pcre2cpp::regex("(?<n>\\d+)"));
+	EXPECT_EQ(std::hash<pcre2cpp::regex>()(expression), expression.get_hash());
+	EXPECT_EQ(result, "1");
+	EXPECT_EQ(expression.substitute(result, "#").get_result_value(), "a# b22");
+	size_t parts_count = 0;
+		for (const std::string_view part : expression.split(text, 1, pcre2cpp::split_options_bits::KeepGroups)) {
+			parts_count += part.empty() ? 0 : 1;
+		}
+	EXPECT_EQ(parts_count, 3u);
+	pcre2cpp::release_thread_match_data();
 }
