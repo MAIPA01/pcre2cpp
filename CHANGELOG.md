@@ -171,6 +171,21 @@ major version was increased (the installed package is compatible only with the s
 - Names of groups are kept in two sorted vectors (views of the name table of PCRE2) and found by a binary search, not
   in an `unordered_map` of strings.
 - Hashes use `mstd::hash_combine`, `hash_append` and `hash_range`.
+- Less code without changing the API:
+  - the aliases of the UTF types (`u8regex`, `u16regex`, `u32regex`, `regex`, ...) are declared with one macro;
+  - `has_result()`, `get_error_message()` and `throw_error()` of the results (match, DFA, substitute, convert) come
+    from one base (`basic_convert_result` got `has_result()`);
+  - the groups of match results and of both callout blocks are read by one base (`basic_callout_block` got
+    `get_sub_results_count()`; a group of a substitute callout which starts before the match has no value, like in a
+    match result);
+  - the functions of a group take its index or its name (`basic_sub_result_id`: an index, a string, a string view or a
+    pointer), so every function has one version instead of two; with `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` they are
+    not `noexcept` (an unknown name throws);
+  - a temporary string is refused by the type of the text (`utils::basic_kept_subject`) instead of six deleted
+    functions;
+  - the exceptions inherit the constructors of `basic_pcre2cpp_exception` (a message, an error code, an error code with
+    its offset);
+  - `utils::for_each_utf` replaces the code repeated for UTF-8, UTF-16 and UTF-32.
 
 ### Fixed
 

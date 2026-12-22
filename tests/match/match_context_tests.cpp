@@ -145,6 +145,7 @@ namespace pcre2cpp::test {
 				if (block.get_callout_number() == 1) {
 					EXPECT_EQ(block.get_current_position(), 2u);
 					EXPECT_EQ(block.get_capture_top(), 2u);
+					EXPECT_EQ(block.get_sub_results_count(), 1u) << "the groups set before the callout";
 					EXPECT_EQ(block.get_capture_last(), 1u);
 					EXPECT_FALSE(block.has_sub_value(1));
 					EXPECT_EQ(block.get_sub_result_global_offset(1), TestFixture::block_type::BadOffset);

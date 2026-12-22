@@ -21,6 +21,8 @@
 
 #include <cstddef>
 #include <iterator>
+#include <limits>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -31,7 +33,7 @@
 /**
  * @defgroup pcre2cpp_utils_ranges ranges
  * @ingroup pcre2cpp_utils
- * @brief Bases of the lazy ranges and the view of the groups of a match (<pcre2cpp/utils/ranges.hpp>).
+ * @brief Bases of the lazy ranges, the groups of a match and their view (<pcre2cpp/utils/ranges.hpp>).
  * @{
  */
 
@@ -153,6 +155,116 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns the values of all groups in a vector.
 		[[nodiscard]] std::vector<Value> to_vector() const { return std::vector<Value>(begin(), end()); }
+	};
+
+	/**
+	 * @brief Groups of a match (base of a result type): read from the offsets of the match, the first pair is the match.
+	 * @details A group has a value when both of its offsets are set and it does not start before the match (when the
+	 * start of the match is set).
+	 * @tparam Result result type with _group_offsets() (the offsets of the pairs), _group_pairs() (the number of the
+	 * pairs, 0 without them) and _group_text() (the searched text); with an Id other than size_t also _sub_index(id) (the
+	 * index of a group, an assert or an exception for an unknown group) and get_sub_result_index(name) (BadOffset for an
+	 * unknown name)
+	 * @tparam StringView string view type of the result
+	 * @tparam Id group: an index (size_t) or a type with an index or a name (index, name and by_name)
+	 */
+	template<class Result, class StringView, class Id = size_t>
+	struct sub_results_access {
+	private:
+		friend Result;
+
+		/// @brief True when finding a group cannot throw (an index or asserts instead of exceptions).
+		static constexpr bool NoexceptIds = std::is_same_v<Id, size_t> || !_PCRE2CPP_HAS_EXCEPTIONS;
+
+		/// @brief Only the result type derives from it.
+		sub_results_access() noexcept	  = default;
+
+		/// @brief Returns the result.
+		[[nodiscard]] const Result& _self() const noexcept { return static_cast<const Result&>(*this); }
+
+		/// @brief Returns the index of the group (an assert or an exception for an unknown group).
+		[[nodiscard]] size_t _index(const Id& id) const noexcept(NoexceptIds) {
+				if constexpr (std::is_same_v<Id, size_t>) { return id; }
+				else { return _self()._sub_index(id); }
+		}
+
+		/// @brief Returns true when the group with the index has a value (false for an index out of range).
+		[[nodiscard]] bool _has_sub_value(const size_t idx) const noexcept {
+				if (idx >= get_sub_results_count()) { return false; }
+			const size_t* const offsets = _self()._group_offsets();
+			const size_t start			= offsets[2 * (idx + 1)];
+			const size_t end			= offsets[(2 * (idx + 1)) + 1];
+			return start != BadOffset && end != BadOffset && (offsets[0] == BadOffset || start >= offsets[0]);
+		}
+
+		/// @brief Returns the start of the group (only when it has a value).
+		[[nodiscard]] size_t _sub_start(const size_t idx) const noexcept { return _self()._group_offsets()[2 * (idx + 1)]; }
+
+		/// @brief Returns the size of the group (only when it has a value).
+		[[nodiscard]] size_t _sub_size(const size_t idx) const noexcept {
+			const size_t start = _sub_start(idx);
+			const size_t end   = _self()._group_offsets()[(2 * (idx + 1)) + 1];
+			return end < start ? 0 : end - start;
+		}
+
+		/// @brief Returns the offset of the group from the beginning of the text (BadOffset without value).
+		[[nodiscard]] size_t _global_offset_at(const size_t idx) const noexcept {
+			return _has_sub_value(idx) ? _sub_start(idx) : BadOffset;
+		}
+
+		/// @brief Returns the size of the group (0 without value).
+		[[nodiscard]] size_t _size_at(const size_t idx) const noexcept { return _has_sub_value(idx) ? _sub_size(idx) : 0; }
+
+		/// @brief Returns the value of the group (empty without value).
+		[[nodiscard]] StringView _value_at(const size_t idx) const noexcept {
+			return _has_sub_value(idx) ? _self()._group_text().substr(_sub_start(idx), _sub_size(idx)) : StringView();
+		}
+
+	public:
+		/// @brief Offset returned when there is no value (also the offset of a group which is not set).
+		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
+
+		/// @brief Returns the number of groups of the pattern (0 without a match).
+		[[nodiscard]] size_t get_sub_results_count() const noexcept {
+			const size_t pairs = _self()._group_pairs();
+			return pairs == 0 ? 0 : pairs - 1;
+		}
+
+		/**
+		 * @brief Returns true when the group has a value (false for an unknown group, with duplicated names true when
+		 * one of the groups with the name has a value).
+		 * @param id index (0 is the first group, not the whole match) or name of the group
+		 */
+		[[nodiscard]] bool has_sub_value(const Id& id) const noexcept {
+				if constexpr (std::is_same_v<Id, size_t>) { return _has_sub_value(id); }
+				else { return _has_sub_value(id.by_name ? _self().get_sub_result_index(id.name) : id.index); }
+		}
+
+		/**
+		 * @brief Returns the offset of the group from the beginning of the text.
+		 * @param id index or name of the group
+		 * @return offset (BadOffset when the group has no value)
+		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+		 */
+		[[nodiscard]] size_t get_sub_result_global_offset(const Id& id) const noexcept(NoexceptIds) {
+			return _global_offset_at(_index(id));
+		}
+
+		/**
+		 * @brief Returns the size of the group.
+		 * @param id index or name of the group
+		 * @return size (0 when the group has no value)
+		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+		 */
+		[[nodiscard]] size_t get_sub_result_size(const Id& id) const noexcept(NoexceptIds) { return _size_at(_index(id)); }
+
+		/**
+		 * @brief Returns the value of the group, a view of the text.
+		 * @param id index or name of the group
+		 * @return value (empty when the group has no value)
+		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+		 */
+		[[nodiscard]] StringView get_sub_result_value(const Id& id) const noexcept(NoexceptIds) { return _value_at(_index(id)); }
 	};
 } // namespace pcre2cpp::utils
 

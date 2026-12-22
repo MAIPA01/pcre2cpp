@@ -54,7 +54,8 @@ namespace pcre2cpp {
 	 */
 	template<utf_type Utf>
 	class basic_dfa_match_result
-		: public utils::result_comparisons<basic_dfa_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type> {
+		: public utils::result_comparisons<basic_dfa_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type>,
+		  public utils::result_errors<basic_dfa_match_result<Utf>, Utf, basic_match_result_exception> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
 		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
@@ -67,10 +68,6 @@ namespace pcre2cpp {
 	private:
 		friend class basic_regex<Utf>;
 		friend struct utils::result_comparisons<basic_dfa_match_result, typename utils::pcre2_data<Utf>::string_view_type>;
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		using _match_result_exception = basic_match_result_exception<Utf>;
-#endif
 
 		/// @brief Data of a result without error.
 		struct _value_result_data {
@@ -127,26 +124,6 @@ namespace pcre2cpp {
 				if (const auto* const error = std::get_if<match_error_codes>(&_data)) { return *error; }
 			return match_error_codes::None;
 		}
-
-		/// @brief Returns the message of the error (empty without error).
-		[[nodiscard]] string_type get_error_message() const {
-				if (!has_error()) { return string_type(); }
-			return generate_error_message<Utf>(static_cast<int>(get_error_code()));
-		}
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		/**
-		 * @brief Throws the error of the result (does nothing without error).
-		 * @throws basic_match_result_exception with the message of the error code
-		 */
-		void throw_error() const {
-				if (!has_error()) { return; }
-			throw _match_result_exception(static_cast<int>(get_error_code()));
-		}
-#endif
-
-		/// @brief Returns true when the result holds no error.
-		[[nodiscard]] bool has_result() const noexcept { return !has_error(); }
 
 		/// @brief Returns true when the result has at least one match.
 		[[nodiscard]] bool has_value() const noexcept { return _value_data() != nullptr; }
@@ -232,20 +209,9 @@ namespace pcre2cpp {
 		}
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_dfa_match_result for UTF-8.
-	using u8dfa_match_result = basic_dfa_match_result<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_dfa_match_result for UTF-16.
-	using u16dfa_match_result = basic_dfa_match_result<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_dfa_match_result for UTF-32.
-	using u32dfa_match_result = basic_dfa_match_result<utf_type::Utf32>;
-#endif
-	/// @brief basic_dfa_match_result for the default UTF type.
-	using dfa_match_result = basic_dfa_match_result<DefaultUtfType>;
+	/// @brief basic_dfa_match_result for the default UTF type (also u8dfa_match_result, u16dfa_match_result and
+	/// u32dfa_match_result).
+	_PCRE2CPP_UTF_ALIASES(basic_dfa_match_result, dfa_match_result);
 } // namespace pcre2cpp
 
 /// @brief Hash of a DFA match result (equal results have equal hashes), e.g. for std::unordered_set of results.

@@ -108,21 +108,22 @@ namespace pcre2cpp {
 #endif
 
 	private:
-		using _pcre2_data_t	   = utils::pcre2_data<Utf>;
-		using _pattern_data_t  = utils::basic_pattern_data<Utf>;
-		using _context_data_t  = utils::basic_match_context_data<Utf>;
-		using _code_type	   = typename _pcre2_data_t::code_type;
-		using _match_data_type = typename _pcre2_data_t::match_data_type;
-		using _sptr_type	   = typename _pcre2_data_t::sptr_type;
-		using _uchar_type	   = typename _pcre2_data_t::uchar_type;
-		using _char_type	   = typename _pcre2_data_t::string_char_type;
-		using _pattern_ptr	   = std::shared_ptr<const _pattern_data_t>;
-		using _offsets_type	   = utils::basic_match_offsets<Utf>;
-		using _scratch_type	   = utils::basic_match_scratch<Utf>;
-		using _dfa_state_type  = utils::basic_dfa_state<Utf>;
-		using _subject_type	   = utils::basic_subject<Utf>;
-		using _offsets_ptr	   = std::shared_ptr<_offsets_type>;
-		using _general_type	   = typename _pcre2_data_t::general_ctx_type;
+		using _pcre2_data_t		 = utils::pcre2_data<Utf>;
+		using _pattern_data_t	 = utils::basic_pattern_data<Utf>;
+		using _context_data_t	 = utils::basic_match_context_data<Utf>;
+		using _code_type		 = typename _pcre2_data_t::code_type;
+		using _match_data_type	 = typename _pcre2_data_t::match_data_type;
+		using _sptr_type		 = typename _pcre2_data_t::sptr_type;
+		using _uchar_type		 = typename _pcre2_data_t::uchar_type;
+		using _char_type		 = typename _pcre2_data_t::string_char_type;
+		using _pattern_ptr		 = std::shared_ptr<const _pattern_data_t>;
+		using _offsets_type		 = utils::basic_match_offsets<Utf>;
+		using _scratch_type		 = utils::basic_match_scratch<Utf>;
+		using _dfa_state_type	 = utils::basic_dfa_state<Utf>;
+		using _subject_type		 = utils::basic_subject<Utf>;
+		using _kept_subject_type = utils::basic_kept_subject<Utf>;
+		using _offsets_ptr		 = std::shared_ptr<_offsets_type>;
+		using _general_type		 = typename _pcre2_data_t::general_ctx_type;
 #if _PCRE2CPP_HAS_EXCEPTIONS
 		using _regex_exception = basic_regex_exception<Utf>;
 #endif
@@ -136,10 +137,6 @@ namespace pcre2cpp {
 		/// @brief Match options accepted by pcre2_jit_match (the JIT fast path).
 		static constexpr uint32_t JitFastPathOptions = PCRE2_NOTBOL | PCRE2_NOTEOL | PCRE2_NOTEMPTY | PCRE2_NOTEMPTY_ATSTART |
 													   PCRE2_NO_UTF_CHECK | PCRE2_PARTIAL_HARD | PCRE2_PARTIAL_SOFT;
-
-		/// @brief True for a temporary string: a result would refer to it after it is destroyed.
-		template<class String>
-		static constexpr bool IsTemporaryString = std::is_same_v<std::remove_cv_t<String>, string_type>;
 
 		/// @brief Deleter of a compiled code.
 		struct _code_deleter {
@@ -782,7 +779,7 @@ namespace pcre2cpp {
 		 * @param opts match options
 		 * @return true when a match was found
 		 */
-		bool match(const _subject_type text, match_result_type& result, const size_t offset = 0,
+		bool match(const _kept_subject_type text, match_result_type& result, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (!is_valid()) {
 					result = match_result_type(match_error_codes::Null);
@@ -813,7 +810,7 @@ namespace pcre2cpp {
 		 * @param opts match options (match_options_bits::Anchored is added)
 		 * @return true when a match starts at the offset
 		 */
-		bool match_at(const _subject_type text, match_result_type& result, const size_t offset = 0,
+		bool match_at(const _kept_subject_type text, match_result_type& result, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (match(text, result, offset, opts | match_options_bits::Anchored)) { return true; }
 				if (result.get_error_code() == match_error_codes::NoMatch) {
@@ -835,7 +832,7 @@ namespace pcre2cpp {
 		 * @param opts match options
 		 * @return true when at least one match was found
 		 */
-		bool match_all(const _subject_type text, std::vector<match_result_type>& results, const size_t offset = 0,
+		bool match_all(const _kept_subject_type text, std::vector<match_result_type>& results, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (!is_valid()) { return false; }
 			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
@@ -854,21 +851,6 @@ namespace pcre2cpp {
 			return count != 0;
 		}
 
-		/// @brief Deleted: the result would refer to a destroyed temporary string (match returns views of the text).
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
-		bool match(String&& text, match_result_type& result, size_t offset = 0,
-		  match_options opts = match_options_bits::None) const = delete;
-
-		/// @brief Deleted: the result would refer to a destroyed temporary string (match_at returns views of the text).
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
-		bool match_at(String&& text, match_result_type& result, size_t offset = 0,
-		  match_options opts = match_options_bits::None) const = delete;
-
-		/// @brief Deleted: the results would refer to a destroyed temporary string (match_all returns views of the text).
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
-		bool match_all(String&& text, std::vector<match_result_type>& results, size_t offset = 0,
-		  match_options opts = match_options_bits::None) const = delete;
-
 #pragma endregion
 
 #pragma region MATCH_RANGES
@@ -886,7 +868,7 @@ namespace pcre2cpp {
 		 * @param opts match options
 		 * @return range of match results (an input range, a std::ranges::view since C++20)
 		 */
-		[[nodiscard]] basic_match_range<Utf> matches(const _subject_type text, const size_t offset = 0,
+		[[nodiscard]] basic_match_range<Utf> matches(const _kept_subject_type text, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const& {
 			return basic_match_range<Utf>(*this, text.text, offset, opts.value() | text.options);
 		}
@@ -906,7 +888,7 @@ namespace pcre2cpp {
 		 * @param mopts match options
 		 * @return range of views of the text (an input range, a std::ranges::view since C++20)
 		 */
-		[[nodiscard]] basic_split_range<Utf> split(const _subject_type text, const size_t max_splits = 0,
+		[[nodiscard]] basic_split_range<Utf> split(const _kept_subject_type text, const size_t max_splits = 0,
 		  const split_options sopts = split_options_bits::None, const match_options mopts = match_options_bits::None) const& {
 			// without the groups of the separators the matches need only the offsets of the whole match
 			const bool groups = (sopts.value() & static_cast<uint8_t>(split_options_bits::KeepGroups)) != 0;
@@ -948,16 +930,6 @@ namespace pcre2cpp {
 		basic_split_range<Utf> split(_subject_type text, size_t max_splits = 0, split_options sopts = split_options_bits::None,
 		  match_options mopts = match_options_bits::None) const&& = delete;
 
-		/// @brief Deleted: the range would refer to a destroyed temporary string.
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
-		basic_match_range<Utf> matches(String&& text, size_t offset = 0,
-		  match_options opts = match_options_bits::None) const& = delete;
-
-		/// @brief Deleted: the range would refer to a destroyed temporary string.
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
-		basic_split_range<Utf> split(String&& text, size_t max_splits = 0, split_options sopts = split_options_bits::None,
-		  match_options mopts = match_options_bits::None) const& = delete;
-
 #pragma endregion
 
 #pragma region DFA_MATCH
@@ -975,7 +947,7 @@ namespace pcre2cpp {
 		 * @param opts DFA match options
 		 * @return true when a match was found
 		 */
-		bool dfa_match(const _subject_type text, dfa_match_result_type& result, const size_t offset = 0,
+		bool dfa_match(const _kept_subject_type text, dfa_match_result_type& result, const size_t offset = 0,
 		  const dfa_match_options opts = dfa_match_options_bits::None) const {
 				if (!is_valid()) {
 					result = dfa_match_result_type(match_error_codes::Null);
@@ -1045,11 +1017,6 @@ namespace pcre2cpp {
 			_rethrow_callout_exception();
 			return match_code >= 0;
 		}
-
-		/// @brief Deleted: the result would refer to a destroyed temporary string (dfa_match returns views of the text).
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(String, IsTemporaryString<String>)
-		bool dfa_match(String&& text, dfa_match_result_type& result, size_t offset = 0,
-		  dfa_match_options opts = dfa_match_options_bits::None) const = delete;
 
 #pragma endregion
 
@@ -1211,20 +1178,8 @@ namespace pcre2cpp {
 #pragma endregion
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_regex for UTF-8.
-	using u8regex = basic_regex<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_regex for UTF-16.
-	using u16regex = basic_regex<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_regex for UTF-32.
-	using u32regex = basic_regex<utf_type::Utf32>;
-#endif
-	/// @brief basic_regex for the default UTF type.
-	using regex = basic_regex<DefaultUtfType>;
+	/// @brief basic_regex for the default UTF type (also u8regex, u16regex and u32regex).
+	_PCRE2CPP_UTF_ALIASES(basic_regex, regex);
 
 	/**
 	 * @brief Checks if a pattern can be compiled.
@@ -1282,19 +1237,12 @@ namespace pcre2cpp {
 	 * search creates the memory again. The memory of a thread is freed at its end anyway.
 	 */
 	inline void release_thread_match_data() noexcept {
-#if _PCRE2CPP_HAS_UTF8
-		utils::basic_match_scratch<utf_type::Utf8>::release();
-		utils::basic_match_context_data<utf_type::Utf8>::release_thread_jit_stacks();
-#endif
-#if _PCRE2CPP_HAS_UTF16
-		utils::basic_match_scratch<utf_type::Utf16>::release();
-		utils::basic_match_context_data<utf_type::Utf16>::release_thread_jit_stacks();
-#endif
-#if _PCRE2CPP_HAS_UTF32
-		utils::basic_match_scratch<utf_type::Utf32>::release();
-		utils::basic_match_context_data<utf_type::Utf32>::release_thread_jit_stacks();
-#endif
+		utils::for_each_utf([](const auto utf) noexcept -> void {
+			utils::basic_match_scratch<decltype(utf)::value>::release();
+			utils::basic_match_context_data<decltype(utf)::value>::release_thread_jit_stacks();
+		});
 	}
+
 } // namespace pcre2cpp
 
 /// @brief Hash of a regex (equal regexes have equal hashes), e.g. for std::unordered_set of regexes.

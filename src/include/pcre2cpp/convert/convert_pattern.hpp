@@ -22,6 +22,7 @@
 #include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/result_comparisons.hpp>
 
 #include <mstd/flags.hpp>
 
@@ -139,7 +140,7 @@ namespace pcre2cpp {
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
-	class basic_convert_result {
+	class basic_convert_result : public utils::result_errors<basic_convert_result<Utf>, Utf, basic_regex_exception> {
 	public:
 		/// @brief Offset returned when there is no error.
 		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
@@ -182,41 +183,13 @@ namespace pcre2cpp {
 		/// @brief Returns the offset of the error in the converted pattern (BadOffset without error).
 		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : BadOffset; }
 
-		/// @brief Returns the message of the error with its offset (empty without error).
-		[[nodiscard]] string_type get_error_message() const {
-				if (!has_error()) { return string_type(); }
-			return generate_error_message<Utf>(_error_code, _error_offset);
-		}
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		/**
-		 * @brief Throws the error of the conversion (does nothing without error).
-		 * @throws basic_regex_exception with the message of the error
-		 */
-		void throw_error() const {
-				if (!has_error()) { return; }
-			throw basic_regex_exception<Utf>(_error_code, _error_offset);
-		}
-#endif
-
 		/// @brief Returns the PCRE2 pattern (empty for an error).
 		[[nodiscard]] const string_type& get_pattern() const noexcept { return _pattern; }
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_convert_result for UTF-8.
-	using u8convert_result = basic_convert_result<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_convert_result for UTF-16.
-	using u16convert_result = basic_convert_result<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_convert_result for UTF-32.
-	using u32convert_result = basic_convert_result<utf_type::Utf32>;
-#endif
-	/// @brief basic_convert_result for the default UTF type.
-	using convert_result = basic_convert_result<DefaultUtfType>;
+	/// @brief basic_convert_result for the default UTF type (also u8convert_result, u16convert_result and
+	/// u32convert_result).
+	_PCRE2CPP_UTF_ALIASES(basic_convert_result, convert_result);
 
 	/**
 	 * @brief Converts a glob or a POSIX pattern to a PCRE2 pattern (pcre2_pattern_convert).

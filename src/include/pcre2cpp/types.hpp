@@ -39,7 +39,6 @@ namespace pcre2cpp {
 		class basic_match_context_data;
 	} // namespace utils
 
-#if _PCRE2CPP_HAS_EXCEPTIONS
 	template<utf_type Utf>
 	class basic_pcre2cpp_exception;
 	template<utf_type Utf>
@@ -48,7 +47,6 @@ namespace pcre2cpp {
 	class basic_match_result_exception;
 	template<utf_type Utf>
 	class basic_substitute_result_exception;
-#endif
 
 	template<utf_type Utf>
 	struct basic_match_value;

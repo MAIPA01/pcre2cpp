@@ -179,6 +179,24 @@ namespace pcre2cpp::test {
 	}
 #endif
 
+	TYPED_TEST(match_result_tests, group_by_index_or_any_text_of_its_name) {
+		const auto result					  = TestFixture::match("(?<year>\\d{4})-(?<day>x)?", "on 2024-");
+		const string_t<TestFixture::Utf> name = TestFixture::s("year");
+		EXPECT_EQ(result.get_sub_result_value(name), TestFixture::s("2024")) << "a string";
+		EXPECT_EQ(
+		  result.get_sub_result_value(typename utils::pcre2_data<TestFixture::Utf>::string_view_type(name)),
+		  TestFixture::s("2024")
+		) << "a view";
+		EXPECT_EQ(result.get_sub_result_value(name.c_str()), TestFixture::s("2024")) << "a pointer";
+		EXPECT_EQ(result.get_sub_result_value(0u), TestFixture::s("2024")) << "an index";
+		EXPECT_EQ(result.get_sub_result_relative_offset(name), 3u);
+		EXPECT_EQ(result.get_sub_result_in_result_offset(name), 0u);
+		EXPECT_TRUE(result.has_sub_value(name));
+		EXPECT_FALSE(result.has_sub_value(TestFixture::s("day")));
+		EXPECT_FALSE(result.has_sub_value(TestFixture::s("unknown"))) << "no assert for an unknown name";
+		EXPECT_EQ(result.get_sub_results_count(), 2u);
+	}
+
 	TYPED_TEST(match_result_tests, result_outlives_regex) {
 		auto expression = std::make_unique<typename TestFixture::regex_type>(TestFixture::s("(?<number>\\d+)"));
 		typename TestFixture::result_type result;

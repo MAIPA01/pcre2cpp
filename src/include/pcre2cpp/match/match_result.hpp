@@ -76,20 +76,8 @@ namespace pcre2cpp {
 		string_view_type value;
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_match_value for UTF-8.
-	using u8match_value = basic_match_value<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_match_value for UTF-16.
-	using u16match_value = basic_match_value<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_match_value for UTF-32.
-	using u32match_value = basic_match_value<utf_type::Utf32>;
-#endif
-	/// @brief basic_match_value for the default UTF type.
-	using match_value = basic_match_value<DefaultUtfType>;
+	/// @brief basic_match_value for the default UTF type (also u8match_value, u16match_value and u32match_value).
+	_PCRE2CPP_UTF_ALIASES(basic_match_value, match_value);
 #pragma endregion
 
 #pragma region SUB_MATCH_VALUE
@@ -100,6 +88,33 @@ namespace pcre2cpp {
 		size_t relative_offset;
 		/// @brief Size of the group.
 		size_t size;
+	};
+
+	/**
+	 * @brief Group of a match: its index (0 is the first group) or its name, e.g. result.get_sub_result_value(1) or
+	 * result.get_sub_result_value("year").
+	 * @tparam Utf UTF type of the name
+	 */
+	template<utf_type Utf>
+	struct basic_sub_result_id {
+		/// @brief String view type of the UTF type.
+		using string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
+
+		/// @brief Index of the group (when by_name is false).
+		size_t index		   = 0;
+		/// @brief Name of the group (when by_name is true).
+		string_view_type name;
+		/// @brief True for a group given by its name.
+		bool by_name = false;
+
+		/// @brief Group with the index.
+		constexpr basic_sub_result_id(const size_t idx) noexcept : index(idx) {} // NOLINT(google-explicit-constructor)
+
+		/// @brief Group with the name (any text convertible to the string view type).
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(Text, (std::is_convertible_v<const Text&, string_view_type> && !std::is_arithmetic_v<Text>))
+
+		constexpr basic_sub_result_id(const Text& group_name) noexcept // NOLINT(google-explicit-constructor)
+			: name(group_name), by_name(true) {}
 	};
 
 #pragma endregion
@@ -120,7 +135,10 @@ namespace pcre2cpp {
 	 */
 	template<utf_type Utf>
 	class basic_match_result
-		: public utils::result_comparisons<basic_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type> {
+		: public utils::result_comparisons<basic_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type>,
+		  public utils::sub_results_access<basic_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type,
+			basic_sub_result_id<Utf>>,
+		  public utils::result_errors<basic_match_result<Utf>, Utf, basic_match_result_exception> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
 		static constexpr size_t BadOffset								   = std::numeric_limits<size_t>::max();
@@ -136,14 +154,17 @@ namespace pcre2cpp {
 		using match_value_type											   = basic_match_value<Utf>;
 		/// @brief Lazy view of the groups of a match (values of the type T).
 		template<class T>
-		using sub_results_view = utils::sub_results_view<basic_match_result, T>;
+		using sub_results_view	 = utils::sub_results_view<basic_match_result, T>;
 		/// @brief Groups of a match (std::nullopt for a group without value).
-		using sub_match_values = sub_results_view<std::optional<sub_match_value>>;
+		using sub_match_values	 = sub_results_view<std::optional<sub_match_value>>;
+		/// @brief Group: its index or its name.
+		using sub_result_id_type = basic_sub_result_id<Utf>;
 
 	private:
 		friend class basic_regex<Utf>;
 		friend class basic_match_range<Utf>;
 		friend struct utils::result_comparisons<basic_match_result, typename utils::pcre2_data<Utf>::string_view_type>;
+		friend struct utils::sub_results_access<basic_match_result, string_view_type, sub_result_id_type>;
 
 		using _offsets_type = utils::basic_match_offsets<Utf>;
 		using _offsets_ptr	= std::shared_ptr<_offsets_type>;
@@ -190,25 +211,23 @@ namespace pcre2cpp {
 			return offsets[1] < offsets[0] ? offsets[0] : offsets[1];
 		}
 
-		/// @brief Returns true when the group has a value (false for an index out of range, groups before the start of
-		/// the match have no value).
-		[[nodiscard]] bool _has_sub_value(const size_t idx) const noexcept {
-				// idx >= pairs - 1 instead of idx + 1 >= pairs: BadOffset (an unknown name) would overflow
-				if (!has_value() || idx >= _offsets->pairs - 1) { return false; }
-			const size_t* const offsets = _pair_offsets();
-			const size_t start			= offsets[2 * (idx + 1)];
-			const size_t end			= offsets[(2 * (idx + 1)) + 1];
-			return start != PCRE2_UNSET && end != PCRE2_UNSET && start >= offsets[0];
+		/// @brief Returns the offsets of the pairs of the match (only when it has a value).
+		[[nodiscard]] const size_t* _group_offsets() const noexcept { return _pair_offsets(); }
+
+		/// @brief Returns the number of the pairs of the match (0 without value).
+		[[nodiscard]] size_t _group_pairs() const noexcept { return has_value() ? _offsets->pairs : 0; }
+
+		/// @brief Returns the searched text.
+		[[nodiscard]] string_view_type _group_text() const noexcept { return _text(); }
+
+		/// @brief Returns the offset of the group relative to the search offset (BadOffset without value).
+		[[nodiscard]] size_t _relative_offset_at(const size_t idx) const noexcept {
+			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _search_offset() : BadOffset;
 		}
 
-		/// @brief Returns the start of the group (only when it has a value).
-		[[nodiscard]] size_t _sub_start(const size_t idx) const noexcept { return _pair_offsets()[2 * (idx + 1)]; }
-
-		/// @brief Returns the size of the group (only when it has a value).
-		[[nodiscard]] size_t _sub_size(const size_t idx) const noexcept {
-			const size_t start = _sub_start(idx);
-			const size_t end   = _pair_offsets()[(2 * (idx + 1)) + 1];
-			return end < start ? 0 : end - start;
+		/// @brief Returns the offset of the group in the matched value (BadOffset without value).
+		[[nodiscard]] size_t _in_result_offset_at(const size_t idx) const noexcept {
+			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _match_start() : BadOffset;
 		}
 
 		/// @brief Returns true for the same match of the same text (the same offsets of a view of the same text) or the same
@@ -232,16 +251,17 @@ namespace pcre2cpp {
 			return _offsets->pattern->find_named_sub_indexes(name);
 		}
 
-		/// @brief Returns the index of the group with the name (BadOffset and assert or exception for an unknown name).
-		[[nodiscard]] size_t _get_named_sub_result_idx(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			const size_t idx = get_sub_result_index(name);
+		/// @brief Returns the index of the group (BadOffset and assert or exception for an unknown name).
+		[[nodiscard]] size_t _sub_index(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
+				if (!id.by_name) { return id.index; }
+			const size_t idx = get_sub_result_index(id.name);
 				if (idx == BadOffset) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
 					using char_type = typename string_type::value_type;
 					throw _match_result_exception(utils::widen_ascii<char_type>("Subexpression with provided name '") +
-												  string_type(name) + utils::widen_ascii<char_type>("' not found"));
+												  string_type(id.name) + utils::widen_ascii<char_type>("' not found"));
 #else
-					pcre2cpp_assert(false, "Subexpression with provided name '{}' not found", utils::to_utf8(name));
+					pcre2cpp_assert(false, "Subexpression with provided name '{}' not found", utils::to_utf8(id.name));
 					return BadOffset;
 #endif
 				}
@@ -250,7 +270,7 @@ namespace pcre2cpp {
 
 		/// @brief Returns the group with the index (assert or exception when it has no value).
 		[[nodiscard]] sub_match_value _get_sub_value(const size_t idx) const _PCRE2CPP_NOEXCEPT {
-				if (!_has_sub_value(idx)) {
+				if (!this->_has_sub_value(idx)) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
 					using char_type = typename string_type::value_type;
 					throw _match_result_exception(
@@ -261,7 +281,7 @@ namespace pcre2cpp {
 					return sub_match_value { BadOffset, 0 };
 #endif
 				}
-			return sub_match_value { _sub_start(idx) - _match_start(), _sub_size(idx) };
+			return sub_match_value { this->_sub_start(idx) - _match_start(), this->_sub_size(idx) };
 		}
 
 	public:
@@ -285,49 +305,12 @@ namespace pcre2cpp {
 		/// @brief Returns the error code (match_error_codes::None without error).
 		[[nodiscard]] match_error_codes get_error_code() const noexcept { return _error_code; }
 
-		/// @brief Returns the message of the error (empty without error).
-		[[nodiscard]] string_type get_error_message() const {
-				if (!has_error()) { return string_type(); }
-			return generate_error_message<Utf>(static_cast<int>(get_error_code()));
-		}
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		/**
-		 * @brief Throws the error of the result (does nothing without error).
-		 * @throws basic_match_result_exception with the message of the error code
-		 */
-		void throw_error() const {
-				if (!has_error()) { return; }
-			throw _match_result_exception(static_cast<int>(get_error_code()));
-		}
-#endif
 #pragma endregion
 
 #pragma region RESULTS
 
-		/// @brief Returns true when the result holds no error (it can still have no value).
-		[[nodiscard]] bool has_result() const noexcept { return !has_error(); }
-
 		/// @brief Returns true when the result has a matched value.
 		[[nodiscard]] bool has_value() const noexcept { return _offsets != nullptr && _index != NoIndex; }
-
-		/**
-		 * @brief Returns true when the group with the index has a value.
-		 * @param idx index of the group (0 is the first group, not the whole match)
-		 */
-		[[nodiscard]] bool has_sub_value(const size_t idx) const noexcept { return _has_sub_value(idx); }
-
-		/**
-		 * @brief Returns true when a group with the name has a value (false for an unknown name).
-		 * @param name name of the group
-		 */
-		[[nodiscard]] bool has_sub_value(const string_view_type name) const noexcept {
-			const auto [first, last] = _named_indexes(name);
-				for (const size_t* idx = first; idx != last; ++idx) {
-						if (_has_sub_value(*idx)) { return true; }
-				}
-			return false;
-		}
 
 		/// @brief Returns the search offset (BadOffset for an error).
 		[[nodiscard]] size_t get_search_offset() const noexcept { return _search_offset(); }
@@ -389,14 +372,11 @@ namespace pcre2cpp {
 					} };
 		}
 
-		/// @brief Returns the number of groups of the pattern (0 without value).
-		[[nodiscard]] size_t get_sub_results_count() const noexcept { return has_value() ? _offsets->pairs - 1 : 0; }
-
 		/// @brief Returns the offsets of the groups from the beginning of the text: a lazy view (BadOffset for a group
 		/// without value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_global_offsets() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
-						return result.get_sub_result_global_offset(idx);
+						return result._global_offset_at(idx);
 					} };
 		}
 
@@ -404,7 +384,7 @@ namespace pcre2cpp {
 		/// without value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_relative_offsets() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
-						return result.get_sub_result_relative_offset(idx);
+						return result._relative_offset_at(idx);
 					} };
 		}
 
@@ -412,15 +392,14 @@ namespace pcre2cpp {
 		/// value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_in_result_offsets() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
-						return result.get_sub_result_in_result_offset(idx);
+						return result._in_result_offset_at(idx);
 					} };
 		}
 
 		/// @brief Returns the sizes of the groups: a lazy view (0 for a group without value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_sizes() const noexcept {
-			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
-						return result.get_sub_result_size(idx);
-					} };
+			return { *this,
+				[](const basic_match_result& result, const size_t idx) noexcept -> size_t { return result._size_at(idx); } };
 		}
 
 		/**
@@ -432,130 +411,43 @@ namespace pcre2cpp {
 		 */
 		[[nodiscard]] sub_results_view<string_view_type> get_sub_results_values() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> string_view_type {
-						return result.get_sub_result_value(idx);
+						return result._value_at(idx);
 					} };
 		}
 
 #pragma endregion
 
-#pragma region SUB_RESULTS_BY_IDX
+#pragma region SUB_RESULTS
 
 		/**
-		 * @brief Returns the group with the index.
-		 * @param idx index of the group
-		 * @return group ({BadOffset, 0} and assert when it has no value)
-		 * @throws basic_match_result_exception when the group has no value (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
-		 */
-		[[nodiscard]] sub_match_value get_sub_result(const size_t idx) const _PCRE2CPP_NOEXCEPT { return _get_sub_value(idx); }
-
-		/**
-		 * @brief Returns the offset of the group from the beginning of the text.
-		 * @param idx index of the group
-		 * @return offset (BadOffset when the group has no value)
-		 */
-		[[nodiscard]] size_t get_sub_result_global_offset(const size_t idx) const noexcept {
-			return _has_sub_value(idx) ? _sub_start(idx) : BadOffset;
-		}
-
-		/**
-		 * @brief Returns the offset of the group relative to the search offset.
-		 * @param idx index of the group
-		 * @return offset (BadOffset when the group has no value)
-		 */
-		[[nodiscard]] size_t get_sub_result_relative_offset(const size_t idx) const noexcept {
-			return _has_sub_value(idx) ? _sub_start(idx) - _search_offset() : BadOffset;
-		}
-
-		/**
-		 * @brief Returns the offset of the group in the matched value.
-		 * @param idx index of the group
-		 * @return offset (BadOffset when the group has no value)
-		 */
-		[[nodiscard]] size_t get_sub_result_in_result_offset(const size_t idx) const noexcept {
-			return _has_sub_value(idx) ? _sub_start(idx) - _match_start() : BadOffset;
-		}
-
-		/**
-		 * @brief Returns the size of the group.
-		 * @param idx index of the group
-		 * @return size (0 when the group has no value)
-		 */
-		[[nodiscard]] size_t get_sub_result_size(const size_t idx) const noexcept {
-			return _has_sub_value(idx) ? _sub_size(idx) : 0;
-		}
-
-		/**
-		 * @brief Returns the value of the group, a view of the text.
-		 * @param idx index of the group
-		 * @return value (empty when the group has no value)
-		 */
-		[[nodiscard]] string_view_type get_sub_result_value(const size_t idx) const noexcept {
-			return _has_sub_value(idx) ? _text().substr(_sub_start(idx), _sub_size(idx)) : string_view_type();
-		}
-
-#pragma endregion
-
-#pragma region SUB_RESULTS_BY_NAME
-
-		/**
-		 * @brief Returns the group with the name.
-		 * @param name name of the group
+		 * @brief Returns the group.
+		 * @param id index or name of the group
 		 * @return group ({BadOffset, 0} and assert for an unknown name or a group without value)
 		 * @throws basic_match_result_exception for an unknown name or a group without value
 		 * (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
-		[[nodiscard]] sub_match_value get_sub_result(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			return get_sub_result(_get_named_sub_result_idx(name));
-		}
-
-		/**
-		 * @brief Returns the offset of the group from the beginning of the text.
-		 * @param name name of the group
-		 * @return offset (BadOffset when the group has no value, assert for an unknown name)
-		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
-		 */
-		[[nodiscard]] size_t get_sub_result_global_offset(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			return get_sub_result_global_offset(_get_named_sub_result_idx(name));
+		[[nodiscard]] sub_match_value get_sub_result(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
+			return _get_sub_value(_sub_index(id));
 		}
 
 		/**
 		 * @brief Returns the offset of the group relative to the search offset.
-		 * @param name name of the group
+		 * @param id index or name of the group
 		 * @return offset (BadOffset when the group has no value, assert for an unknown name)
 		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
-		[[nodiscard]] size_t get_sub_result_relative_offset(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			return get_sub_result_relative_offset(_get_named_sub_result_idx(name));
+		[[nodiscard]] size_t get_sub_result_relative_offset(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
+			return _relative_offset_at(_sub_index(id));
 		}
 
 		/**
 		 * @brief Returns the offset of the group in the matched value.
-		 * @param name name of the group
+		 * @param id index or name of the group
 		 * @return offset (BadOffset when the group has no value, assert for an unknown name)
 		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
-		[[nodiscard]] size_t get_sub_result_in_result_offset(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			return get_sub_result_in_result_offset(_get_named_sub_result_idx(name));
-		}
-
-		/**
-		 * @brief Returns the size of the group.
-		 * @param name name of the group
-		 * @return size (0 when the group has no value, assert for an unknown name)
-		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
-		 */
-		[[nodiscard]] size_t get_sub_result_size(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			return get_sub_result_size(_get_named_sub_result_idx(name));
-		}
-
-		/**
-		 * @brief Returns the value of the group, a view of the text.
-		 * @param name name of the group
-		 * @return value (empty when the group has no value, assert for an unknown name)
-		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
-		 */
-		[[nodiscard]] string_view_type get_sub_result_value(const string_view_type name) const _PCRE2CPP_NOEXCEPT {
-			return get_sub_result_value(_get_named_sub_result_idx(name));
+		[[nodiscard]] size_t get_sub_result_in_result_offset(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
+			return _in_result_offset_at(_sub_index(id));
 		}
 
 		/**
@@ -580,7 +472,7 @@ namespace pcre2cpp {
 		[[nodiscard]] size_t get_sub_result_index(const string_view_type name) const noexcept {
 			const auto [first, last] = _named_indexes(name);
 				for (const size_t* idx = first; idx != last; ++idx) {
-						if (_has_sub_value(*idx)) { return *idx; }
+						if (this->_has_sub_value(*idx)) { return *idx; }
 				}
 			return first != last ? *first : BadOffset;
 		}
@@ -589,20 +481,8 @@ namespace pcre2cpp {
 #pragma endregion
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_match_result for UTF-8.
-	using u8match_result = basic_match_result<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_match_result for UTF-16.
-	using u16match_result = basic_match_result<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_match_result for UTF-32.
-	using u32match_result = basic_match_result<utf_type::Utf32>;
-#endif
-	/// @brief basic_match_result for the default UTF type.
-	using match_result = basic_match_result<DefaultUtfType>;
+	/// @brief basic_match_result for the default UTF type (also u8match_result, u16match_result and u32match_result).
+	_PCRE2CPP_UTF_ALIASES(basic_match_result, match_result);
 } // namespace pcre2cpp
 
 /// @brief Hash of a match result (equal results have equal hashes), e.g. for std::unordered_set of results.

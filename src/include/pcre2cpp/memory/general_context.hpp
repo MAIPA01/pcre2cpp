@@ -21,6 +21,7 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstring>
 #include <limits>
@@ -56,22 +57,26 @@ namespace pcre2cpp {
 		/// @brief Size of the header of a block (the size of the block: PCRE2 frees a block without its size).
 		static constexpr size_t HeaderSize = sizeof(std::max_align_t);
 
+		/// @brief Index of the native context of the UTF type (8, 16 and 32 bits: 0, 1 and 2).
+		template<utf_type Utf>
+		[[nodiscard]] static constexpr size_t _native_index() noexcept {
+			return static_cast<size_t>(Utf) / 16;
+		}
+
+		/// @brief Returns the native context of the UTF type.
+		template<utf_type Utf>
+		[[nodiscard]] static typename utils::pcre2_data<Utf>::general_ctx_type* _native(
+		  const std::array<void*, 3>& contexts
+		) noexcept {
+			return static_cast<typename utils::pcre2_data<Utf>::general_ctx_type*>(contexts[_native_index<Utf>()]);
+		}
+
 		/// @brief Allocator and the native contexts of every code unit width.
 		struct _data {
 			/// @brief Allocator.
 			pcre2cpp::allocator allocator;
-#if _PCRE2CPP_HAS_UTF8
-			/// @brief Native context of the 8-bit library.
-			typename utils::pcre2_data<utf_type::Utf8>::general_ctx_type* context8 = nullptr;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-			/// @brief Native context of the 16-bit library.
-			typename utils::pcre2_data<utf_type::Utf16>::general_ctx_type* context16 = nullptr;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-			/// @brief Native context of the 32-bit library.
-			typename utils::pcre2_data<utf_type::Utf32>::general_ctx_type* context32 = nullptr;
-#endif
+			/// @brief Native contexts of the code unit widths (8, 16 and 32 bits, nullptr for a disabled width).
+			std::array<void*, 3> contexts {};
 
 			/// @brief Data of an allocator (the native contexts are created by general_context).
 			explicit _data(const pcre2cpp::allocator& alloc) noexcept : allocator(alloc) {}
@@ -82,15 +87,11 @@ namespace pcre2cpp {
 			_data& operator=(_data&&)	   = delete;
 
 			~_data() noexcept {
-#if _PCRE2CPP_HAS_UTF8
-				utils::pcre2_data<utf_type::Utf8>::general_context_free(context8);
-#endif
-#if _PCRE2CPP_HAS_UTF16
-				utils::pcre2_data<utf_type::Utf16>::general_context_free(context16);
-#endif
-#if _PCRE2CPP_HAS_UTF32
-				utils::pcre2_data<utf_type::Utf32>::general_context_free(context32);
-#endif
+				utils::for_each_utf([this](const auto utf) noexcept -> void {
+					utils::pcre2_data<decltype(utf)::value>::general_context_free(
+					  general_context::_native<decltype(utf)::value>(contexts)
+					);
+				});
 			}
 		};
 
@@ -156,15 +157,9 @@ namespace pcre2cpp {
 		 */
 		explicit general_context(const pcre2cpp::allocator& alloc) : _data_ptr(std::make_shared<_data>(alloc)) {
 			// the native contexts are allocated by the allocator too: without them the allocator of PCRE2 would be used
-#if _PCRE2CPP_HAS_UTF8
-			_data_ptr->context8 = _create_native<utf_type::Utf8>();
-#endif
-#if _PCRE2CPP_HAS_UTF16
-			_data_ptr->context16 = _create_native<utf_type::Utf16>();
-#endif
-#if _PCRE2CPP_HAS_UTF32
-			_data_ptr->context32 = _create_native<utf_type::Utf32>();
-#endif
+			utils::for_each_utf([this](const auto utf) -> void {
+				_data_ptr->contexts[_native_index<decltype(utf)::value>()] = _create_native<decltype(utf)::value>();
+			});
 		}
 
 		/// @brief Returns the allocator (nullptr for the allocator of PCRE2).
@@ -188,16 +183,7 @@ namespace pcre2cpp {
 		 */
 		template<utf_type Utf>
 		[[nodiscard]] typename utils::pcre2_data<Utf>::general_ctx_type* get_native() const noexcept {
-				if (_data_ptr == nullptr) { return nullptr; }
-#if _PCRE2CPP_HAS_UTF8
-				if constexpr (Utf == utf_type::Utf8) { return _data_ptr->context8; }
-#endif
-#if _PCRE2CPP_HAS_UTF16
-				if constexpr (Utf == utf_type::Utf16) { return _data_ptr->context16; }
-#endif
-#if _PCRE2CPP_HAS_UTF32
-				if constexpr (Utf == utf_type::Utf32) { return _data_ptr->context32; }
-#endif
+			return _data_ptr != nullptr ? _native<Utf>(_data_ptr->contexts) : nullptr;
 		}
 	};
 } // namespace pcre2cpp

@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 /**
@@ -98,6 +99,24 @@ namespace pcre2cpp::utils {
 	 */
 	template<utf_type Utf>
 	struct pcre2_data {};
+
+	/**
+	 * @brief Calls the function for every enabled UTF type with std::integral_constant<utf_type, Utf> (e.g. to free the
+	 * memory of every PCRE2 library).
+	 * @param func function called with the UTF type as its argument
+	 */
+	template<class Func>
+	constexpr void for_each_utf(Func&& func) {
+#if _PCRE2CPP_HAS_UTF8
+		func(std::integral_constant<utf_type, utf_type::Utf8>());
+#endif
+#if _PCRE2CPP_HAS_UTF16
+		func(std::integral_constant<utf_type, utf_type::Utf16>());
+#endif
+#if _PCRE2CPP_HAS_UTF32
+		func(std::integral_constant<utf_type, utf_type::Utf32>());
+#endif
+	}
 
 // Specialization of pcre2_data for one code unit width (the same code for 8, 16 and 32 bits).
 // NOLINTBEGIN(bugprone-macro-parentheses)

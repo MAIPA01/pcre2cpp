@@ -79,6 +79,7 @@ namespace pcre2cpp::test {
 		context.set_glob_escape('!');
 		const auto result = convert_pattern<TestFixture::Utf>(TestFixture::s("a"), convert_options_bits::Glob, context);
 		EXPECT_TRUE(result.has_error());
+		EXPECT_FALSE(result.has_result());
 		EXPECT_EQ(result.get_error_code(), PCRE2_ERROR_BADDATA);
 
 		convert_context separator;

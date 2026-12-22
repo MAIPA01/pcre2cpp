@@ -364,28 +364,10 @@ namespace pcre2cpp {
 		[[nodiscard]] match_error_codes get_error_code() const noexcept { return _matches.get_error_code(); }
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_match_range for UTF-8.
-	using u8match_range = basic_match_range<utf_type::Utf8>;
-	/// @brief basic_split_range for UTF-8.
-	using u8split_range = basic_split_range<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_match_range for UTF-16.
-	using u16match_range = basic_match_range<utf_type::Utf16>;
-	/// @brief basic_split_range for UTF-16.
-	using u16split_range = basic_split_range<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_match_range for UTF-32.
-	using u32match_range = basic_match_range<utf_type::Utf32>;
-	/// @brief basic_split_range for UTF-32.
-	using u32split_range = basic_split_range<utf_type::Utf32>;
-#endif
-	/// @brief basic_match_range for the default UTF type.
-	using match_range = basic_match_range<DefaultUtfType>;
-	/// @brief basic_split_range for the default UTF type.
-	using split_range = basic_split_range<DefaultUtfType>;
+	/// @brief basic_match_range for the default UTF type (also u8match_range, u16match_range and u32match_range).
+	_PCRE2CPP_UTF_ALIASES(basic_match_range, match_range);
+	/// @brief basic_split_range for the default UTF type (also u8split_range, u16split_range and u32split_range).
+	_PCRE2CPP_UTF_ALIASES(basic_split_range, split_range);
 } // namespace pcre2cpp
 
 /// @}

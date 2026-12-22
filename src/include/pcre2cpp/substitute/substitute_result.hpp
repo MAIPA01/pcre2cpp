@@ -22,6 +22,7 @@
 #include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/result_comparisons.hpp>
 
 #include <cstddef>
 #include <limits>
@@ -42,7 +43,8 @@ namespace pcre2cpp {
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
-	class basic_substitute_result {
+	class basic_substitute_result
+		: public utils::result_errors<basic_substitute_result<Utf>, Utf, basic_substitute_result_exception> {
 	public:
 		/// @brief Offset returned when there is no offset of the error.
 		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
@@ -52,10 +54,6 @@ namespace pcre2cpp {
 
 	private:
 		friend class basic_regex<Utf>;
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		using _substitute_result_exception = basic_substitute_result_exception<Utf>;
-#endif
 
 		/// @brief Data of a result without error.
 		struct _value_result_data {
@@ -106,28 +104,6 @@ namespace pcre2cpp {
 		/// @brief Returns the offset of a syntax error in the replacement (BadOffset for other errors and without error).
 		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : BadOffset; }
 
-		/// @brief Returns the message of the error (with its offset in the replacement when it has one, empty without error).
-		[[nodiscard]] string_type get_error_message() const {
-				if (!has_error()) { return string_type(); }
-			const int error_code = static_cast<int>(get_error_code());
-				if (_error_offset != BadOffset) { return generate_error_message<Utf>(error_code, _error_offset); }
-			return generate_error_message<Utf>(error_code);
-		}
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		/**
-		 * @brief Throws the error of the result (does nothing without error).
-		 * @throws basic_substitute_result_exception with the message of the error
-		 */
-		void throw_error() const {
-				if (!has_error()) { return; }
-			throw _substitute_result_exception(get_error_message());
-		}
-#endif
-
-		/// @brief Returns true when the result holds no error.
-		[[nodiscard]] bool has_result() const noexcept { return !has_error(); }
-
 		/// @brief Returns the new text (empty for an error).
 		[[nodiscard]] const string_type& get_result_value() const noexcept {
 			const auto* const data = std::get_if<_value_result_data>(&_data);
@@ -141,20 +117,9 @@ namespace pcre2cpp {
 		}
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_substitute_result for UTF-8.
-	using u8substitute_result = basic_substitute_result<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_substitute_result for UTF-16.
-	using u16substitute_result = basic_substitute_result<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_substitute_result for UTF-32.
-	using u32substitute_result = basic_substitute_result<utf_type::Utf32>;
-#endif
-	/// @brief basic_substitute_result for the default UTF type.
-	using substitute_result = basic_substitute_result<DefaultUtfType>;
+	/// @brief basic_substitute_result for the default UTF type (also u8substitute_result, u16substitute_result and
+	/// u32substitute_result).
+	_PCRE2CPP_UTF_ALIASES(basic_substitute_result, substitute_result);
 } // namespace pcre2cpp
 
 /// @}

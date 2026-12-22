@@ -138,20 +138,9 @@ namespace pcre2cpp {
 		[[nodiscard]] const _string_type& get_error() const noexcept { return _message; }
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_pcre2cpp_exception for UTF-8.
-	using u8pcre2cpp_exception = basic_pcre2cpp_exception<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_pcre2cpp_exception for UTF-16.
-	using u16pcre2cpp_exception = basic_pcre2cpp_exception<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_pcre2cpp_exception for UTF-32.
-	using u32pcre2cpp_exception = basic_pcre2cpp_exception<utf_type::Utf32>;
-#endif
-	/// @brief basic_pcre2cpp_exception for the default UTF type.
-	using pcre2cpp_exception = basic_pcre2cpp_exception<DefaultUtfType>;
+	/// @brief basic_pcre2cpp_exception for the default UTF type (also u8pcre2cpp_exception, u16pcre2cpp_exception and
+	/// u32pcre2cpp_exception).
+	_PCRE2CPP_UTF_ALIASES(basic_pcre2cpp_exception, pcre2cpp_exception);
 #pragma endregion
 
 #pragma region REGEX_EXCEPTION
@@ -162,47 +151,14 @@ namespace pcre2cpp {
 	 */
 	template<utf_type Utf>
 	class basic_regex_exception : public basic_pcre2cpp_exception<Utf> {
-	private:
-		using _string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
-
 	public:
-		/**
-		 * @brief Exception with a message.
-		 * @param message error message
-		 */
-		explicit basic_regex_exception(const _string_view_type message) : basic_pcre2cpp_exception<Utf>(message) {}
-
-		/**
-		 * @brief Exception with the message of a PCRE2 error code (e.g. of deserialization).
-		 * @param error_code PCRE2 error code
-		 */
-		explicit basic_regex_exception(const int error_code) : basic_pcre2cpp_exception<Utf>(error_code) {}
-
-		/**
-		 * @brief Exception with the message of a compile error.
-		 * @param error_code PCRE2 compile error code
-		 * @param error_offset offset of the error in the pattern
-		 */
-		basic_regex_exception(const int error_code, const size_t error_offset)
-			: basic_pcre2cpp_exception<Utf>(error_code, error_offset) {}
-
-		using basic_pcre2cpp_exception<Utf>::get_error;
+		/// @brief Constructors of basic_pcre2cpp_exception (a message, an error code, an error code and its offset).
+		using basic_pcre2cpp_exception<Utf>::basic_pcre2cpp_exception;
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_regex_exception for UTF-8.
-	using u8regex_exception = basic_regex_exception<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_regex_exception for UTF-16.
-	using u16regex_exception = basic_regex_exception<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_regex_exception for UTF-32.
-	using u32regex_exception = basic_regex_exception<utf_type::Utf32>;
-#endif
-	/// @brief basic_regex_exception for the default UTF type.
-	using regex_exception = basic_regex_exception<DefaultUtfType>;
+	/// @brief basic_regex_exception for the default UTF type (also u8regex_exception, u16regex_exception and
+	/// u32regex_exception).
+	_PCRE2CPP_UTF_ALIASES(basic_regex_exception, regex_exception);
 #pragma endregion
 
 #pragma region MATCH_RESULT_EXCEPTION
@@ -213,39 +169,14 @@ namespace pcre2cpp {
 	 */
 	template<utf_type Utf>
 	class basic_match_result_exception : public basic_pcre2cpp_exception<Utf> {
-	private:
-		using _string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
-
 	public:
-		/**
-		 * @brief Exception with a message.
-		 * @param message error message
-		 */
-		explicit basic_match_result_exception(const _string_view_type message) : basic_pcre2cpp_exception<Utf>(message) {}
-
-		/**
-		 * @brief Exception with the message of a match error.
-		 * @param error_code PCRE2 match error code
-		 */
-		explicit basic_match_result_exception(const int error_code) : basic_pcre2cpp_exception<Utf>(error_code) {}
-
-		using basic_pcre2cpp_exception<Utf>::get_error;
+		/// @brief Constructors of basic_pcre2cpp_exception (a message, an error code, an error code and its offset).
+		using basic_pcre2cpp_exception<Utf>::basic_pcre2cpp_exception;
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_match_result_exception for UTF-8.
-	using u8match_result_exception = basic_match_result_exception<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_match_result_exception for UTF-16.
-	using u16match_result_exception = basic_match_result_exception<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_match_result_exception for UTF-32.
-	using u32match_result_exception = basic_match_result_exception<utf_type::Utf32>;
-#endif
-	/// @brief basic_match_result_exception for the default UTF type.
-	using match_result_exception = basic_match_result_exception<DefaultUtfType>;
+	/// @brief basic_match_result_exception for the default UTF type (also u8match_result_exception,
+	/// u16match_result_exception and u32match_result_exception).
+	_PCRE2CPP_UTF_ALIASES(basic_match_result_exception, match_result_exception);
 #pragma endregion
 
 #pragma region SUBSTITUTE_RESULT_EXCEPTION
@@ -256,39 +187,14 @@ namespace pcre2cpp {
 	 */
 	template<utf_type Utf>
 	class basic_substitute_result_exception : public basic_pcre2cpp_exception<Utf> {
-	private:
-		using _string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
-
 	public:
-		/**
-		 * @brief Exception with a message.
-		 * @param message error message
-		 */
-		explicit basic_substitute_result_exception(const _string_view_type message) : basic_pcre2cpp_exception<Utf>(message) {}
-
-		/**
-		 * @brief Exception with the message of a substitution error.
-		 * @param error_code PCRE2 error code
-		 */
-		explicit basic_substitute_result_exception(const int error_code) : basic_pcre2cpp_exception<Utf>(error_code) {}
-
-		using basic_pcre2cpp_exception<Utf>::get_error;
+		/// @brief Constructors of basic_pcre2cpp_exception (a message, an error code, an error code and its offset).
+		using basic_pcre2cpp_exception<Utf>::basic_pcre2cpp_exception;
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_substitute_result_exception for UTF-8.
-	using u8substitute_result_exception = basic_substitute_result_exception<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_substitute_result_exception for UTF-16.
-	using u16substitute_result_exception = basic_substitute_result_exception<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_substitute_result_exception for UTF-32.
-	using u32substitute_result_exception = basic_substitute_result_exception<utf_type::Utf32>;
-#endif
-	/// @brief basic_substitute_result_exception for the default UTF type.
-	using substitute_result_exception = basic_substitute_result_exception<DefaultUtfType>;
+	/// @brief basic_substitute_result_exception for the default UTF type (also u8substitute_result_exception,
+	/// u16substitute_result_exception and u32substitute_result_exception).
+	_PCRE2CPP_UTF_ALIASES(basic_substitute_result_exception, substitute_result_exception);
 #pragma endregion
 #endif
 } // namespace pcre2cpp

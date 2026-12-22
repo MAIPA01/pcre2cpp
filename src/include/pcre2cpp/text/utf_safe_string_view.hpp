@@ -166,20 +166,9 @@ namespace pcre2cpp {
 		[[nodiscard]] constexpr bool empty() const noexcept { return _text.empty(); }
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_utf_safe_string_view for UTF-8.
-	using u8utf_safe_string_view = basic_utf_safe_string_view<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_utf_safe_string_view for UTF-16.
-	using u16utf_safe_string_view = basic_utf_safe_string_view<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_utf_safe_string_view for UTF-32.
-	using u32utf_safe_string_view = basic_utf_safe_string_view<utf_type::Utf32>;
-#endif
-	/// @brief basic_utf_safe_string_view for the default UTF type.
-	using utf_safe_string_view = basic_utf_safe_string_view<DefaultUtfType>;
+	/// @brief basic_utf_safe_string_view for the default UTF type (also u8utf_safe_string_view, u16utf_safe_string_view
+	/// and u32utf_safe_string_view).
+	_PCRE2CPP_UTF_ALIASES(basic_utf_safe_string_view, utf_safe_string_view);
 
 	namespace utils {
 		/**
@@ -208,6 +197,26 @@ namespace pcre2cpp {
 			constexpr basic_subject(const Text& value) noexcept // NOLINT(google-explicit-constructor)
 				: text(value) {}
 		};
+
+		/**
+		 * @brief Searched text of a search whose result refers to the text: a temporary string is refused at compile
+		 * time (the result would refer to a destroyed string).
+		 * @tparam Utf UTF type
+		 */
+		template<utf_type Utf>
+		struct basic_kept_subject : basic_subject<Utf> {
+			using basic_subject<Utf>::basic_subject;
+
+			/// @brief Text checked before (a temporary string cannot reach it: that would be two conversions).
+			constexpr basic_kept_subject(const basic_subject<Utf>& subject) noexcept // NOLINT(google-explicit-constructor)
+				: basic_subject<Utf>(subject) {}
+
+			/// @brief Deleted: the result would refer to a destroyed temporary string.
+			basic_kept_subject(typename pcre2_data<Utf>::string_type&&)		  = delete;
+			/// @brief Deleted: the result would refer to a destroyed temporary string.
+			basic_kept_subject(const typename pcre2_data<Utf>::string_type&&) = delete;
+		};
+
 	} // namespace utils
 } // namespace pcre2cpp
 

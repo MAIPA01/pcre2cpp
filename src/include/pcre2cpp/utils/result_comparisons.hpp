@@ -19,12 +19,18 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <pcre2cpp/exceptions/exceptions.hpp>
 #include <pcre2cpp/match/match_error_codes.hpp>
+#include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/pcre2_data.hpp>
+
+#include <type_traits>
+#include <utility>
 
 /**
  * @defgroup pcre2cpp_utils_result_comparisons result_comparisons
  * @ingroup pcre2cpp_utils
- * @brief Comparisons of match results (<pcre2cpp/utils/result_comparisons.hpp>).
+ * @brief Comparisons and errors of results (<pcre2cpp/utils/result_comparisons.hpp>).
  * @{
  */
 
@@ -86,6 +92,58 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns true when the result has no match with the value.
 		[[nodiscard]] friend bool operator!=(const StringView value, const Result& result) noexcept { return !(result == value); }
+#endif
+	};
+
+	/// @brief True when the result type has get_error_offset() (its error message has the offset of the error).
+	template<class Result, class = void>
+	inline constexpr bool HasErrorOffset = false;
+
+	/// @brief True when the result type has get_error_offset() (its error message has the offset of the error).
+	template<class Result>
+	inline constexpr bool HasErrorOffset<Result, std::void_t<decltype(std::declval<const Result&>().get_error_offset())>> = true;
+
+	/**
+	 * @brief Errors of a result (base of a result type): the message and the exception of the error.
+	 * @tparam Result result type with has_error() and get_error_code() (and get_error_offset() returning
+	 * Result::BadOffset for an error without offset, when the message can have the offset of the error)
+	 * @tparam Utf UTF type of the message
+	 * @tparam Exception exception thrown by throw_error()
+	 */
+	template<class Result, utf_type Utf, template<utf_type> class Exception>
+	struct result_errors {
+	private:
+		friend Result;
+
+		/// @brief Only the result type derives from it.
+		result_errors() noexcept = default;
+
+		/// @brief Returns the result.
+		[[nodiscard]] const Result& _self() const noexcept { return static_cast<const Result&>(*this); }
+
+	public:
+		/// @brief Returns true when the result holds no error (it can still have no value).
+		[[nodiscard]] bool has_result() const noexcept { return !_self().has_error(); }
+
+		/// @brief Returns the message of the error (with the offset of the error when it has one, empty without error).
+		[[nodiscard]] typename pcre2_data<Utf>::string_type get_error_message() const {
+				if (!_self().has_error()) { return {}; }
+			const int error_code = static_cast<int>(_self().get_error_code());
+				if constexpr (HasErrorOffset<Result>) {
+					const size_t offset = _self().get_error_offset();
+						if (offset != Result::BadOffset) { return generate_error_message<Utf>(error_code, offset); }
+				}
+			return generate_error_message<Utf>(error_code);
+		}
+
+#if _PCRE2CPP_HAS_EXCEPTIONS
+		/**
+		 * @brief Throws the error of the result (does nothing without error).
+		 * @throws Exception with the message of the error
+		 */
+		void throw_error() const {
+				if (_self().has_error()) { throw Exception<Utf>(get_error_message()); }
+		}
 #endif
 	};
 } // namespace pcre2cpp::utils

@@ -203,20 +203,9 @@ namespace pcre2cpp {
 		}
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_match_context for UTF-8.
-	using u8match_context = basic_match_context<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_match_context for UTF-16.
-	using u16match_context = basic_match_context<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_match_context for UTF-32.
-	using u32match_context = basic_match_context<utf_type::Utf32>;
-#endif
-	/// @brief basic_match_context for the default UTF type.
-	using match_context = basic_match_context<DefaultUtfType>;
+	/// @brief basic_match_context for the default UTF type (also u8match_context, u16match_context and
+	/// u32match_context).
+	_PCRE2CPP_UTF_ALIASES(basic_match_context, match_context);
 } // namespace pcre2cpp
 
 /// @}

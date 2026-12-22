@@ -169,25 +169,39 @@
 // disabled with PCRE2CPP_DISABLE_UTF8/16/32
 #ifdef PCRE2CPP_DISABLE_UTF8
 #define _PCRE2CPP_HAS_UTF8 0
+#define _PCRE2CPP_UTF8_ALIAS(basic_type, name)
 #else
-#define _PCRE2CPP_HAS_UTF8 1
+#define _PCRE2CPP_HAS_UTF8					   1
+#define _PCRE2CPP_UTF8_ALIAS(basic_type, name) using u8##name = basic_type<utf_type::Utf8>;
 #endif
 
 #ifdef PCRE2CPP_DISABLE_UTF16
 #define _PCRE2CPP_HAS_UTF16 0
+#define _PCRE2CPP_UTF16_ALIAS(basic_type, name)
 #else
-#define _PCRE2CPP_HAS_UTF16 1
+#define _PCRE2CPP_HAS_UTF16						1
+#define _PCRE2CPP_UTF16_ALIAS(basic_type, name) using u16##name = basic_type<utf_type::Utf16>;
 #endif
 
 #ifdef PCRE2CPP_DISABLE_UTF32
 #define _PCRE2CPP_HAS_UTF32 0
+#define _PCRE2CPP_UTF32_ALIAS(basic_type, name)
 #else
-#define _PCRE2CPP_HAS_UTF32 1
+#define _PCRE2CPP_HAS_UTF32						1
+#define _PCRE2CPP_UTF32_ALIAS(basic_type, name) using u32##name = basic_type<utf_type::Utf32>;
 #endif
 
 #if !_PCRE2CPP_HAS_UTF8 && !_PCRE2CPP_HAS_UTF16 && !_PCRE2CPP_HAS_UTF32
 #error "pcre2cpp: at least one of UTF-8, UTF-16 and UTF-32 has to be enabled"
 #endif
+
+// aliases of a template of pcre2cpp: u8<name>, u16<name> and u32<name> of the enabled UTF types and <name> of the
+// default UTF type, e.g. _PCRE2CPP_UTF_ALIASES(basic_regex, regex);
+#define _PCRE2CPP_UTF_ALIASES(basic_type, name) \
+	_PCRE2CPP_UTF8_ALIAS(basic_type, name)      \
+	_PCRE2CPP_UTF16_ALIAS(basic_type, name)     \
+	_PCRE2CPP_UTF32_ALIAS(basic_type, name)     \
+	using name = basic_type<DefaultUtfType>
 
 // pcre2.h declares the functions of every code unit width (pcre2_compile_8, pcre2_compile_16, ...) with 0
 #ifndef PCRE2_CODE_UNIT_WIDTH

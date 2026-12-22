@@ -20,6 +20,7 @@
 
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/ranges.hpp>
 
 #include <mstd/flags.hpp>
 
@@ -63,15 +64,13 @@ namespace pcre2cpp {
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
-	class basic_callout_block {
+	class basic_callout_block
+		: public utils::sub_results_access<basic_callout_block<Utf>, typename utils::pcre2_data<Utf>::string_view_type> {
 	public:
-		/// @brief Offset returned when there is no value.
-		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
-
 		/// @brief String view type of the UTF type.
-		using string_view_type			  = typename utils::pcre2_data<Utf>::string_view_type;
+		using string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
 		/// @brief Callout block of PCRE2.
-		using native_type				  = typename utils::pcre2_data<Utf>::callout_block_type;
+		using native_type	   = typename utils::pcre2_data<Utf>::callout_block_type;
 
 	private:
 		using _char_type = typename utils::pcre2_data<Utf>::string_char_type;
@@ -85,11 +84,16 @@ namespace pcre2cpp {
 			return string_view_type(static_cast<const _char_type*>(data), size);
 		}
 
-		/// @brief Returns true when the group has a value (it was set before the callout).
-		[[nodiscard]] bool _has_group(const size_t idx) const noexcept {
-				if (_block->capture_top == 0 || idx >= _block->capture_top - 1) { return false; }
-			return _block->offset_vector[2 * (idx + 1)] != PCRE2_UNSET;
-		}
+		friend struct utils::sub_results_access<basic_callout_block, string_view_type>;
+
+		/// @brief Returns the offsets of the pairs (the first pair is not set).
+		[[nodiscard]] const size_t* _group_offsets() const noexcept { return _block->offset_vector; }
+
+		/// @brief Returns the number of the pairs (with the groups set before the callout).
+		[[nodiscard]] size_t _group_pairs() const noexcept { return _block->capture_top; }
+
+		/// @brief Returns the text.
+		[[nodiscard]] string_view_type _group_text() const noexcept { return get_subject(); }
 
 	public:
 		/**
@@ -143,59 +147,11 @@ namespace pcre2cpp {
 		[[nodiscard]] callout_flags get_flags() const noexcept {
 			return callout_flags(static_cast<callout_flags_bits>(_block->callout_flags));
 		}
-
-		/**
-		 * @brief Returns true when the group was set before the callout.
-		 * @param idx index of the group (0 is the first group)
-		 */
-		[[nodiscard]] bool has_sub_value(const size_t idx) const noexcept { return _has_group(idx); }
-
-		/**
-		 * @brief Returns the offset of the group from the beginning of the text.
-		 * @param idx index of the group
-		 * @return offset (BadOffset when the group is not set)
-		 */
-		[[nodiscard]] size_t get_sub_result_global_offset(const size_t idx) const noexcept {
-			return _has_group(idx) ? _block->offset_vector[2 * (idx + 1)] : BadOffset;
-		}
-
-		/**
-		 * @brief Returns the size of the group.
-		 * @param idx index of the group
-		 * @return size (0 when the group is not set)
-		 */
-		[[nodiscard]] size_t get_sub_result_size(const size_t idx) const noexcept {
-				if (!_has_group(idx)) { return 0; }
-			const size_t start = _block->offset_vector[2 * (idx + 1)];
-			const size_t end   = _block->offset_vector[(2 * (idx + 1)) + 1];
-			return end < start ? 0 : end - start;
-		}
-
-		/**
-		 * @brief Returns the value of the group (a view of the text).
-		 * @param idx index of the group
-		 * @return value (empty when the group is not set)
-		 */
-		[[nodiscard]] string_view_type get_sub_result_value(const size_t idx) const noexcept {
-				if (!_has_group(idx)) { return string_view_type(); }
-			return get_subject().substr(get_sub_result_global_offset(idx), get_sub_result_size(idx));
-		}
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_callout_block for UTF-8.
-	using u8callout_block = basic_callout_block<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_callout_block for UTF-16.
-	using u16callout_block = basic_callout_block<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_callout_block for UTF-32.
-	using u32callout_block = basic_callout_block<utf_type::Utf32>;
-#endif
-	/// @brief basic_callout_block for the default UTF type.
-	using callout_block = basic_callout_block<DefaultUtfType>;
+	/// @brief basic_callout_block for the default UTF type (also u8callout_block, u16callout_block and
+	/// u32callout_block).
+	_PCRE2CPP_UTF_ALIASES(basic_callout_block, callout_block);
 
 	/**
 	 * @brief A callout of a compiled pattern (basic_regex::get_callouts).
@@ -218,20 +174,8 @@ namespace pcre2cpp {
 		size_t next_item_length;
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_callout_info for UTF-8.
-	using u8callout_info = basic_callout_info<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_callout_info for UTF-16.
-	using u16callout_info = basic_callout_info<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_callout_info for UTF-32.
-	using u32callout_info = basic_callout_info<utf_type::Utf32>;
-#endif
-	/// @brief basic_callout_info for the default UTF type.
-	using callout_info = basic_callout_info<DefaultUtfType>;
+	/// @brief basic_callout_info for the default UTF type (also u8callout_info, u16callout_info and u32callout_info).
+	_PCRE2CPP_UTF_ALIASES(basic_callout_info, callout_info);
 
 	/**
 	 * @brief Data of a callout of a substitution, called after every replacement (only valid in the callout function,
@@ -240,15 +184,13 @@ namespace pcre2cpp {
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
-	class basic_substitute_callout_block {
+	class basic_substitute_callout_block : public utils::sub_results_access<basic_substitute_callout_block<Utf>,
+											 typename utils::pcre2_data<Utf>::string_view_type> {
 	public:
-		/// @brief Offset returned when there is no value.
-		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
-
 		/// @brief String view type of the UTF type.
-		using string_view_type			  = typename utils::pcre2_data<Utf>::string_view_type;
+		using string_view_type = typename utils::pcre2_data<Utf>::string_view_type;
 		/// @brief Substitute callout block of PCRE2.
-		using native_type				  = typename utils::pcre2_data<Utf>::substitute_callout_block_type;
+		using native_type	   = typename utils::pcre2_data<Utf>::substitute_callout_block_type;
 
 	private:
 		using _char_type = typename utils::pcre2_data<Utf>::string_char_type;
@@ -258,23 +200,16 @@ namespace pcre2cpp {
 		/// @brief Length of the text.
 		size_t _subject_length;
 
-		/// @brief Returns true when the group (0 is the whole match) has a value.
-		[[nodiscard]] bool _has_pair(const size_t pair) const noexcept {
-			return pair < _block->oveccount && _block->ovector[2 * pair] != PCRE2_UNSET;
-		}
+		friend struct utils::sub_results_access<basic_substitute_callout_block, string_view_type>;
 
-		/// @brief Returns true when the group with the index (0 is the first group) has a value.
-		[[nodiscard]] bool _has_group(const size_t idx) const noexcept {
-			return idx < get_sub_results_count() && _has_pair(idx + 1);
-		}
+		/// @brief Returns the offsets of the pairs (the first pair is the replaced match).
+		[[nodiscard]] const size_t* _group_offsets() const noexcept { return _block->ovector; }
 
-		/// @brief Returns the value of the group (0 is the whole match).
-		[[nodiscard]] string_view_type _pair_value(const size_t pair) const noexcept {
-				if (!_has_pair(pair)) { return string_view_type(); }
-			const size_t start = _block->ovector[2 * pair];
-			const size_t end   = _block->ovector[(2 * pair) + 1];
-			return get_input().substr(start, end < start ? 0 : end - start);
-		}
+		/// @brief Returns the number of the pairs (with the groups which were set).
+		[[nodiscard]] size_t _group_pairs() const noexcept { return _block->oveccount; }
+
+		/// @brief Returns the text.
+		[[nodiscard]] string_view_type _group_text() const noexcept { return get_input(); }
 
 	public:
 		/**
@@ -311,50 +246,16 @@ namespace pcre2cpp {
 		[[nodiscard]] size_t get_result_global_offset() const noexcept { return _block->ovector[0]; }
 
 		/// @brief Returns the replaced match.
-		[[nodiscard]] string_view_type get_result_value() const noexcept { return _pair_value(0); }
-
-		/// @brief Returns the number of the groups of the match which were set (the highest set group).
-		[[nodiscard]] size_t get_sub_results_count() const noexcept { return _block->oveccount == 0 ? 0 : _block->oveccount - 1; }
-
-		/**
-		 * @brief Returns true when the group has a value.
-		 * @param idx index of the group (0 is the first group)
-		 */
-		[[nodiscard]] bool has_sub_value(const size_t idx) const noexcept { return _has_group(idx); }
-
-		/**
-		 * @brief Returns the offset of the group from the beginning of the text.
-		 * @param idx index of the group
-		 * @return offset (BadOffset when the group has no value)
-		 */
-		[[nodiscard]] size_t get_sub_result_global_offset(const size_t idx) const noexcept {
-			return _has_group(idx) ? _block->ovector[2 * (idx + 1)] : BadOffset;
-		}
-
-		/**
-		 * @brief Returns the value of the group (a view of the text).
-		 * @param idx index of the group
-		 * @return value (empty when the group has no value)
-		 */
-		[[nodiscard]] string_view_type get_sub_result_value(const size_t idx) const noexcept {
-			return _has_group(idx) ? _pair_value(idx + 1) : string_view_type();
+		[[nodiscard]] string_view_type get_result_value() const noexcept {
+			const size_t start = _block->ovector[0];
+			const size_t end   = _block->ovector[1];
+			return get_input().substr(start, end < start ? 0 : end - start);
 		}
 	};
 
-#if _PCRE2CPP_HAS_UTF8
-	/// @brief basic_substitute_callout_block for UTF-8.
-	using u8substitute_callout_block = basic_substitute_callout_block<utf_type::Utf8>;
-#endif
-#if _PCRE2CPP_HAS_UTF16
-	/// @brief basic_substitute_callout_block for UTF-16.
-	using u16substitute_callout_block = basic_substitute_callout_block<utf_type::Utf16>;
-#endif
-#if _PCRE2CPP_HAS_UTF32
-	/// @brief basic_substitute_callout_block for UTF-32.
-	using u32substitute_callout_block = basic_substitute_callout_block<utf_type::Utf32>;
-#endif
-	/// @brief basic_substitute_callout_block for the default UTF type.
-	using substitute_callout_block = basic_substitute_callout_block<DefaultUtfType>;
+	/// @brief basic_substitute_callout_block for the default UTF type (also u8substitute_callout_block,
+	/// u16substitute_callout_block and u32substitute_callout_block).
+	_PCRE2CPP_UTF_ALIASES(basic_substitute_callout_block, substitute_callout_block);
 } // namespace pcre2cpp
 
 /// @}
