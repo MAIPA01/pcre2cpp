@@ -254,6 +254,25 @@ namespace pcre2cpp::test {
 #endif
 	}
 
+	TYPED_TEST(match_range_tests, groups_in_structured_bindings) {
+		const typename TestFixture::regex_type expression(TestFixture::s("(\\d+)-(x)?(\\d+)"));
+		typename TestFixture::result_type result;
+		ASSERT_TRUE(expression.match(TestFixture::t("a 12-34"), result));
+		const auto [first, none, last, out_of_range] = result.template get_sub_results_values<4>();
+		EXPECT_EQ(first, TestFixture::s("12"));
+		EXPECT_TRUE(none.empty()) << "a group without value";
+		EXPECT_EQ(last, TestFixture::s("34"));
+		EXPECT_TRUE(out_of_range.empty()) << "the pattern has 3 groups";
+		EXPECT_TRUE(static_cast<bool>(result.template get_sub_results_values<1>()));
+		const typename TestFixture::result_type empty;
+		EXPECT_FALSE(static_cast<bool>(empty.template get_sub_results_values<1>()));
+		static_assert(noexcept(result.template get_sub_results_values<2>()), "no allocation");
+#if _PCRE2CPP_HAS_CXX26 && __cpp_structured_bindings >= 202'403l
+			if (const auto [number] = empty.template get_sub_results_values<1>()) { ADD_FAILURE() << "no match"; }
+			else { EXPECT_TRUE(number.empty()); }
+#endif
+	}
+
 #if _PCRE2CPP_HAS_CXX20
 	TYPED_TEST(match_range_tests, ranges_algorithms) {
 		const typename TestFixture::regex_type expression(TestFixture::s("\\d"));
@@ -266,6 +285,46 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(offsets, expected);
 		const typename TestFixture::regex_type comma(TestFixture::s(","));
 		EXPECT_EQ(std::ranges::count_if(comma.split(TestFixture::t("a,,b")), [](const auto part) { return part.empty(); }), 1);
+	}
+#endif
+
+// the lazy ranges with the views of C++26
+#ifdef __cpp_lib_ranges_concat
+	TYPED_TEST(match_range_tests, concat_view) {
+		const typename TestFixture::regex_type comma(TestFixture::s(","));
+		std::vector<typename TestFixture::string_type> parts;
+			for (const auto part : std::views::concat(comma.split(TestFixture::t("a,b")), comma.split(TestFixture::t("c")))) {
+				parts.emplace_back(part);
+			}
+		EXPECT_EQ(parts, TestFixture::list("a", "b", "c"));
+
+		const typename TestFixture::regex_type digits(TestFixture::s("(\\d)(\\d)"));
+		typename TestFixture::result_type first;
+		typename TestFixture::result_type second;
+		ASSERT_TRUE(digits.match(TestFixture::t("12"), first));
+		ASSERT_TRUE(digits.match(TestFixture::t("34"), second));
+		const auto groups = std::views::concat(first.get_sub_results_values(), second.get_sub_results_values());
+		EXPECT_EQ(groups.size(), 4u);
+		EXPECT_EQ(std::ranges::count(groups, TestFixture::s("3")), 1);
+	}
+#endif
+#ifdef __cpp_lib_ranges_cache_latest
+	TYPED_TEST(match_range_tests, cache_latest_view) {
+		// the filter and the loop read the same value: the function is called once for every match
+		const typename TestFixture::regex_type expression(TestFixture::s("\\d"));
+		size_t calls		= 0;
+		const auto position = [&calls](const typename TestFixture::result_type& match) -> size_t {
+			++calls;
+			return match.get_result_global_offset();
+		};
+		std::vector<size_t> offsets;
+			for (const size_t offset : expression.matches(TestFixture::t("1a2b3")) | std::views::transform(position) |
+										 std::views::cache_latest | std::views::filter([](const size_t at) { return at != 2; })) {
+				offsets.push_back(offset);
+			}
+		const std::vector<size_t> expected { 0, 4 };
+		EXPECT_EQ(offsets, expected);
+		EXPECT_EQ(calls, 3u);
 	}
 #endif
 } // namespace pcre2cpp::test

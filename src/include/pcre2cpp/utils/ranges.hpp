@@ -19,6 +19,7 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <limits>
@@ -158,6 +159,20 @@ namespace pcre2cpp::utils {
 	};
 
 	/**
+	 * @brief Values of the first Count groups of a match with structured bindings, true when the result has a value.
+	 * @tparam Value value of a group
+	 * @tparam Count number of the groups
+	 */
+	template<class Value, size_t Count>
+	struct sub_results_array : std::array<Value, Count> {
+		/// @brief True when the result has a value.
+		bool matched = false;
+
+		/// @brief Returns true when the result has a value.
+		[[nodiscard]] constexpr explicit operator bool() const noexcept { return matched; }
+	};
+
+	/**
 	 * @brief Groups of a match (base of a result type): read from the offsets of the match, the first pair is the match.
 	 * @details A group has a value when both of its offsets are set and it does not start before the match (when the
 	 * start of the match is set).
@@ -267,6 +282,17 @@ namespace pcre2cpp::utils {
 		[[nodiscard]] StringView get_sub_result_value(const Id& id) const noexcept(NoexceptIds) { return _value_at(_index(id)); }
 	};
 } // namespace pcre2cpp::utils
+
+/// @brief Number of the values of a pcre2cpp::utils::sub_results_array (structured bindings).
+template<class Value, size_t Count>
+struct std::tuple_size<pcre2cpp::utils::sub_results_array<Value, Count>> : std::integral_constant<size_t, Count> {};
+
+/// @brief Type of a value of a pcre2cpp::utils::sub_results_array (structured bindings).
+template<size_t Idx, class Value, size_t Count>
+struct std::tuple_element<Idx, pcre2cpp::utils::sub_results_array<Value, Count>> {
+	/// @brief Every value has the same type.
+	using type = Value;
+};
 
 /// @}
 

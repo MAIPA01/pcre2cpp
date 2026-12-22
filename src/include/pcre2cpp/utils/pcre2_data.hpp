@@ -74,6 +74,24 @@ namespace pcre2cpp {
 #endif
 	};
 
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
+	[[nodiscard]] constexpr std::string_view to_string(const utf_type value) noexcept {
+			// one case when only one UTF type is enabled
+			// NOLINTNEXTLINE(readability-trivial-switch)
+			switch (value) {
+#if _PCRE2CPP_HAS_UTF8
+			case utf_type::Utf8: return "Utf8";
+#endif
+#if _PCRE2CPP_HAS_UTF16
+			case utf_type::Utf16: return "Utf16";
+#endif
+#if _PCRE2CPP_HAS_UTF32
+			case utf_type::Utf32: return "Utf32";
+#endif
+			}
+		return "UNKNOWN";
+	}
+
 	/// @brief Default UTF type of regex, match_result, ...: UTF-8 if it is enabled, otherwise UTF-16, otherwise UTF-32.
 	inline constexpr utf_type DefaultUtfType =
 #if _PCRE2CPP_HAS_UTF8

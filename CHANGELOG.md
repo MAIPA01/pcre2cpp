@@ -135,6 +135,14 @@ major version was increased (the installed package is compatible only with the s
 - Benchmarks of `split` and `replace` with the same loops of the C API.
 - `release_thread_match_data()`: frees the match data and the JIT stacks of the thread (also safe during a search).
 - `split(text, max_splits, split_options, match_options)` with `split_options_bits::KeepGroups` and `SkipEmpty`.
+- C++26: presets `*-cpp26`, CI with GCC 16 and Clang 23 and the reason of a deleted function in the error of the compiler
+  (a temporary string, regex or allocator).
+- `to_struct<T>(result)` (`<pcre2cpp/match/to_struct.hpp>`): named groups read into the members of a struct (numbers,
+  strings, string views and `std::optional`), only with the reflection of C++26 (GCC 16, `-freflection`, preset
+  `linux-gcc-reflection`).
+- `result.get_sub_results_values<Count>()`: the first groups in structured bindings, without allocation.
+- `to_string` of every enum (`constexpr`, `"UNKNOWN"` for a value without a name), `All` of every enum of flags and
+  `MinNum` and `MaxNum` of the enums with consecutive values (`newline_type`, `bsr_type`, `substitute_case`).
 - `PCRE2CPP_ENABLE_THREAD_SANITIZER` (preset `linux-clang-thread-sanitizer`) and a CI job of the tests with
   ThreadSanitizer.
 - `basic_regex_cache` (`regex_cache`, `<pcre2cpp/regex/regex_cache.hpp>`): optional cache of compiled patterns with a

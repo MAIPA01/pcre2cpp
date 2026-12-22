@@ -2,6 +2,7 @@
 // Output:
 // Sub match 0: 23 at: 2
 // Sub match 1: a at: 4
+// number: 23, letter: a
 #include <pcre2cpp/pcre2cpp.hpp>
 
 #include <iostream>
@@ -15,6 +16,9 @@ int main() {
 					std::cout << "Sub match " << i << ": " << result.get_sub_result_value(i)
 							  << " at: " << result.get_sub_result_global_offset(i) << '\n';
 				}
+			// the first two groups at once
+			const auto [number, letter] = result.get_sub_results_values<2>();
+			std::cout << "number: " << number << ", letter: " << letter << '\n';
 		}
 	return 0;
 }

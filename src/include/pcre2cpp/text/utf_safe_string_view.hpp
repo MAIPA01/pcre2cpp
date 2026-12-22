@@ -112,7 +112,9 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Deleted: the view would refer to a destroyed temporary string.
-		explicit basic_utf_safe_string_view(string_type&& text) = delete;
+		explicit basic_utf_safe_string_view(string_type&& text) = _PCRE2CPP_DELETE(
+		  "the view would refer to a destroyed temporary string, keep the string in a variable"
+		);
 
 		/**
 		 * @brief Checks the UTF of a text with PCRE2 (the same check as before a search).
@@ -212,9 +214,13 @@ namespace pcre2cpp {
 				: basic_subject<Utf>(subject) {}
 
 			/// @brief Deleted: the result would refer to a destroyed temporary string.
-			basic_kept_subject(typename pcre2_data<Utf>::string_type&&)		  = delete;
+			basic_kept_subject(typename pcre2_data<Utf>::string_type&&) = _PCRE2CPP_DELETE(
+			  "the result would refer to a destroyed temporary string, keep the string in a variable"
+			);
 			/// @brief Deleted: the result would refer to a destroyed temporary string.
-			basic_kept_subject(const typename pcre2_data<Utf>::string_type&&) = delete;
+			basic_kept_subject(const typename pcre2_data<Utf>::string_type&&) = _PCRE2CPP_DELETE(
+			  "the result would refer to a destroyed temporary string, keep the string in a variable"
+			);
 		};
 
 	} // namespace utils

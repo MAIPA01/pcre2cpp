@@ -28,8 +28,10 @@ def main():
     profdata = build / 'coverage_report' / 'coverage.profdata'
     if not profdata.exists():
         sys.exit(f'{profdata} not found: build the target coverage_report_pcre2cpp-tests first')
-    programs = sorted(p for p in glob.glob(str(build / 'tests' / 'pcre2cpp-*tests')) +
-                      glob.glob(str(build / 'examples' / 'pcre2cpp-example-*')) if os.access(p, os.X_OK))
+    # tests first: llvm-cov uses the first program with a function, and an inline function which an example does not use
+    # has no executions there
+    programs = [p for folder, name in (('tests', 'pcre2cpp-*tests'), ('examples', 'pcre2cpp-example-*'))
+                for p in sorted(glob.glob(str(build / folder / name)), key=lambda p: (len(p), p)) if os.access(p, os.X_OK)]
     objects = [programs[0]] + [arg for p in programs[1:] for arg in ('-object', p)]
     summary = json.loads(subprocess.run([llvm_cov(), 'export', '-summary-only', f'-instr-profile={profdata}',
                                          f'-ignore-filename-regex={IGNORE}', *objects],

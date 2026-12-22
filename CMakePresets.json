@@ -132,6 +132,21 @@
       }
     },
     {
+      "name": "cpp26",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "26"
+      }
+    },
+    {
+      "name": "msvc-cpp26",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "23",
+        "CMAKE_PROJECT_pcre2cpp_INCLUDE": "cmake/msvc_cxx26.cmake"
+      }
+    },
+    {
       "name": "debug",
       "hidden": true,
       "cacheVariables": {
@@ -237,6 +252,17 @@
       ]
     },
     {
+      "name": "x64-debug-cpp26",
+      "displayName": "Windows x64 clang Debug c++26",
+      "inherits": [
+        "windows",
+        "clang",
+        "x64",
+        "cpp26",
+        "debug"
+      ]
+    },
+    {
       "name": "x64-release-cpp17",
       "displayName": "Windows x64 clang Release c++17",
       "inherits": [
@@ -266,6 +292,17 @@
         "clang",
         "x64",
         "cpp23",
+        "release"
+      ]
+    },
+    {
+      "name": "x64-release-cpp26",
+      "displayName": "Windows x64 clang Release c++26",
+      "inherits": [
+        "windows",
+        "clang",
+        "x64",
+        "cpp26",
         "release"
       ]
     },
@@ -303,6 +340,17 @@
       ]
     },
     {
+      "name": "x86-debug-cpp26",
+      "displayName": "Windows x86 clang Debug c++26",
+      "inherits": [
+        "windows",
+        "clang",
+        "x86",
+        "cpp26",
+        "debug"
+      ]
+    },
+    {
       "name": "x86-release-cpp17",
       "displayName": "Windows x86 clang Release c++17",
       "inherits": [
@@ -332,6 +380,17 @@
         "clang",
         "x86",
         "cpp23",
+        "release"
+      ]
+    },
+    {
+      "name": "x86-release-cpp26",
+      "displayName": "Windows x86 clang Release c++26",
+      "inherits": [
+        "windows",
+        "clang",
+        "x86",
+        "cpp26",
         "release"
       ]
     },
@@ -369,6 +428,17 @@
       ]
     },
     {
+      "name": "msvc-x64-debug-cpp26",
+      "displayName": "Windows x64 MSVC Debug c++26",
+      "inherits": [
+        "windows",
+        "msvc",
+        "x64",
+        "msvc-cpp26",
+        "debug"
+      ]
+    },
+    {
       "name": "msvc-x64-release-cpp17",
       "displayName": "Windows x64 MSVC Release c++17",
       "inherits": [
@@ -398,6 +468,17 @@
         "msvc",
         "x64",
         "cpp23",
+        "release"
+      ]
+    },
+    {
+      "name": "msvc-x64-release-cpp26",
+      "displayName": "Windows x64 MSVC Release c++26",
+      "inherits": [
+        "windows",
+        "msvc",
+        "x64",
+        "msvc-cpp26",
         "release"
       ]
     },
@@ -444,6 +525,16 @@
       ]
     },
     {
+      "name": "linux-gcc-debug-cpp26",
+      "displayName": "Linux gcc Debug c++26",
+      "inherits": [
+        "linux",
+        "gcc",
+        "cpp26",
+        "debug"
+      ]
+    },
+    {
       "name": "linux-gcc-release-cpp17",
       "displayName": "Linux gcc Release c++17",
       "inherits": [
@@ -470,6 +561,16 @@
         "linux",
         "gcc",
         "cpp23",
+        "release"
+      ]
+    },
+    {
+      "name": "linux-gcc-release-cpp26",
+      "displayName": "Linux gcc Release c++26",
+      "inherits": [
+        "linux",
+        "gcc",
+        "cpp26",
         "release"
       ]
     },
@@ -504,6 +605,16 @@
       ]
     },
     {
+      "name": "linux-clang-debug-cpp26",
+      "displayName": "Linux clang Debug c++26",
+      "inherits": [
+        "linux",
+        "clang",
+        "cpp26",
+        "debug"
+      ]
+    },
+    {
       "name": "linux-clang-release-cpp17",
       "displayName": "Linux clang Release c++17",
       "inherits": [
@@ -530,6 +641,16 @@
         "linux",
         "clang",
         "cpp23",
+        "release"
+      ]
+    },
+    {
+      "name": "linux-clang-release-cpp26",
+      "displayName": "Linux clang Release c++26",
+      "inherits": [
+        "linux",
+        "clang",
+        "cpp26",
         "release"
       ]
     },
@@ -587,6 +708,19 @@
         "debug",
         "sanitizers"
       ]
+    },
+    {
+      "name": "linux-gcc-reflection",
+      "displayName": "Linux gcc reflection (GCC 16)",
+      "inherits": [
+        "linux",
+        "gcc",
+        "cpp26",
+        "debug"
+      ],
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "-freflection"
+      }
     },
     {
       "name": "linux-clang-thread-sanitizer",
@@ -663,6 +797,16 @@
       ]
     },
     {
+      "name": "macos-clang-debug-cpp26",
+      "displayName": "macOS clang Debug c++26",
+      "inherits": [
+        "macos",
+        "clang",
+        "cpp26",
+        "debug"
+      ]
+    },
+    {
       "name": "macos-clang-release-cpp17",
       "displayName": "macOS clang Release c++17",
       "inherits": [
@@ -691,6 +835,16 @@
         "cpp23",
         "release"
       ]
+    },
+    {
+      "name": "macos-clang-release-cpp26",
+      "displayName": "macOS clang Release c++26",
+      "inherits": [
+        "macos",
+        "clang",
+        "cpp26",
+        "release"
+      ]
     }
   ],
   "buildPresets": [
@@ -707,6 +861,10 @@
       "configurePreset": "x64-debug-cpp23"
     },
     {
+      "name": "x64-debug-cpp26",
+      "configurePreset": "x64-debug-cpp26"
+    },
+    {
       "name": "x64-release-cpp17",
       "configurePreset": "x64-release-cpp17"
     },
@@ -717,6 +875,10 @@
     {
       "name": "x64-release-cpp23",
       "configurePreset": "x64-release-cpp23"
+    },
+    {
+      "name": "x64-release-cpp26",
+      "configurePreset": "x64-release-cpp26"
     },
     {
       "name": "x86-debug-cpp17",
@@ -731,6 +893,10 @@
       "configurePreset": "x86-debug-cpp23"
     },
     {
+      "name": "x86-debug-cpp26",
+      "configurePreset": "x86-debug-cpp26"
+    },
+    {
       "name": "x86-release-cpp17",
       "configurePreset": "x86-release-cpp17"
     },
@@ -741,6 +907,10 @@
     {
       "name": "x86-release-cpp23",
       "configurePreset": "x86-release-cpp23"
+    },
+    {
+      "name": "x86-release-cpp26",
+      "configurePreset": "x86-release-cpp26"
     },
     {
       "name": "msvc-x64-debug-cpp17",
@@ -755,6 +925,10 @@
       "configurePreset": "msvc-x64-debug-cpp23"
     },
     {
+      "name": "msvc-x64-debug-cpp26",
+      "configurePreset": "msvc-x64-debug-cpp26"
+    },
+    {
       "name": "msvc-x64-release-cpp17",
       "configurePreset": "msvc-x64-release-cpp17"
     },
@@ -765,6 +939,10 @@
     {
       "name": "msvc-x64-release-cpp23",
       "configurePreset": "msvc-x64-release-cpp23"
+    },
+    {
+      "name": "msvc-x64-release-cpp26",
+      "configurePreset": "msvc-x64-release-cpp26"
     },
     {
       "name": "msvc-x64-modules",
@@ -783,6 +961,10 @@
       "configurePreset": "linux-gcc-debug-cpp23"
     },
     {
+      "name": "linux-gcc-debug-cpp26",
+      "configurePreset": "linux-gcc-debug-cpp26"
+    },
+    {
       "name": "linux-gcc-release-cpp17",
       "configurePreset": "linux-gcc-release-cpp17"
     },
@@ -793,6 +975,10 @@
     {
       "name": "linux-gcc-release-cpp23",
       "configurePreset": "linux-gcc-release-cpp23"
+    },
+    {
+      "name": "linux-gcc-release-cpp26",
+      "configurePreset": "linux-gcc-release-cpp26"
     },
     {
       "name": "linux-clang-debug-cpp17",
@@ -807,6 +993,10 @@
       "configurePreset": "linux-clang-debug-cpp23"
     },
     {
+      "name": "linux-clang-debug-cpp26",
+      "configurePreset": "linux-clang-debug-cpp26"
+    },
+    {
       "name": "linux-clang-release-cpp17",
       "configurePreset": "linux-clang-release-cpp17"
     },
@@ -817,6 +1007,10 @@
     {
       "name": "linux-clang-release-cpp23",
       "configurePreset": "linux-clang-release-cpp23"
+    },
+    {
+      "name": "linux-clang-release-cpp26",
+      "configurePreset": "linux-clang-release-cpp26"
     },
     {
       "name": "linux-clang-modules",
@@ -837,6 +1031,10 @@
     {
       "name": "linux-gcc-sanitizers",
       "configurePreset": "linux-gcc-sanitizers"
+    },
+    {
+      "name": "linux-gcc-reflection",
+      "configurePreset": "linux-gcc-reflection"
     },
     {
       "name": "linux-clang-thread-sanitizer",
@@ -867,6 +1065,10 @@
       "configurePreset": "macos-clang-debug-cpp23"
     },
     {
+      "name": "macos-clang-debug-cpp26",
+      "configurePreset": "macos-clang-debug-cpp26"
+    },
+    {
       "name": "macos-clang-release-cpp17",
       "configurePreset": "macos-clang-release-cpp17"
     },
@@ -877,6 +1079,10 @@
     {
       "name": "macos-clang-release-cpp23",
       "configurePreset": "macos-clang-release-cpp23"
+    },
+    {
+      "name": "macos-clang-release-cpp26",
+      "configurePreset": "macos-clang-release-cpp26"
     }
   ],
   "testPresets": [
@@ -897,6 +1103,13 @@
     {
       "name": "x64-debug-cpp23",
       "configurePreset": "x64-debug-cpp23",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "x64-debug-cpp26",
+      "configurePreset": "x64-debug-cpp26",
       "output": {
         "outputOnFailure": true
       }
@@ -923,6 +1136,13 @@
       }
     },
     {
+      "name": "x64-release-cpp26",
+      "configurePreset": "x64-release-cpp26",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "x86-debug-cpp17",
       "configurePreset": "x86-debug-cpp17",
       "output": {
@@ -939,6 +1159,13 @@
     {
       "name": "x86-debug-cpp23",
       "configurePreset": "x86-debug-cpp23",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "x86-debug-cpp26",
+      "configurePreset": "x86-debug-cpp26",
       "output": {
         "outputOnFailure": true
       }
@@ -965,6 +1192,13 @@
       }
     },
     {
+      "name": "x86-release-cpp26",
+      "configurePreset": "x86-release-cpp26",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "msvc-x64-debug-cpp17",
       "configurePreset": "msvc-x64-debug-cpp17",
       "output": {
@@ -986,6 +1220,13 @@
       }
     },
     {
+      "name": "msvc-x64-debug-cpp26",
+      "configurePreset": "msvc-x64-debug-cpp26",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "msvc-x64-release-cpp17",
       "configurePreset": "msvc-x64-release-cpp17",
       "output": {
@@ -1002,6 +1243,13 @@
     {
       "name": "msvc-x64-release-cpp23",
       "configurePreset": "msvc-x64-release-cpp23",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "msvc-x64-release-cpp26",
+      "configurePreset": "msvc-x64-release-cpp26",
       "output": {
         "outputOnFailure": true
       }
@@ -1035,6 +1283,13 @@
       }
     },
     {
+      "name": "linux-gcc-debug-cpp26",
+      "configurePreset": "linux-gcc-debug-cpp26",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "linux-gcc-release-cpp17",
       "configurePreset": "linux-gcc-release-cpp17",
       "output": {
@@ -1051,6 +1306,13 @@
     {
       "name": "linux-gcc-release-cpp23",
       "configurePreset": "linux-gcc-release-cpp23",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-gcc-release-cpp26",
+      "configurePreset": "linux-gcc-release-cpp26",
       "output": {
         "outputOnFailure": true
       }
@@ -1077,6 +1339,13 @@
       }
     },
     {
+      "name": "linux-clang-debug-cpp26",
+      "configurePreset": "linux-clang-debug-cpp26",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "linux-clang-release-cpp17",
       "configurePreset": "linux-clang-release-cpp17",
       "output": {
@@ -1093,6 +1362,13 @@
     {
       "name": "linux-clang-release-cpp23",
       "configurePreset": "linux-clang-release-cpp23",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang-release-cpp26",
+      "configurePreset": "linux-clang-release-cpp26",
       "output": {
         "outputOnFailure": true
       }
@@ -1128,6 +1404,13 @@
     {
       "name": "linux-gcc-sanitizers",
       "configurePreset": "linux-gcc-sanitizers",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-gcc-reflection",
+      "configurePreset": "linux-gcc-reflection",
       "output": {
         "outputOnFailure": true
       }
@@ -1175,6 +1458,13 @@
       }
     },
     {
+      "name": "macos-clang-debug-cpp26",
+      "configurePreset": "macos-clang-debug-cpp26",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "macos-clang-release-cpp17",
       "configurePreset": "macos-clang-release-cpp17",
       "output": {
@@ -1191,6 +1481,13 @@
     {
       "name": "macos-clang-release-cpp23",
       "configurePreset": "macos-clang-release-cpp23",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "macos-clang-release-cpp26",
+      "configurePreset": "macos-clang-release-cpp26",
       "output": {
         "outputOnFailure": true
       }

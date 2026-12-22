@@ -24,7 +24,13 @@ set(PCRE2CPP_EXAMPLES
 	pattern_info
 	utf_safe_string_view
 	regex_cache
+	enums
 )
+
+# reflection of C++26 is an experimental option of GCC 16 (preset linux-gcc-reflection)
+if(CMAKE_CXX_FLAGS MATCHES "-freflection")
+	list(APPEND PCRE2CPP_EXAMPLES to_struct)
+endif()
 
 # UTF-16 example needs UTF-8 (std::cout), UTF-16 and UTF-32
 if(PCRE2CPP_DISABLE_UTF8 OR PCRE2CPP_DISABLE_UTF16 OR PCRE2CPP_DISABLE_UTF32)

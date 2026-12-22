@@ -923,12 +923,15 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Deleted: the range would refer to a destroyed regex.
-		basic_match_range<Utf> matches(_subject_type text, size_t offset = 0,
-		  match_options opts = match_options_bits::None) const&&  = delete;
+		basic_match_range<Utf> matches(
+		  _subject_type text, size_t offset = 0, match_options opts = match_options_bits::None
+		) const&& = _PCRE2CPP_DELETE("the range would refer to a destroyed temporary regex, keep the regex in a variable");
 
 		/// @brief Deleted: the range would refer to a destroyed regex.
-		basic_split_range<Utf> split(_subject_type text, size_t max_splits = 0, split_options sopts = split_options_bits::None,
-		  match_options mopts = match_options_bits::None) const&& = delete;
+		basic_split_range<Utf> split(
+		  _subject_type text, size_t max_splits = 0, split_options sopts = split_options_bits::None,
+		  match_options mopts = match_options_bits::None
+		) const&& = _PCRE2CPP_DELETE("the range would refer to a destroyed temporary regex, keep the regex in a variable");
 
 #pragma endregion
 

@@ -2542,6 +2542,9 @@ PREDEFINED             = __cplusplus=202302L \
                          _PCRE2CPP_CPLUSPLUS=202302L \
                          _PCRE2CPP_HAS_CXX20=1 \
                          _PCRE2CPP_HAS_CXX23=1 \
+                         _PCRE2CPP_HAS_CXX26=1 \
+                         _PCRE2CPP_HAS_REFLECTION=1 \
+                         "_PCRE2CPP_DELETE(reason)=delete" \
                          _PCRE2CPP_HAS_UTF8=1 \
                          _PCRE2CPP_HAS_UTF16=1 \
                          _PCRE2CPP_HAS_UTF32=1 \

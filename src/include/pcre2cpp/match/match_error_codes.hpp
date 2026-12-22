@@ -21,6 +21,7 @@
 #include <pcre2.h>
 
 #include <cstdint>
+#include <string_view>
 
 /**
  * @defgroup pcre2cpp_match match
@@ -191,6 +192,70 @@ namespace pcre2cpp {
 		FreshMatchData = PCRE2_ERROR_FRESHMATCHDATA,
 #endif
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
+	[[nodiscard]] constexpr std::string_view to_string(const match_error_codes value) noexcept {
+			switch (value) {
+			case match_error_codes::None:			   return "None";
+			case match_error_codes::NoMatch:		   return "NoMatch";
+			case match_error_codes::Partial:		   return "Partial";
+			case match_error_codes::BadData:		   return "BadData";
+			case match_error_codes::MixedTables:	   return "MixedTables";
+			case match_error_codes::BadMagic:		   return "BadMagic";
+			case match_error_codes::BadMode:		   return "BadMode";
+			case match_error_codes::BadOffset:		   return "BadOffset";
+			case match_error_codes::BadOption:		   return "BadOption";
+			case match_error_codes::BadReplacement:	   return "BadReplacement";
+			case match_error_codes::BadUTFOffset:	   return "BadUTFOffset";
+			case match_error_codes::Callout:		   return "Callout";
+			case match_error_codes::DfaBadRestart:	   return "DfaBadRestart";
+			case match_error_codes::DfaRecurse:		   return "DfaRecurse";
+			case match_error_codes::DfaUCond:		   return "DfaUCond";
+			case match_error_codes::DfaUFunc:		   return "DfaUFunc";
+			case match_error_codes::DfaUItem:		   return "DfaUItem";
+			case match_error_codes::DfaWorkspaceSize:  return "DfaWorkspaceSize";
+			case match_error_codes::Internal:		   return "Internal";
+			case match_error_codes::JITBadOption:	   return "JITBadOption";
+			case match_error_codes::JITStackLimit:	   return "JITStackLimit";
+			case match_error_codes::MatchLimit:		   return "MatchLimit";
+			case match_error_codes::NoMemory:		   return "NoMemory";
+			case match_error_codes::NoSubstring:	   return "NoSubstring";
+			case match_error_codes::NoUniqueSubstring: return "NoUniqueSubstring";
+			case match_error_codes::Null:			   return "Null";
+			case match_error_codes::RecurseLoop:	   return "RecurseLoop";
+			case match_error_codes::DepthLimit:		   return "DepthLimit";
+			case match_error_codes::Unavailable:	   return "Unavailable";
+			case match_error_codes::Unset:			   return "Unset";
+			case match_error_codes::BadOffsetLimit:	   return "BadOffsetLimit";
+			case match_error_codes::BadRepEscape:	   return "BadRepEscape";
+			case match_error_codes::RepMissingBrace:   return "RepMissingBrace";
+			case match_error_codes::BadSubstitution:   return "BadSubstitution";
+			case match_error_codes::BadSubsPattern:	   return "BadSubsPattern";
+			case match_error_codes::TooManyReplace:	   return "TooManyReplace";
+			case match_error_codes::BadSerializedData: return "BadSerializedData";
+			case match_error_codes::HeapLimit:		   return "HeapLimit";
+			case match_error_codes::DfaUInvalidUTF:	   return "DfaUInvalidUTF";
+			case match_error_codes::InvalidOffset:	   return "InvalidOffset";
+			case match_error_codes::JITUnsupported:	   return "JITUnsupported";
+			case match_error_codes::ReplaceCase:	   return "ReplaceCase";
+			case match_error_codes::TooLargeReplace:   return "TooLargeReplace";
+			case match_error_codes::DiffSubsPattern:   return "DiffSubsPattern";
+			case match_error_codes::DiffSubsSubject:   return "DiffSubsSubject";
+			case match_error_codes::DiffSubsOffset:	   return "DiffSubsOffset";
+			case match_error_codes::DiffSubsOptions:   return "DiffSubsOptions";
+			case match_error_codes::BadBackslashK:	   return "BadBackslashK";
+#ifdef PCRE2_ERROR_PARTIALSUBS
+			case match_error_codes::PartialSubs: return "PartialSubs";
+#endif
+#ifdef PCRE2_ERROR_BADOFFSETLIMITVALUE
+			case match_error_codes::BadOffsetLimitValue: return "BadOffsetLimitValue";
+#endif
+#ifdef PCRE2_ERROR_FRESHMATCHDATA
+			case match_error_codes::FreshMatchData: return "FreshMatchData";
+#endif
+			}
+		return "UNKNOWN";
+	}
 } // namespace pcre2cpp
 
 /// @}

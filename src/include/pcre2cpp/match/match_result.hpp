@@ -415,6 +415,23 @@ namespace pcre2cpp {
 					} };
 		}
 
+		/**
+		 * @brief Returns the values of the first Count groups for structured bindings, views of the text (empty for a
+		 * group without value and for an index out of range). The returned object is true when the result has a value.
+		 * @code
+		 * const auto [year, month] = result.get_sub_results_values<2>();
+		 * if (const auto [year, month] = result.get_sub_results_values<2>()) { use(year, month); } // C++26
+		 * @endcode
+		 * @tparam Count number of the groups
+		 */
+		template<size_t Count>
+		[[nodiscard]] utils::sub_results_array<string_view_type, Count> get_sub_results_values() const noexcept {
+			utils::sub_results_array<string_view_type, Count> values;
+			values.matched = has_value();
+				for (size_t idx = 0; idx != Count; ++idx) { values[idx] = this->_value_at(idx); }
+			return values;
+		}
+
 #pragma endregion
 
 #pragma region SUB_RESULTS

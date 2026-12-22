@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string_view>
 
 /**
  * @defgroup pcre2cpp_match_callout callout
@@ -51,8 +52,21 @@ namespace pcre2cpp {
 		/// @brief The first callout after a new start of the match (bumpalong), not with JIT
 		StartMatch = PCRE2_CALLOUT_STARTMATCH,
 		/// @brief The first callout after a backtrack, not with JIT
-		Backtrack  = PCRE2_CALLOUT_BACKTRACK
+		Backtrack  = PCRE2_CALLOUT_BACKTRACK,
+		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
+		All		   = StartMatch | Backtrack
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. more than one flag).
+	[[nodiscard]] constexpr std::string_view to_string(const callout_flags_bits value) noexcept {
+			switch (value) {
+			case callout_flags_bits::None:		 return "None";
+			case callout_flags_bits::StartMatch: return "StartMatch";
+			case callout_flags_bits::Backtrack:	 return "Backtrack";
+			case callout_flags_bits::All:		 return "All";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Set of callout flags (mstd::flags of callout_flags_bits).
 	using callout_flags = mstd::flags<callout_flags_bits>;

@@ -135,3 +135,21 @@ Reads every match without copies, splits a text, replaces matches with a functio
 Checks the UTF of a text once, the searches do not check it again. (`examples/utf_safe_string_view/main.cpp`)
 
 @include{lineno} utf_safe_string_view/main.cpp
+
+## Regex cache {#example_regex_cache}
+
+Compiles patterns known at run time only once. (`examples/regex_cache/main.cpp`)
+
+@include{lineno} regex_cache/main.cpp
+
+## Names of enums {#example_enums}
+
+Names of the values of enums, every flag of a set and loops over enums. (`examples/enums/main.cpp`)
+
+@include{lineno} enums/main.cpp
+
+## Named groups in a struct (C++26) {#example_to_struct}
+
+Reads the named groups of every match into a struct, needs the reflection of C++26. (`examples/to_struct/main.cpp`)
+
+@include{lineno} to_struct/main.cpp

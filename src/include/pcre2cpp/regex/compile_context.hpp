@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -51,16 +52,46 @@ namespace pcre2cpp {
 		/// @brief Any of CR, LF, or CRLF
 		AnyCrLf = PCRE2_NEWLINE_ANYCRLF,
 		/// @brief The NUL character (binary zero)
-		Nul		= PCRE2_NEWLINE_NUL
+		Nul		= PCRE2_NEWLINE_NUL,
+		/// @brief The lowest value (for loops from MinNum to MaxNum, every value between them has a name).
+		MinNum	= Cr,
+		/// @brief The highest value.
+		MaxNum	= Nul
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
+	[[nodiscard]] constexpr std::string_view to_string(const newline_type value) noexcept {
+			switch (value) {
+			case newline_type::Cr:		return "Cr";
+			case newline_type::Lf:		return "Lf";
+			case newline_type::CrLf:	return "CrLf";
+			case newline_type::Any:		return "Any";
+			case newline_type::AnyCrLf: return "AnyCrLf";
+			case newline_type::Nul:		return "Nul";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Characters matched by \\R.
 	enum class bsr_type : uint8_t {
 		/// @brief Any Unicode line ending sequence
 		Unicode = PCRE2_BSR_UNICODE,
 		/// @brief CR, LF, or CRLF only
-		AnyCrLf = PCRE2_BSR_ANYCRLF
+		AnyCrLf = PCRE2_BSR_ANYCRLF,
+		/// @brief The lowest value (for loops from MinNum to MaxNum, every value between them has a name).
+		MinNum	= Unicode,
+		/// @brief The highest value.
+		MaxNum	= AnyCrLf
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
+	[[nodiscard]] constexpr std::string_view to_string(const bsr_type value) noexcept {
+			switch (value) {
+			case bsr_type::Unicode: return "Unicode";
+			case bsr_type::AnyCrLf: return "AnyCrLf";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Optimizations of compiling and matching a pattern (compile_context::set_optimize).
 	enum class optimize_directive : uint8_t {
@@ -81,6 +112,21 @@ namespace pcre2cpp {
 		/// @brief Disable start-up optimizations (like compile_options_bits::NoStartOptimize)
 		StartOptimizeOff = PCRE2_START_OPTIMIZE_OFF
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
+	[[nodiscard]] constexpr std::string_view to_string(const optimize_directive value) noexcept {
+			switch (value) {
+			case optimize_directive::None:			   return "None";
+			case optimize_directive::Full:			   return "Full";
+			case optimize_directive::AutoPossess:	   return "AutoPossess";
+			case optimize_directive::AutoPossessOff:   return "AutoPossessOff";
+			case optimize_directive::DotStarAnchor:	   return "DotStarAnchor";
+			case optimize_directive::DotStarAnchorOff: return "DotStarAnchorOff";
+			case optimize_directive::StartOptimize:	   return "StartOptimize";
+			case optimize_directive::StartOptimizeOff: return "StartOptimizeOff";
+			}
+		return "UNKNOWN";
+	}
 
 	/**
 	 * @brief Settings of compiling a pattern (PCRE2 compile context): newline, \\R, limits, extra options, a recursion

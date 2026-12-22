@@ -5,7 +5,7 @@
 [![Coverage](https://img.shields.io/endpoint?url=https://maipa01.github.io/pcre2cpp/coverage/badge.json)](https://maipa01.github.io/pcre2cpp/coverage/)
 [![Version](https://img.shields.io/github/v/tag/MAIPA01/pcre2cpp?sort=semver&label=version)](https://github.com/MAIPA01/pcre2cpp/tags)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause%20%2B%20attribution-blue)](LICENSE)
-![C++](https://img.shields.io/badge/C%2B%2B-17%20%7C%2020%20%7C%2023-00599C?logo=cplusplus)
+![C++](https://img.shields.io/badge/C%2B%2B-17%20%7C%2020%20%7C%2023%20%7C%2026-00599C?logo=cplusplus)
 ![Modules](https://img.shields.io/badge/C%2B%2B20%20modules-import%20pcre2cpp-00599C)
 ![CMake](https://img.shields.io/badge/CMake-3.23%2B-064F8C?logo=cmake)
 ![Header only](https://img.shields.io/badge/header--only-yes-success)
@@ -25,7 +25,8 @@ information about patterns and the library and every option of PCRE2, in UTF-8, 
 
 ## Requirements
 
-- **C++ Standard**: **C++17** or newer. The newest available standard is detected automatically, the API is the same.
+- **C++ Standard**: **C++17** or newer. The newest available standard is detected automatically, the API is the same
+  (only `to_struct` needs the reflection of C++26).
 - **Supported Platforms**: **Windows, macOS and Linux** - tested with GCC, Clang, Apple Clang, MSVC and clang-cl.
 - **Dependencies**: [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50 (an installed PCRE2: 10.47 or newer) and
   [mstd](https://github.com/MAIPA01/mstd)
@@ -185,7 +186,11 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   threads at the same time (a search without a result uses the match data of the thread, so it does not allocate; a
   JIT stack of a match context is created for every thread). `release_thread_match_data()` frees the memory which a
   thread keeps for its next searches.
-- C++17, C++20 (concepts, `std::span`, `std::ranges`) and C++23, the newest standard of the compiler is used.
+- Enums: `to_string(value)` of every enum (a constant expression, `"UNKNOWN"` for a value without a name), `None` and
+  `All` of the flags, `MinNum` and `MaxNum` of the enums with consecutive values.
+- C++17, C++20 (concepts, `std::span`, `std::ranges`), C++23 and C++26, the newest standard of the compiler is used.
+  With C++26 the compiler shows the reason why a call is deleted (e.g. a temporary string) and `to_struct` reads the
+  named groups into a struct (reflection).
 
 ## Usage Examples
 
@@ -235,7 +240,41 @@ if (expression.match("ab23", result, 1)) {
     result.get_sub_result_global_offset("number");  // 2
     result.has_sub_value("letter");                 // false
     for (std::string_view group : result.get_sub_results_values()) {} // "23", "" (lazy, no allocation)
+    const auto [number, letter] = result.get_sub_results_values<2>(); // "23", "" (the first two groups)
 }
+// C++26: if (const auto [number, letter] = result.get_sub_results_values<2>()) {} // true when the result has a value
+```
+
+### Named Groups in a Struct (C++26)
+
+`<pcre2cpp/match/to_struct.hpp>` uses the reflection of C++26, which only GCC 16 supports now (`-std=c++26 -freflection`,
+an experimental option). With other compilers the header is empty. It is not a part of `<pcre2cpp/pcre2cpp.hpp>` and of
+the module.
+
+```cpp
+#include <pcre2cpp/match/to_struct.hpp>
+
+struct request {
+    int status = 0;                       // the whole text of the group has to be a number
+    std::string_view path;                // a view of the searched text
+    std::optional<std::string_view> note; // empty for a group without value
+};
+
+const pcre2cpp::regex expression("(?<status>\\d{3}) (?<path>\\S+)(?: (?<note>\\S+))?");
+if (expression.match(text, result)) {
+    const std::optional<request> read = pcre2cpp::to_struct<request>(result);
+}
+```
+
+### Names of Enums
+
+```cpp
+to_string(pcre2cpp::match_error_codes::NoMatch);         // "NoMatch"
+to_string(static_cast<pcre2cpp::newline_type>(100));     // "UNKNOWN"
+for (int i = static_cast<int>(pcre2cpp::newline_type::MinNum); i <= static_cast<int>(pcre2cpp::newline_type::MaxNum); ++i) {
+    to_string(static_cast<pcre2cpp::newline_type>(i));   // "Cr", "Lf", ...
+}
+pcre2cpp::compile_options(pcre2cpp::compile_options_bits::All).contains(options); // only known options
 ```
 
 ### Match All
@@ -352,6 +391,9 @@ cmake --preset linux-clang-debug-cpp23
 cmake --build --preset linux-clang-debug-cpp23
 ctest --preset linux-clang-debug-cpp23
 ```
+
+Every standard from C++17 to C++26 has its presets. `linux-gcc-reflection` builds the tests with the reflection of C++26
+(GCC 16). CMake knows no option of MSVC for C++26 yet, the `msvc-x64-*-cpp26` presets use `cmake/msvc_cxx26.cmake`.
 
 - **Tests**: every test is built in four variants of the compile definitions (asserts, exceptions, disabled asserts,
   only UTF-16): `pcre2cpp-tests`, `pcre2cpp-exceptions-tests`, `pcre2cpp-no-asserts-tests`,

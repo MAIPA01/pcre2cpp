@@ -13,6 +13,8 @@ concurrency:
 env:
   CLANG_FORMAT_VERSION: "23.1.5"
   CLANG_TIDY_VERSION: "23.1.6"
+  # CMake knows no option of MSVC for C++26 (cmake/msvc_cxx26.cmake)
+  MSVC_CXX26: "-DCMAKE_CXX_STANDARD=23 -DCMAKE_PROJECT_pcre2cpp_INCLUDE=cmake/msvc_cxx26.cmake"
   # minimal coverage of the library code (lines, functions, branches in %), the coverage job fails below them
   COVERAGE_MIN_LINES: "95"
   COVERAGE_MIN_FUNCTIONS: "95"
@@ -44,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        std: [17, 20, 23]
+        std: [17, 20, 23, 26]
         name: [gcc, clang, apple-clang, msvc, clang-cl]
         shared: ["OFF"]
         include:
@@ -76,12 +78,48 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=${{ matrix.cc }}
-          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
           -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_SHARED_LIBS=${{ matrix.shared }}
       - run: cmake --build build --config Debug
       - run: ctest --test-dir build -C Debug --output-on-failure
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
+
+  # the compilers of the build job accept -std=c++26, but they have only a part of its features
+  cxx26:
+    name: c++26 ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc-16,            container: "gcc:16", cc: gcc,      cxx: g++,        flags: "" }
+          - { name: gcc-16 reflection, container: "gcc:16", cc: gcc,      cxx: g++,        flags: "-freflection" }
+          - { name: clang-23,          container: "",       cc: clang-23, cxx: clang++-23, flags: "" }
+    env:
+      CMAKE_VERSION: "3.31.6"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and Ninja
+        if: matrix.container != ''
+        run: |
+          apt-get update && apt-get install -y ninja-build
+          curl -sSL https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz | tar -xz -C /opt
+          echo "/opt/cmake-${CMAKE_VERSION}-linux-x86_64/bin" >> $GITHUB_PATH
+      - name: Install Clang and Ninja
+        if: matrix.container == ''
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          curl -sSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" 23
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS=${{ matrix.flags }} -DCMAKE_CXX_STANDARD=26
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
 
   modules:
     name: modules ${{ matrix.name }} c++${{ matrix.std }}
@@ -95,6 +133,8 @@ jobs:
           - { name: clang, os: ubuntu-24.04,   cc: clang-18, cxx: clang++-18, std: 23 }
           - { name: msvc,  os: windows-latest, cc: cl,       cxx: cl,        std: 20 }
           - { name: msvc,  os: windows-latest, cc: cl,       cxx: cl,        std: 23 }
+          - { name: clang, os: ubuntu-24.04,   cc: clang-18, cxx: clang++-18, std: 26 }
+          - { name: msvc,  os: windows-latest, cc: cl,       cxx: cl,        std: 26 }
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -106,7 +146,7 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPCRE2CPP_BUILD_MODULES=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
-          -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=${{ matrix.std }}
+          -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
 

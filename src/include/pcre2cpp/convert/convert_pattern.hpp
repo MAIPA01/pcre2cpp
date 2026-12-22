@@ -34,6 +34,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 /**
@@ -62,8 +63,26 @@ namespace pcre2cpp {
 		/// @brief Glob where * and ? can match the separator (includes Glob)
 		GlobNoWildSeparator = PCRE2_CONVERT_GLOB_NO_WILD_SEPARATOR,
 		/// @brief Glob without the special meaning of ** (includes Glob)
-		GlobNoStarStar		= PCRE2_CONVERT_GLOB_NO_STARSTAR
+		GlobNoStarStar		= PCRE2_CONVERT_GLOB_NO_STARSTAR,
+		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
+		All					= UTF | NoUTFCheck | PosixBasic | PosixExtended | Glob | GlobNoWildSeparator | GlobNoStarStar
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. more than one flag).
+	[[nodiscard]] constexpr std::string_view to_string(const convert_options_bits value) noexcept {
+			switch (value) {
+			case convert_options_bits::None:				return "None";
+			case convert_options_bits::UTF:					return "UTF";
+			case convert_options_bits::NoUTFCheck:			return "NoUTFCheck";
+			case convert_options_bits::PosixBasic:			return "PosixBasic";
+			case convert_options_bits::PosixExtended:		return "PosixExtended";
+			case convert_options_bits::Glob:				return "Glob";
+			case convert_options_bits::GlobNoWildSeparator: return "GlobNoWildSeparator";
+			case convert_options_bits::GlobNoStarStar:		return "GlobNoStarStar";
+			case convert_options_bits::All:					return "All";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Set of convert options (mstd::flags of convert_options_bits).
 	using convert_options = mstd::flags<convert_options_bits>;

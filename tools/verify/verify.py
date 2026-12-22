@@ -2,8 +2,9 @@
 """Runs the checks of the CI locally and prints only a short summary.
 
 quick: clang-format, GCC C++17 debug build with tests, C++20 module and version consistency.
-full: quick and clang C++23 release, modules, sanitizers, ThreadSanitizer, coverage, clang-tidy, fuzzer, install test, single header
-and documentation. Benchmarks run only when asked for (--only bench).
+full: quick and clang C++23 and C++26 release, modules, sanitizers, ThreadSanitizer, coverage, clang-tidy, fuzzer, install test,
+single header and documentation. Only when asked for: benchmarks (--only bench) and the reflection of C++26 (--only reflection,
+g++ has to be GCC 16 or newer).
 
 Every step writes its whole output to build/verify/<step>.log; the summary shows the first error lines of a failed
 step. Linux with Ninja, GCC, clang, clang-tidy and LLVM tools is expected for the full mode.
@@ -82,6 +83,14 @@ def step_clang23(log, args):
     preset(log, 'linux-clang-release-cpp23', args.jobs)
 
 
+def step_clang26(log, args):
+    preset(log, 'linux-clang-release-cpp26', args.jobs)
+
+
+def step_reflection(log, args):
+    preset(log, 'linux-gcc-reflection', args.jobs)
+
+
 def step_modules(log, args):
     preset(log, 'linux-clang-modules', args.jobs)
 
@@ -136,8 +145,8 @@ def step_single_header(log, args):
             includes += [flag, flags[i + 1]]
         elif flag.startswith(('-I', '-D')) and flag != own:
             includes.append(flag)
-    run(log, *[['g++', f'-std=c++{std}', '-fsyntax-only', '-include', header, *includes, '-x', 'c++', '/dev/null']
-               for std in (17, 20, 23)])
+    run(log, *[[compiler, f'-std=c++{std}', '-fsyntax-only', '-include', header, *includes, '-x', 'c++', '/dev/null']
+               for compiler, std in (('g++', 17), ('g++', 20), ('g++', 23), ('clang++', 26))])
 
 
 def step_docs(log, args):
@@ -162,7 +171,7 @@ def step_bench(log, args):
 
 
 QUICK = ['format', 'gcc17', 'module', 'version']
-FULL = QUICK + ['clang23', 'modules', 'sanitizers', 'tsan', 'coverage', 'tidy', 'fuzz', 'install', 'single_header', 'docs']
+FULL = QUICK + ['clang23', 'clang26', 'modules', 'sanitizers', 'tsan', 'coverage', 'tidy', 'fuzz', 'install', 'single_header', 'docs']
 STEPS = {name[5:]: function for name, function in globals().items() if name.startswith('step_')}
 
 

@@ -23,6 +23,7 @@
 #include <pcre2.h>
 
 #include <cstdint>
+#include <string_view>
 
 /**
  * @defgroup pcre2cpp_substitute substitute
@@ -59,8 +60,26 @@ namespace pcre2cpp {
 		/// and options) instead of matching again
 		Matched			= PCRE2_SUBSTITUTE_MATCHED,
 		/// @brief The output contains only the replacements (not the text between the matches)
-		ReplacementOnly = PCRE2_SUBSTITUTE_REPLACEMENT_ONLY
+		ReplacementOnly = PCRE2_SUBSTITUTE_REPLACEMENT_ONLY,
+		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
+		All				= Global | Extended | UnsetEmpty | UnknownUnset | Literal | Matched | ReplacementOnly
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. more than one flag).
+	[[nodiscard]] constexpr std::string_view to_string(const substitute_options_bits value) noexcept {
+			switch (value) {
+			case substitute_options_bits::None:			   return "None";
+			case substitute_options_bits::Global:		   return "Global";
+			case substitute_options_bits::Extended:		   return "Extended";
+			case substitute_options_bits::UnsetEmpty:	   return "UnsetEmpty";
+			case substitute_options_bits::UnknownUnset:	   return "UnknownUnset";
+			case substitute_options_bits::Literal:		   return "Literal";
+			case substitute_options_bits::Matched:		   return "Matched";
+			case substitute_options_bits::ReplacementOnly: return "ReplacementOnly";
+			case substitute_options_bits::All:			   return "All";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Set of substitute options (mstd::flags of substitute_options_bits).
 	using substitute_options = mstd::flags<substitute_options_bits>;
@@ -83,8 +102,22 @@ namespace pcre2cpp {
 		/// @brief Whole input to upper case (\\U)
 		Upper	   = PCRE2_SUBSTITUTE_CASE_UPPER,
 		/// @brief First character to title case (\\u), the rest to lower case
-		TitleFirst = PCRE2_SUBSTITUTE_CASE_TITLE_FIRST
+		TitleFirst = PCRE2_SUBSTITUTE_CASE_TITLE_FIRST,
+		/// @brief The lowest value (for loops from MinNum to MaxNum, every value between them has a name).
+		MinNum	   = Lower,
+		/// @brief The highest value.
+		MaxNum	   = TitleFirst
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
+	[[nodiscard]] constexpr std::string_view to_string(const substitute_case value) noexcept {
+			switch (value) {
+			case substitute_case::Lower:	  return "Lower";
+			case substitute_case::Upper:	  return "Upper";
+			case substitute_case::TitleFirst: return "TitleFirst";
+			}
+		return "UNKNOWN";
+	}
 } // namespace pcre2cpp
 
 /// @}

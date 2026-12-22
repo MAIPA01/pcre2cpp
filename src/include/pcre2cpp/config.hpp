@@ -115,6 +115,20 @@
 	#define _PCRE2CPP_HAS_CXX23 0
 #endif
 
+// 1 in C++26 or newer. Compilers implement C++26 gradually: every feature of it also needs its own check (__cpp_*).
+#if _PCRE2CPP_CPLUSPLUS > 202302L
+	#define _PCRE2CPP_HAS_CXX26 1
+#else
+	#define _PCRE2CPP_HAS_CXX26 0
+#endif
+
+// 1 when the compiler supports the reflection of C++26 (GCC 16 with -std=c++26 -freflection)
+#if defined(__cpp_impl_reflection) && defined(__cpp_lib_reflection) && defined(__cpp_expansion_statements)
+	#define _PCRE2CPP_HAS_REFLECTION 1
+#else
+	#define _PCRE2CPP_HAS_REFLECTION 0
+#endif
+
 /**
  * @brief Template with a constraint: a requires clause (C++20 concepts) or std::enable_if (C++17).
  * @param class_name name of the template parameter
@@ -137,6 +151,16 @@
 	#define _PCRE2CPP_CONSTEXPR23 constexpr
 #else
 	#define _PCRE2CPP_CONSTEXPR23
+#endif
+
+/**
+ * @brief Definition of a deleted function with a reason shown by the compiler (C++26, GCC 15 and Clang 19).
+ * @param reason string literal
+ */
+#if _PCRE2CPP_HAS_CXX26 && defined(__cpp_deleted_function)
+	#define _PCRE2CPP_DELETE(reason) delete (reason)
+#else
+	#define _PCRE2CPP_DELETE(reason) delete
 #endif
 // clang-format on
 #pragma endregion

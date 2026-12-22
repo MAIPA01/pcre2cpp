@@ -23,6 +23,7 @@
 #include <pcre2.h>
 
 #include <cstdint>
+#include <string_view>
 
 /**
  * @defgroup pcre2cpp_regex regex
@@ -102,8 +103,53 @@ namespace pcre2cpp {
 		/// @brief Enable offset limit for unanchored matching
 		UseOffsetLimit	  = PCRE2_USE_OFFSET_LIMIT,
 		/// @brief Treat pattern and subjects as UTF strings
-		UTF				  = PCRE2_UTF
+		UTF				  = PCRE2_UTF,
+		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
+		All = Anchored | AllowEmptyClass | AltBSUX | AltCircumflex | AltExtendedClass | AltVerbNames | AutoCallout | Caseless |
+		  DollarEndonly | DotAll | DupNames | EndAnchored | Extended | ExtendedMore | FirstLine | Literal | MatchInvalidUTF |
+		  MatchUnsetBackRef | Multiline | NeverBackslashC | NeverUCP | NeverUTF | NoAutoCapture | NoAutoPossess |
+		  NoDotStarAnchor | NoStartOptimize | NoUTFCheck | UCP | UnGreedy | UseOffsetLimit | UTF
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. more than one flag).
+	[[nodiscard]] constexpr std::string_view to_string(const compile_options_bits value) noexcept {
+			switch (value) {
+			case compile_options_bits::None:			  return "None";
+			case compile_options_bits::Anchored:		  return "Anchored";
+			case compile_options_bits::AllowEmptyClass:	  return "AllowEmptyClass";
+			case compile_options_bits::AltBSUX:			  return "AltBSUX";
+			case compile_options_bits::AltCircumflex:	  return "AltCircumflex";
+			case compile_options_bits::AltExtendedClass:  return "AltExtendedClass";
+			case compile_options_bits::AltVerbNames:	  return "AltVerbNames";
+			case compile_options_bits::AutoCallout:		  return "AutoCallout";
+			case compile_options_bits::Caseless:		  return "Caseless";
+			case compile_options_bits::DollarEndonly:	  return "DollarEndonly";
+			case compile_options_bits::DotAll:			  return "DotAll";
+			case compile_options_bits::DupNames:		  return "DupNames";
+			case compile_options_bits::EndAnchored:		  return "EndAnchored";
+			case compile_options_bits::Extended:		  return "Extended";
+			case compile_options_bits::ExtendedMore:	  return "ExtendedMore";
+			case compile_options_bits::FirstLine:		  return "FirstLine";
+			case compile_options_bits::Literal:			  return "Literal";
+			case compile_options_bits::MatchInvalidUTF:	  return "MatchInvalidUTF";
+			case compile_options_bits::MatchUnsetBackRef: return "MatchUnsetBackRef";
+			case compile_options_bits::Multiline:		  return "Multiline";
+			case compile_options_bits::NeverBackslashC:	  return "NeverBackslashC";
+			case compile_options_bits::NeverUCP:		  return "NeverUCP";
+			case compile_options_bits::NeverUTF:		  return "NeverUTF";
+			case compile_options_bits::NoAutoCapture:	  return "NoAutoCapture";
+			case compile_options_bits::NoAutoPossess:	  return "NoAutoPossess";
+			case compile_options_bits::NoDotStarAnchor:	  return "NoDotStarAnchor";
+			case compile_options_bits::NoStartOptimize:	  return "NoStartOptimize";
+			case compile_options_bits::NoUTFCheck:		  return "NoUTFCheck";
+			case compile_options_bits::UCP:				  return "UCP";
+			case compile_options_bits::UnGreedy:		  return "UnGreedy";
+			case compile_options_bits::UseOffsetLimit:	  return "UseOffsetLimit";
+			case compile_options_bits::UTF:				  return "UTF";
+			case compile_options_bits::All:				  return "All";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Set of compile options (mstd::flags of compile_options_bits).
 	using compile_options = mstd::flags<compile_options_bits>;
@@ -159,8 +205,38 @@ namespace pcre2cpp {
 		/// @brief Lock out callouts in the pattern (compile error)
 		NeverCallout		  = PCRE2_EXTRA_NEVER_CALLOUT,
 		/// @brief Turkish and Azeri casing of i and I (requires UTF or UCP)
-		TurkishCasing		  = PCRE2_EXTRA_TURKISH_CASING
+		TurkishCasing		  = PCRE2_EXTRA_TURKISH_CASING,
+		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
+		All = AllowSurrogateEscapes | BadEscapeIsLiteral | MatchWord | MatchLine | EscapedCrIsLf | AltBSUX | AllowLookaroundBSK |
+		  CaselessRestrict | AsciiBSD | AsciiBSS | AsciiBSW | AsciiPosix | AsciiDigit | PythonOctal | NoBS0 | NeverCallout |
+		  TurkishCasing
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. more than one flag).
+	[[nodiscard]] constexpr std::string_view to_string(const extra_compile_options_bits value) noexcept {
+			switch (value) {
+			case extra_compile_options_bits::None:					return "None";
+			case extra_compile_options_bits::AllowSurrogateEscapes: return "AllowSurrogateEscapes";
+			case extra_compile_options_bits::BadEscapeIsLiteral:	return "BadEscapeIsLiteral";
+			case extra_compile_options_bits::MatchWord:				return "MatchWord";
+			case extra_compile_options_bits::MatchLine:				return "MatchLine";
+			case extra_compile_options_bits::EscapedCrIsLf:			return "EscapedCrIsLf";
+			case extra_compile_options_bits::AltBSUX:				return "AltBSUX";
+			case extra_compile_options_bits::AllowLookaroundBSK:	return "AllowLookaroundBSK";
+			case extra_compile_options_bits::CaselessRestrict:		return "CaselessRestrict";
+			case extra_compile_options_bits::AsciiBSD:				return "AsciiBSD";
+			case extra_compile_options_bits::AsciiBSS:				return "AsciiBSS";
+			case extra_compile_options_bits::AsciiBSW:				return "AsciiBSW";
+			case extra_compile_options_bits::AsciiPosix:			return "AsciiPosix";
+			case extra_compile_options_bits::AsciiDigit:			return "AsciiDigit";
+			case extra_compile_options_bits::PythonOctal:			return "PythonOctal";
+			case extra_compile_options_bits::NoBS0:					return "NoBS0";
+			case extra_compile_options_bits::NeverCallout:			return "NeverCallout";
+			case extra_compile_options_bits::TurkishCasing:			return "TurkishCasing";
+			case extra_compile_options_bits::All:					return "All";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Set of extra compile options (mstd::flags of extra_compile_options_bits).
 	using extra_compile_options = mstd::flags<extra_compile_options_bits>;

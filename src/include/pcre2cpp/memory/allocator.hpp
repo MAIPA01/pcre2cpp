@@ -148,7 +148,9 @@ namespace pcre2cpp {
 		/// @brief Deleted: a temporary allocator would be destroyed before the memory allocated with it.
 		_PCRE2CPP_ENABLE_IF_TEMPLATE(Allocator,
 		  !std::is_lvalue_reference_v<Allocator> && utils::IsStandardAllocator<std::remove_cv_t<Allocator>>)
-		explicit allocator(Allocator&& standard_allocator) = delete;
+		explicit allocator(Allocator&& standard_allocator) = _PCRE2CPP_DELETE(
+		  "a temporary allocator would be destroyed before the memory allocated with it"
+		);
 
 		/**
 		 * @brief Adapter of a stateless standard allocator (e.g. std::allocator): no object is referenced.

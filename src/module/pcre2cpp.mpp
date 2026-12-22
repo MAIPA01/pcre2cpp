@@ -45,8 +45,8 @@ export namespace pcre2cpp {
 	  pcre2cpp::regex, pcre2cpp::regex_cache, pcre2cpp::release_thread_match_data, pcre2cpp::split_options,
 	  pcre2cpp::split_options_bits, pcre2cpp::split_range, pcre2cpp::standard_allocator, pcre2cpp::sub_match_value,
 	  pcre2cpp::substitute_callout_block, pcre2cpp::substitute_case, pcre2cpp::substitute_options,
-	  pcre2cpp::substitute_options_bits, pcre2cpp::substitute_result, pcre2cpp::utf_check_result, pcre2cpp::utf_safe_string_view,
-	  pcre2cpp::utf_type;
+	  pcre2cpp::substitute_options_bits, pcre2cpp::substitute_result, pcre2cpp::to_string, pcre2cpp::utf_check_result,
+	  pcre2cpp::utf_safe_string_view, pcre2cpp::utf_type;
 #if _PCRE2CPP_HAS_UTF8
 	using pcre2cpp::u8callout_block, pcre2cpp::u8callout_info, pcre2cpp::u8convert_result, pcre2cpp::u8dfa_match_result,
 	  pcre2cpp::u8match_context, pcre2cpp::u8match_range, pcre2cpp::u8match_result, pcre2cpp::u8match_value, pcre2cpp::u8regex,

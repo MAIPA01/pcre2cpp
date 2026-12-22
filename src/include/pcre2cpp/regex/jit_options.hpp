@@ -23,6 +23,7 @@
 #include <pcre2.h>
 
 #include <cstdint>
+#include <string_view>
 
 /**
  * @defgroup pcre2cpp_regex_jit_options jit_options
@@ -45,8 +46,22 @@ namespace pcre2cpp {
 		/// @brief Compile code for soft partial matching
 		PartialSoft = PCRE2_JIT_PARTIAL_SOFT,
 		/// @brief Compile code for hard partial matching
-		PartialHard = PCRE2_JIT_PARTIAL_HARD
+		PartialHard = PCRE2_JIT_PARTIAL_HARD,
+		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
+		All			= Complete | PartialSoft | PartialHard
 	};
+
+	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. more than one flag).
+	[[nodiscard]] constexpr std::string_view to_string(const jit_options_bits value) noexcept {
+			switch (value) {
+			case jit_options_bits::None:		return "None";
+			case jit_options_bits::Complete:	return "Complete";
+			case jit_options_bits::PartialSoft: return "PartialSoft";
+			case jit_options_bits::PartialHard: return "PartialHard";
+			case jit_options_bits::All:			return "All";
+			}
+		return "UNKNOWN";
+	}
 
 	/// @brief Set of JIT options (mstd::flags of jit_options_bits).
 	using jit_options = mstd::flags<jit_options_bits>;

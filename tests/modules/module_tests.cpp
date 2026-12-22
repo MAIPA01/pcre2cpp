@@ -105,6 +105,10 @@ TEST(module, ranges_text_and_format) {
 	EXPECT_EQ(expression, pcre2cpp::regex("(?<n>\\d+)"));
 	EXPECT_EQ(std::hash<pcre2cpp::regex>()(expression), expression.get_hash());
 	EXPECT_EQ(result, "1");
+	EXPECT_EQ(to_string(result.get_error_code()), "None");
+	EXPECT_EQ(pcre2cpp::to_string(pcre2cpp::newline_type::MaxNum), "Nul");
+	const auto [number] = result.get_sub_results_values<1>();
+	EXPECT_EQ(number, "1");
 	EXPECT_EQ(expression.substitute(result, "#").get_result_value(), "a# b22");
 	size_t parts_count = 0;
 		for (const std::string_view part : expression.split(text, 1, pcre2cpp::split_options_bits::KeepGroups)) {
