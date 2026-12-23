@@ -1,4 +1,4 @@
-// Version macros, detection of the C++ standard, enabled UTF types and the deprecated names.
+// Version macros, detection of the C++ standard, enabled UTF types.
 #include <pch.hpp>
 
 #include <string>
@@ -64,31 +64,4 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(static_cast<int>(utf_type::Utf32), 32);
 #endif
 	}
-
-// the deprecated names of 1.x still compile and have the same values
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#elif defined(_MSC_VER)
-#pragma warning(push)
-#pragma warning(disable : 4996)
-#endif
-	TEST(config, deprecated_names_are_aliases) {
-		EXPECT_EQ(default_utf_type, DefaultUtfType);
-#if _PCRE2CPP_HAS_UTF8
-		EXPECT_EQ(utf_type::UTF_8, utf_type::Utf8);
-#endif
-#if _PCRE2CPP_HAS_UTF16
-		EXPECT_EQ(utf_type::UTF_16, utf_type::Utf16);
-#endif
-#if _PCRE2CPP_HAS_UTF32
-		EXPECT_EQ(utf_type::UTF_32, utf_type::Utf32);
-#endif
-		EXPECT_EQ(basic_match_result<DefaultUtfType>::bad_offset, basic_match_result<DefaultUtfType>::BadOffset);
-	}
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic pop
-#elif defined(_MSC_VER)
-#pragma warning(pop)
-#endif
 } // namespace pcre2cpp::test

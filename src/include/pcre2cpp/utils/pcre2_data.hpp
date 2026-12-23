@@ -50,27 +50,21 @@
 namespace pcre2cpp {
 	/**
 	 * @brief Supported UTF types: code unit widths of the PCRE2 library.
-	 * @details The values without the deprecated names are available only when the UTF type is enabled
+	 * @details A value is available only when the UTF type is enabled
 	 * (PCRE2CPP_DISABLE_UTF8, PCRE2CPP_DISABLE_UTF16 and PCRE2CPP_DISABLE_UTF32 disable them).
 	 */
 	enum class utf_type : uint8_t {
 #if _PCRE2CPP_HAS_UTF8
 		/// @brief UTF-8 (8-bit PCRE2 library, std::string).
-		Utf8									   = 8,
-		/// @brief Deprecated name of Utf8.
-		UTF_8 [[deprecated("use utf_type::Utf8")]] = Utf8, // NOLINT(readability-identifier-naming)
+		Utf8 = 8,
 #endif
 #if _PCRE2CPP_HAS_UTF16
 		/// @brief UTF-16 (16-bit PCRE2 library, std::u16string).
-		Utf16										 = 16,
-		/// @brief Deprecated name of Utf16.
-		UTF_16 [[deprecated("use utf_type::Utf16")]] = Utf16, // NOLINT(readability-identifier-naming)
+		Utf16 = 16,
 #endif
 #if _PCRE2CPP_HAS_UTF32
 		/// @brief UTF-32 (32-bit PCRE2 library, std::u32string).
-		Utf32										 = 32,
-		/// @brief Deprecated name of Utf32.
-		UTF_32 [[deprecated("use utf_type::Utf32")]] = Utf32, // NOLINT(readability-identifier-naming)
+		Utf32 = 32,
 #endif
 	/// @brief The lowest enabled value (between MinNum and MaxNum are gaps: loops skip the values whose to_string is "UNKNOWN").
 #if _PCRE2CPP_HAS_UTF8
@@ -117,10 +111,6 @@ namespace pcre2cpp {
 #else
 	  utf_type::Utf32;
 #endif
-
-	/// @brief Deprecated name of DefaultUtfType.
-	[[deprecated("use DefaultUtfType")]] inline constexpr utf_type default_utf_type = // NOLINT(readability-identifier-naming)
-	  DefaultUtfType;
 } // namespace pcre2cpp
 
 namespace pcre2cpp::utils {

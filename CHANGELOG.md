@@ -48,12 +48,8 @@ major version was increased (the installed package is compatible only with the s
   the first group with the name).
 - Messages of failed asserts are written to stderr (they were not written anywhere). With
   `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE` asserts are disabled only in release builds (`NDEBUG`).
-
-### Deprecated
-
-- `utf_type::UTF_8`, `utf_type::UTF_16`, `utf_type::UTF_32`: use `utf_type::Utf8`, `utf_type::Utf16`, `utf_type::Utf32`.
-- `default_utf_type`: use `DefaultUtfType`.
-- `basic_match_result::bad_offset`: use `basic_match_result::BadOffset`.
+- Renamed: `utf_type::UTF_8`, `UTF_16` and `UTF_32` to `utf_type::Utf8`, `Utf16` and `Utf32`, `default_utf_type` to
+  `DefaultUtfType`, `basic_match_result::bad_offset` to `BadOffset` (the old names were removed).
 
 ### Added
 

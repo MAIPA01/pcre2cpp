@@ -141,17 +141,14 @@ namespace pcre2cpp {
 		  public utils::result_errors<basic_match_result<Utf>, Utf, basic_match_result_exception> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
-		static constexpr size_t BadOffset								   = std::numeric_limits<size_t>::max();
-
-		/// @brief Deprecated name of BadOffset.
-		[[deprecated("use BadOffset")]] static constexpr size_t bad_offset = BadOffset; // NOLINT(readability-identifier-naming)
+		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
 
 		/// @brief String type of the UTF type.
-		using string_type												   = typename utils::pcre2_data<Utf>::string_type;
+		using string_type				  = typename utils::pcre2_data<Utf>::string_type;
 		/// @brief String view type of the UTF type.
-		using string_view_type											   = typename utils::pcre2_data<Utf>::string_view_type;
+		using string_view_type			  = typename utils::pcre2_data<Utf>::string_view_type;
 		/// @brief Matched value.
-		using match_value_type											   = basic_match_value<Utf>;
+		using match_value_type			  = basic_match_value<Utf>;
 		/// @brief Lazy view of the groups of a match (values of the type T).
 		template<class T>
 		using sub_results_view	 = utils::sub_results_view<basic_match_result, T>;
