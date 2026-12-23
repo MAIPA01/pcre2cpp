@@ -1,6 +1,7 @@
-// Enums: to_string of every value, All of the flags, MinNum and MaxNum of the enums with consecutive values.
+// Enums: to_string of every value, All of the flags, MinNum and MaxNum of the other enums.
 #include <pch.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -8,7 +9,6 @@
 #include <type_traits>
 
 #if _PCRE2CPP_HAS_REFLECTION
-#include <algorithm>
 #include <meta>
 #include <vector>
 #endif
@@ -56,18 +56,29 @@ namespace pcre2cpp::test {
 	}
 
 	template<class Enum>
-	class consecutive_enum_tests : public ::testing::Test {};
+	class enumeration_tests : public ::testing::Test {};
 
-	using consecutive_enums = ::testing::Types<bsr_type, newline_type, substitute_case>;
-	TYPED_TEST_SUITE(consecutive_enum_tests, consecutive_enums, ::testing::internal::DefaultNameGenerator);
+	using enumerations =
+	  ::testing::Types<bsr_type, match_error_codes, newline_type, optimize_directive, substitute_case, utf_type>;
+	TYPED_TEST_SUITE(enumeration_tests, enumerations, ::testing::internal::DefaultNameGenerator);
 
-	TYPED_TEST(consecutive_enum_tests, every_value_from_min_to_max_has_a_name) {
+	TYPED_TEST(enumeration_tests, min_and_max_are_the_first_and_the_last_value_with_a_name) {
 		using value_type		 = std::underlying_type_t<TypeParam>;
-		constexpr auto MinNumber = static_cast<value_type>(TypeParam::MinNum);
-		constexpr auto MaxNumber = static_cast<value_type>(TypeParam::MaxNum);
-			for (value_type i = MinNumber; i <= MaxNumber; ++i) { EXPECT_TRUE(has_name<TypeParam>(i)) << +i; }
-		EXPECT_FALSE(has_name<TypeParam>(static_cast<value_type>(MinNumber - 1)));
-		EXPECT_FALSE(has_name<TypeParam>(static_cast<value_type>(MaxNumber + 1)));
+		using limits			 = std::numeric_limits<value_type>;
+		constexpr int64_t First	 = static_cast<int64_t>(TypeParam::MinNum);
+		constexpr int64_t Last	 = static_cast<int64_t>(TypeParam::MaxNum);
+		constexpr int64_t Margin = 256; // every value of the enums of one byte
+		int64_t lowest			 = limits::max();
+		int64_t highest			 = limits::min();
+			for (int64_t value = std::max<int64_t>(First - Margin, limits::min());
+			  value <= std::min<int64_t>(Last + Margin, limits::max()); ++value) {
+					if (has_name<TypeParam>(static_cast<value_type>(value))) {
+						lowest	= std::min(lowest, value);
+						highest = std::max(highest, value);
+					}
+			}
+		EXPECT_EQ(lowest, First);
+		EXPECT_EQ(highest, Last);
 	}
 
 	TEST(enums, every_error_code_of_pcre2_has_a_name) {

@@ -187,7 +187,7 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   JIT stack of a match context is created for every thread). `release_thread_match_data()` frees the memory which a
   thread keeps for its next searches.
 - Enums: `to_string(value)` of every enum (a constant expression, `"UNKNOWN"` for a value without a name), `None` and
-  `All` of the flags, `MinNum` and `MaxNum` of the enums with consecutive values.
+  `All` of the flags, `MinNum` and `MaxNum` (the lowest and the highest value) of the other enums.
 - C++17, C++20 (concepts, `std::span`, `std::ranges`), C++23 and C++26, the newest standard of the compiler is used.
   With C++26 the compiler shows the reason why a call is deleted (e.g. a temporary string) and `to_struct` reads the
   named groups into a struct (reflection).
@@ -272,7 +272,7 @@ if (expression.match(text, result)) {
 to_string(pcre2cpp::match_error_codes::NoMatch);         // "NoMatch"
 to_string(static_cast<pcre2cpp::newline_type>(100));     // "UNKNOWN"
 for (int i = static_cast<int>(pcre2cpp::newline_type::MinNum); i <= static_cast<int>(pcre2cpp::newline_type::MaxNum); ++i) {
-    to_string(static_cast<pcre2cpp::newline_type>(i));   // "Cr", "Lf", ...
+    to_string(static_cast<pcre2cpp::newline_type>(i));   // "Cr", "Lf", ... ("UNKNOWN" in the gaps of e.g. match_error_codes)
 }
 pcre2cpp::compile_options(pcre2cpp::compile_options_bits::All).contains(options); // only known options
 ```

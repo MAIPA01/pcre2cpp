@@ -142,7 +142,8 @@ major version was increased (the installed package is compatible only with the s
   `linux-gcc-reflection`).
 - `result.get_sub_results_values<Count>()`: the first groups in structured bindings, without allocation.
 - `to_string` of every enum (`constexpr`, `"UNKNOWN"` for a value without a name), `All` of every enum of flags and
-  `MinNum` and `MaxNum` of the enums with consecutive values (`newline_type`, `bsr_type`, `substitute_case`).
+  `MinNum` and `MaxNum` (the lowest and the highest value) of the other enums, also of the enums with gaps between the
+  values: loops skip the values whose `to_string` is `"UNKNOWN"`.
 - `PCRE2CPP_ENABLE_THREAD_SANITIZER` (preset `linux-clang-thread-sanitizer`) and a CI job of the tests with
   ThreadSanitizer.
 - `basic_regex_cache` (`regex_cache`, `<pcre2cpp/regex/regex_cache.hpp>`): optional cache of compiled patterns with a

@@ -72,6 +72,22 @@ namespace pcre2cpp {
 		/// @brief Deprecated name of Utf32.
 		UTF_32 [[deprecated("use utf_type::Utf32")]] = Utf32, // NOLINT(readability-identifier-naming)
 #endif
+	/// @brief The lowest enabled value (between MinNum and MaxNum are gaps: loops skip the values whose to_string is "UNKNOWN").
+#if _PCRE2CPP_HAS_UTF8
+		MinNum = Utf8,
+#elif _PCRE2CPP_HAS_UTF16
+		MinNum = Utf16,
+#else
+		MinNum = Utf32,
+#endif
+	/// @brief The highest enabled value.
+#if _PCRE2CPP_HAS_UTF32
+		MaxNum = Utf32
+#elif _PCRE2CPP_HAS_UTF16
+		MaxNum = Utf16
+#else
+		MaxNum = Utf8
+#endif
 	};
 
 	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).

@@ -191,6 +191,18 @@ namespace pcre2cpp {
 		/// @brief Match data which was never used for a match (PCRE2 10.50+).
 		FreshMatchData = PCRE2_ERROR_FRESHMATCHDATA,
 #endif
+	/// @brief The lowest value (between MinNum and MaxNum are gaps: loops skip the values whose to_string is "UNKNOWN").
+#ifdef PCRE2_ERROR_FRESHMATCHDATA
+		MinNum = FreshMatchData,
+#elif defined(PCRE2_ERROR_BADOFFSETLIMITVALUE)
+		MinNum = BadOffsetLimitValue,
+#elif defined(PCRE2_ERROR_PARTIALSUBS)
+		MinNum = PartialSubs,
+#else
+		MinNum = BadBackslashK,
+#endif
+		/// @brief The highest value.
+		MaxNum = None
 	};
 
 	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).

@@ -110,7 +110,11 @@ namespace pcre2cpp {
 		/// @brief Enable start-up optimizations of matching
 		StartOptimize	 = PCRE2_START_OPTIMIZE,
 		/// @brief Disable start-up optimizations (like compile_options_bits::NoStartOptimize)
-		StartOptimizeOff = PCRE2_START_OPTIMIZE_OFF
+		StartOptimizeOff = PCRE2_START_OPTIMIZE_OFF,
+		/// @brief The lowest value (between MinNum and MaxNum are gaps: loops skip the values whose to_string is "UNKNOWN").
+		MinNum			 = None,
+		/// @brief The highest value.
+		MaxNum			 = StartOptimizeOff
 	};
 
 	/// @brief Returns the name of the value ("UNKNOWN" for a value without a name, e.g. a value out of range).
