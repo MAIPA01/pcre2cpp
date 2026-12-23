@@ -6,9 +6,12 @@
 #include <crtdbg.h>
 
 namespace {
-	[[maybe_unused]] const bool ReportModeSet = []() -> bool {
+	/// @brief Writes failed asserts of the CRT to the debugger.
+	bool set_report_mode() noexcept {
 		_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
 		return true;
-	}();
+	}
+
+	[[maybe_unused]] const bool ReportModeSet = set_report_mode();
 } // namespace
 #endif

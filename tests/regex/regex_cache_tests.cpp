@@ -25,20 +25,20 @@ namespace pcre2cpp::test {
 		[[nodiscard]] static string_t<Utf> s(const std::string_view ascii) { return str<Utf>(ascii); }
 
 		/// @brief Compile context which counts the compilations.
-		[[nodiscard]] compile_context counting_context() {
-			compile_context context;
-			context.set_recursion_guard([this](uint32_t) -> bool {
+		compile_context counting_context;
+
+		regex_cache_tests() {
+			counting_context.set_recursion_guard([this](uint32_t) -> bool {
 				++compiles;
 				return true;
 			});
-			return context;
 		}
 	};
 
 	TYPED_TEST_SUITE(regex_cache_tests, all_utf_types, utf_type_names);
 
 	TYPED_TEST(regex_cache_tests, compiles_a_pattern_once) {
-		typename TestFixture::cache_type cache(8, this->counting_context());
+		typename TestFixture::cache_type cache(8, this->counting_context);
 		const auto first	  = cache.get(TestFixture::s("(a+)"));
 		const size_t compiles = this->compiles.load();
 		EXPECT_GT(compiles, 0u);
@@ -55,7 +55,7 @@ namespace pcre2cpp::test {
 	}
 
 	TYPED_TEST(regex_cache_tests, removes_the_least_recently_used_pattern) {
-		typename TestFixture::cache_type cache(2, this->counting_context());
+		typename TestFixture::cache_type cache(2, this->counting_context);
 		static_cast<void>(cache.get(TestFixture::s("(a)")));
 		static_cast<void>(cache.get(TestFixture::s("(b)")));
 		static_cast<void>(cache.get(TestFixture::s("(a)")));
