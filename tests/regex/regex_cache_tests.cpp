@@ -15,14 +15,14 @@ namespace pcre2cpp::test {
 	template<class T>
 	class regex_cache_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using cache_type			  = basic_regex_cache<Utf>;
-		using regex_type			  = basic_regex<Utf>;
+		static constexpr utf_type utf = T::value;
+		using cache_type			  = basic_regex_cache<utf>;
+		using regex_type			  = basic_regex<utf>;
 
 		/// @brief Number of compilations of patterns with groups (the recursion guard is called while compiling).
 		std::atomic<size_t> compiles { 0 };
 
-		[[nodiscard]] static string_t<Utf> s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_t<utf> s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		/// @brief Compile context which counts the compilations.
 		compile_context counting_context;
@@ -81,18 +81,19 @@ namespace pcre2cpp::test {
 		auto expression = cache.get(TestFixture::s("\\d+"));
 		EXPECT_EQ(expression.is_jit_compiled(), is_jit_available());
 		// the match context of a copy does not change the cached regex
-		expression.set_match_context(basic_match_context<TestFixture::Utf>().set_match_limit(1));
+		expression.set_match_context(basic_match_context<TestFixture::utf>().set_match_limit(1));
 		EXPECT_NE(expression.get_match_context(), nullptr);
 		EXPECT_EQ(cache.get(TestFixture::s("\\d+")).get_match_context(), nullptr);
-		EXPECT_EQ(typename TestFixture::cache_type().get_capacity(), TestFixture::cache_type::DefaultCapacity);
+		EXPECT_EQ(typename TestFixture::cache_type().get_capacity(), TestFixture::cache_type::default_capacity);
 	}
 
 #if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(regex_cache_tests, invalid_pattern_is_not_kept) {
 		typename TestFixture::cache_type cache;
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_MISUSE(expression.emplace(cache.get(TestFixture::s("(a"))), std::exception,
-		  "Failed to compile pattern: error at 2 missing closing parenthesis");
+		PCRE2CPP_EXPECT_DATA_ERROR(expression.emplace(cache.get(TestFixture::s("(a"))), std::exception);
+		ASSERT_TRUE(expression.has_value());
+		EXPECT_FALSE(expression->is_valid());
 		EXPECT_EQ(cache.size(), 0u);
 	}
 #endif

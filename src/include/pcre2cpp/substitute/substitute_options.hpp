@@ -84,16 +84,7 @@ namespace pcre2cpp {
 	/// @brief Set of substitute options (mstd::flags of substitute_options_bits).
 	using substitute_options = mstd::flags<substitute_options_bits>;
 
-	/**
-	 * @brief Combines two substitute options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr substitute_options operator|(const substitute_options_bits opt0,
-	  const substitute_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(substitute_options_bits)
 
 	/// @brief Case transformation asked from the case callout of a substitution (basic_match_context::set_substitute_case_callout).
 	enum class substitute_case : uint8_t {

@@ -10,21 +10,21 @@ namespace pcre2cpp::test {
 	template<class T>
 	class result_comparison_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using dfa_result_type		  = basic_dfa_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using dfa_result_type		  = basic_dfa_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(result_comparison_tests, all_utf_types, utf_type_names);
 
 	TYPED_TEST(result_comparison_tests, match_results) {
 		const typename TestFixture::regex_type expression(TestFixture::s("(\\d)(x)?"));
-		const auto subject = text<TestFixture::Utf>("a1 2");
-		const auto same	   = text<TestFixture::Utf>("a1 2");
+		const auto subject = text<TestFixture::utf>("a1 2");
+		const auto same	   = text<TestFixture::utf>("a1 2");
 		typename TestFixture::result_type first;
 		typename TestFixture::result_type again;
 		ASSERT_TRUE(expression.match(subject, first));
@@ -48,7 +48,7 @@ namespace pcre2cpp::test {
 		EXPECT_NE(TestFixture::s("2"), first);
 		EXPECT_EQ(first, match_error_codes::None);
 		typename TestFixture::result_type failed;
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("x"), failed));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>("x"), failed));
 		EXPECT_EQ(failed, match_error_codes::NoMatch);
 		EXPECT_EQ(match_error_codes::NoMatch, failed);
 		EXPECT_NE(failed, match_error_codes::None);
@@ -70,7 +70,7 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(result_comparison_tests, dfa_results) {
 		const typename TestFixture::regex_type expression(TestFixture::s("a+"));
-		const auto subject = text<TestFixture::Utf>("baa");
+		const auto subject = text<TestFixture::utf>("baa");
 		typename TestFixture::dfa_result_type first;
 		typename TestFixture::dfa_result_type again;
 		ASSERT_TRUE(expression.dfa_match(subject, first));
@@ -82,7 +82,7 @@ namespace pcre2cpp::test {
 		ASSERT_TRUE(expression.dfa_match(subject, later, 2));
 		EXPECT_NE(later, first) << "a match at another offset";
 		typename TestFixture::dfa_result_type failed;
-		EXPECT_FALSE(expression.dfa_match(text<TestFixture::Utf>("b"), failed));
+		EXPECT_FALSE(expression.dfa_match(text<TestFixture::utf>("b"), failed));
 		EXPECT_EQ(failed, match_error_codes::NoMatch);
 		EXPECT_NE(failed, first);
 		EXPECT_EQ(typename TestFixture::dfa_result_type(), typename TestFixture::dfa_result_type());

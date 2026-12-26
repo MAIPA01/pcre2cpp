@@ -9,17 +9,17 @@ namespace pcre2cpp::test {
 	template<class T>
 	class jit_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static regex_type make(const std::string_view pattern,
 		  const compile_options opts = compile_options_bits::None) {
-			return regex_type(str<Utf>(pattern), opts);
+			return regex_type(str<utf>(pattern), opts);
 		}
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		void SetUp() override {
 				if (!is_jit_available()) { GTEST_SKIP() << "JIT is not available"; }
@@ -67,16 +67,16 @@ namespace pcre2cpp::test {
 		ASSERT_TRUE(expression.jit_compile());
 		const auto copy = expression;
 		EXPECT_TRUE(copy.is_jit_compiled());
-		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("baa")));
+		EXPECT_TRUE(copy.match(text<TestFixture::utf>("baa")));
 	}
 
 	TYPED_TEST(jit_tests, partial_modes) {
 		auto expression = TestFixture::make("abc");
 		ASSERT_TRUE(expression.jit_compile(jit_options_bits::Complete | jit_options_bits::PartialHard));
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("xab"), result, 0, match_options_bits::PartialHard));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>("xab"), result, 0, match_options_bits::PartialHard));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xabc"), result));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("xabc"), result));
 	}
 
 	TYPED_TEST(jit_tests, none_and_invalid_regex_do_not_compile) {
@@ -95,7 +95,7 @@ namespace pcre2cpp::test {
 		const bool default_stack = expression.match(text, result);
 			if (!default_stack) { EXPECT_EQ(result.get_error_code(), match_error_codes::JITStackLimit); }
 
-		basic_match_context<TestFixture::Utf> context;
+		basic_match_context<TestFixture::utf> context;
 		context.set_jit_stack(32 * 1024, 64 * 1024 * 1024);
 		EXPECT_EQ(context.get_jit_stack_start_size(), 32u * 1024);
 		EXPECT_EQ(context.get_jit_stack_max_size(), 64u * 1024 * 1024);
@@ -139,7 +139,7 @@ namespace pcre2cpp::test {
 		// a partial mode which was not compiled uses the interpreter
 		auto partial = TestFixture::make("abc");
 		ASSERT_TRUE(partial.jit_compile());
-		EXPECT_FALSE(partial.match(text<TestFixture::Utf>("xab"), jit_result, 0, match_options_bits::PartialHard));
+		EXPECT_FALSE(partial.match(text<TestFixture::utf>("xab"), jit_result, 0, match_options_bits::PartialHard));
 		EXPECT_EQ(jit_result.get_error_code(), match_error_codes::Partial);
 	}
 
@@ -179,7 +179,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(jit_fast_path_tests, offset_limit_is_checked) {
 		auto expression = TestFixture::make("a");
 		ASSERT_TRUE(expression.jit_compile());
-		basic_match_context<TestFixture::Utf> context;
+		basic_match_context<TestFixture::utf> context;
 		context.set_offset_limit(1);
 		expression.set_match_context(context);
 		const auto subject = TestFixture::s("xa");

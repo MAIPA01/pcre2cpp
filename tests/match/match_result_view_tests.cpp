@@ -53,17 +53,17 @@ namespace pcre2cpp::test {
 	template<class T>
 	class match_result_view_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static regex_type make(const std::string_view pattern,
 		  const compile_options opts = compile_options_bits::None) {
-			return regex_type(str<Utf>(pattern), opts);
+			return regex_type(str<utf>(pattern), opts);
 		}
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		/// @brief Returns true when the view is a part of the text.
 		[[nodiscard]] static bool is_in(const typename result_type::string_view_type view,
@@ -136,7 +136,7 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(result.has_result());
 		EXPECT_FALSE(result.has_value());
 		EXPECT_FALSE(result.has_sub_value(TestFixture::s("d")));
-		EXPECT_EQ(result.get_sub_result_global_offset(TestFixture::s("d")), TestFixture::result_type::BadOffset);
+		EXPECT_EQ(result.get_sub_result_global_offset(TestFixture::s("d")), TestFixture::result_type::bad_offset);
 	}
 
 	TYPED_TEST(match_result_view_tests, marks) {
@@ -162,7 +162,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_result_value(), TestFixture::s("b"));
 		EXPECT_EQ(result.get_result_global_offset(), 2u);
 		EXPECT_EQ(result.get_start_char_global_offset(), 1u);
-		EXPECT_EQ(typename TestFixture::result_type().get_start_char_global_offset(), TestFixture::result_type::BadOffset);
+		EXPECT_EQ(typename TestFixture::result_type().get_start_char_global_offset(), TestFixture::result_type::bad_offset);
 	}
 
 	TYPED_TEST(match_result_view_tests, duplicated_names_use_the_group_with_a_value) {
@@ -187,7 +187,7 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(match_result_view_tests, dfa_values_are_views) {
 		const auto subject = TestFixture::s("<a> <b>");
-		basic_dfa_match_result<TestFixture::Utf> result;
+		basic_dfa_match_result<TestFixture::utf> result;
 		ASSERT_TRUE(TestFixture::make("<.*>").dfa_match(subject, result));
 		EXPECT_TRUE(TestFixture::is_in(result.get_result_value(), subject));
 		EXPECT_TRUE(TestFixture::is_in(result.get_match_value(1), subject));

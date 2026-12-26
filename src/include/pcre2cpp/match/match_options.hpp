@@ -89,15 +89,7 @@ namespace pcre2cpp {
 	/// @brief Set of match options (mstd::flags of match_options_bits).
 	using match_options = mstd::flags<match_options_bits>;
 
-	/**
-	 * @brief Combines two match options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr match_options operator|(const match_options_bits opt0, const match_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(match_options_bits)
 	/**
 	 * @brief Options of a DFA match (basic_regex::dfa_match), combined into dfa_match_options with operator|.
 	 * @details The same values as match_options_bits (only the options accepted by pcre2_dfa_match) and the options of
@@ -159,16 +151,7 @@ namespace pcre2cpp {
 	/// @brief Set of DFA match options (mstd::flags of dfa_match_options_bits).
 	using dfa_match_options = mstd::flags<dfa_match_options_bits>;
 
-	/**
-	 * @brief Combines two DFA match options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr dfa_match_options operator|(const dfa_match_options_bits opt0,
-	  const dfa_match_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(dfa_match_options_bits)
 
 	/// @brief Options of basic_regex::split.
 	enum class split_options_bits : uint8_t {
@@ -197,15 +180,7 @@ namespace pcre2cpp {
 	/// @brief Set of split options (mstd::flags of split_options_bits).
 	using split_options = mstd::flags<split_options_bits>;
 
-	/**
-	 * @brief Combines two split options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr split_options operator|(const split_options_bits opt0, const split_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(split_options_bits)
 } // namespace pcre2cpp
 
 /// @}

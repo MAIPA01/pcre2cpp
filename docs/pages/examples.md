@@ -144,7 +144,7 @@ Compiles patterns known at run time only once. (`examples/regex_cache/main.cpp`)
 
 ## Names of enums {#example_enums}
 
-Names of the values of enums, every flag of a set and loops over enums. (`examples/enums/main.cpp`)
+Names of the values of enums, of a set of flags and loops over enums. (`examples/enums/main.cpp`)
 
 @include{lineno} enums/main.cpp
 

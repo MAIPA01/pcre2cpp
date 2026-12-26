@@ -16,19 +16,19 @@ namespace pcre2cpp::test {
 	template<class T>
 	class utf_safe_string_view_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using view_type				  = basic_utf_safe_string_view<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using view_type				  = basic_utf_safe_string_view<utf>;
+		using string_type			  = string_t<utf>;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		/// @brief "ab" and an invalid character of the UTF type (a truncated, a lone surrogate or a too large one).
 		[[nodiscard]] static const string_type& invalid() {
 			using char_type				  = typename string_type::value_type;
 			static const string_type text = []() -> string_type {
-				string_type value = str<Utf>("ab");
+				string_type value = str<utf>("ab");
 					if constexpr (sizeof(char_type) == 1) { value.push_back(static_cast<char_type>(0xC3)); }
 					else if constexpr (sizeof(char_type) == 2) { value.push_back(static_cast<char_type>(0xD800)); }
 					else { value.push_back(static_cast<char_type>(0x110000)); }
@@ -91,11 +91,11 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(utf_safe_string_view_tests, invalid_text) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
-		EXPECT_THROW(typename TestFixture::view_type { TestFixture::invalid() }, basic_pcre2cpp_exception<TestFixture::Utf>);
+		EXPECT_THROW(typename TestFixture::view_type { TestFixture::invalid() }, basic_pcre2cpp_exception<TestFixture::utf>);
 #else
 		std::optional<typename TestFixture::view_type> safe;
 		const std::string message = capture_stderr([&]() -> void { safe.emplace(TestFixture::invalid()); });
-			if constexpr (AssertsLog) { EXPECT_NE(message.find("Invalid UTF at offset 2"), std::string::npos) << message; }
+			if constexpr (asserts_log) { EXPECT_NE(message.find("Invalid UTF at offset 2"), std::string::npos) << message; }
 		ASSERT_TRUE(safe.has_value());
 		EXPECT_TRUE(safe->empty()) << "an invalid text is never searched without a check";
 #endif

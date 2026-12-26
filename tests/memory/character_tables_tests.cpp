@@ -11,11 +11,11 @@ namespace pcre2cpp::test {
 	template<class T>
 	class character_tables_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using string_type			  = string_t<utf>;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(character_tables_tests, all_utf_types, utf_type_names);
@@ -79,7 +79,7 @@ namespace pcre2cpp::test {
 		const std::vector<typename TestFixture::regex_type> regexes { typename TestFixture::regex_type(TestFixture::s("a")),
 			typename TestFixture::regex_type(TestFixture::s("b"), compile_options_bits::None, context) };
 		std::vector<uint8_t> bytes;
-		PCRE2CPP_EXPECT_MISUSE(bytes = TestFixture::regex_type::serialize(regexes), basic_regex_exception<TestFixture::Utf>,
+		PCRE2CPP_EXPECT_MISUSE(bytes = TestFixture::regex_type::serialize(regexes), basic_regex_exception<TestFixture::utf>,
 		  "Failed to serialize patterns");
 		EXPECT_TRUE(bytes.empty());
 	}

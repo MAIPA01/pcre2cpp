@@ -46,31 +46,31 @@ namespace pcre2cpp::test {
 	template<class T>
 	class match_range_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using string_type			  = string_t<utf>;
 		using view_type				  = typename regex_type::string_view_type;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
-		[[nodiscard]] static auto t(const std::string_view ascii) { return text<Utf>(ascii); }
+		[[nodiscard]] static auto t(const std::string_view ascii) { return text<utf>(ascii); }
 
 		/// @brief Strings of ASCII texts.
 		template<class... Ascii>
 		[[nodiscard]] static std::vector<string_type> list(const Ascii&... ascii) {
-			return { str<Utf>(ascii)... };
+			return { str<utf>(ascii)... };
 		}
 
 		/// @brief Values of all matches of the range.
-		[[nodiscard]] static std::vector<string_type> values(basic_match_range<Utf> range) {
+		[[nodiscard]] static std::vector<string_type> values(basic_match_range<utf> range) {
 			std::vector<string_type> found;
 				for (const result_type& match : range) { found.emplace_back(match.get_result_value()); }
 			return found;
 		}
 
 		/// @brief Parts of a split text.
-		[[nodiscard]] static std::vector<string_type> parts(basic_split_range<Utf> range) {
+		[[nodiscard]] static std::vector<string_type> parts(basic_split_range<utf> range) {
 			std::vector<string_type> found;
 				for (const view_type part : range) { found.emplace_back(part); }
 			return found;
@@ -137,7 +137,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(bad_offset.begin(), bad_offset.end());
 		EXPECT_EQ(bad_offset.get_error_code(), match_error_codes::BadOffset);
 
-		basic_match_range<TestFixture::Utf> empty;
+		basic_match_range<TestFixture::utf> empty;
 		EXPECT_EQ(empty.begin(), empty.end());
 		EXPECT_EQ(empty.get_error_code(), match_error_codes::Null);
 	}
@@ -176,7 +176,7 @@ namespace pcre2cpp::test {
 		++part;
 		EXPECT_EQ(part, range.end());
 
-		basic_split_range<TestFixture::Utf> empty;
+		basic_split_range<TestFixture::utf> empty;
 		EXPECT_EQ(empty.begin(), empty.end()) << "no parts without a regex";
 		EXPECT_EQ(empty.get_error_code(), match_error_codes::Null);
 	}
@@ -201,7 +201,7 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(match_range_tests, callout_exception_ends_the_range) {
 		typename TestFixture::regex_type expression(TestFixture::s("a(?C1)"));
-		basic_match_context<TestFixture::Utf> context;
+		basic_match_context<TestFixture::utf> context;
 		size_t calls = 0;
 		context.set_callout([&calls](const auto&) -> int {
 			if (++calls == 2) { throw std::runtime_error("stop"); }

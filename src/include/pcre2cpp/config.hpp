@@ -70,7 +70,7 @@
 #pragma region LAST_UPDATE
 /// @brief Date of the last update (day, month, year).
 /// @{
-#define PCRE2CPP_LAST_UPDATE_DAY   19
+#define PCRE2CPP_LAST_UPDATE_DAY   26
 #define PCRE2CPP_LAST_UPDATE_MONTH 12
 #define PCRE2CPP_LAST_UPDATE_YEAR  2026
 /// @}
@@ -177,14 +177,6 @@
 #define _PCRE2CPP_HAS_EXCEPTIONS 0
 #define _PCRE2CPP_HAS_ASSERTS	 1
 #define _PCRE2CPP_NOEXCEPT		 noexcept
-#endif
-
-// 1 when the compiler supports exceptions (not -fno-exceptions): exceptions thrown by callouts and the recursion guard
-// are caught and rethrown after PCRE2 returns (they cannot pass through the C code of PCRE2)
-#if defined(__cpp_exceptions) || defined(__EXCEPTIONS) || defined(_CPPUNWIND)
-#define _PCRE2CPP_HAS_TRY_CATCH 1
-#else
-#define _PCRE2CPP_HAS_TRY_CATCH 0
 #endif
 #pragma endregion
 

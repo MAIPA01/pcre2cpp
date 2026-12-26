@@ -178,7 +178,8 @@
       "name": "tidy",
       "hidden": true,
       "cacheVariables": {
-        "PCRE2CPP_ENABLE_CLANG_TIDY": "ON"
+        "PCRE2CPP_ENABLE_CLANG_TIDY": "ON",
+        "PCRE2CPP_BUILD_BENCHMARKS": "ON"
       }
     },
     {
@@ -710,6 +711,17 @@
       ]
     },
     {
+      "name": "linux-clang-sanitizers",
+      "displayName": "Linux clang AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": [
+        "linux",
+        "clang",
+        "cpp20",
+        "debug",
+        "sanitizers"
+      ]
+    },
+    {
       "name": "linux-gcc-reflection",
       "displayName": "Linux gcc reflection (GCC 16)",
       "inherits": [
@@ -1031,6 +1043,10 @@
     {
       "name": "linux-gcc-sanitizers",
       "configurePreset": "linux-gcc-sanitizers"
+    },
+    {
+      "name": "linux-clang-sanitizers",
+      "configurePreset": "linux-clang-sanitizers"
     },
     {
       "name": "linux-gcc-reflection",
@@ -1404,6 +1420,13 @@
     {
       "name": "linux-gcc-sanitizers",
       "configurePreset": "linux-gcc-sanitizers",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang-sanitizers",
+      "configurePreset": "linux-clang-sanitizers",
       "output": {
         "outputOnFailure": true
       }

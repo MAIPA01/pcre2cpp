@@ -58,12 +58,12 @@ namespace pcre2cpp {
 		  public utils::result_errors<basic_dfa_match_result<Utf>, Utf, basic_match_result_exception> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
-		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
+		static constexpr size_t bad_offset = std::numeric_limits<size_t>::max();
 
 		/// @brief String type of the UTF type.
-		using string_type				  = typename utils::pcre2_data<Utf>::string_type;
+		using string_type				   = typename utils::pcre2_data<Utf>::string_type;
 		/// @brief String view type of the UTF type.
-		using string_view_type			  = typename utils::pcre2_data<Utf>::string_view_type;
+		using string_view_type			   = typename utils::pcre2_data<Utf>::string_view_type;
 
 	private:
 		friend class basic_regex<Utf>;
@@ -72,9 +72,9 @@ namespace pcre2cpp {
 		/// @brief Data of a result without error.
 		struct _value_result_data {
 			/// @brief Search offset.
-			size_t search_offset   = BadOffset;
+			size_t search_offset   = bad_offset;
 			/// @brief Offset of the matches relative to the search offset.
-			size_t relative_offset = BadOffset;
+			size_t relative_offset = bad_offset;
 			/// @brief The longest match, a view of the text (the other matches are its prefixes).
 			string_view_type value;
 			/// @brief Sizes of the matches, the longest first.
@@ -141,10 +141,10 @@ namespace pcre2cpp {
 			return hash;
 		}
 
-		/// @brief Returns the search offset (BadOffset without value).
+		/// @brief Returns the search offset (bad_offset without value).
 		[[nodiscard]] size_t get_search_offset() const noexcept {
 			const _value_result_data* const data = _value_data();
-			return data != nullptr ? data->search_offset : BadOffset;
+			return data != nullptr ? data->search_offset : bad_offset;
 		}
 
 		/// @brief Returns the number of matches (0 without value).
@@ -153,16 +153,16 @@ namespace pcre2cpp {
 			return data != nullptr ? data->sizes.size() : 0;
 		}
 
-		/// @brief Returns the offset of the matches from the beginning of the text (BadOffset without value).
+		/// @brief Returns the offset of the matches from the beginning of the text (bad_offset without value).
 		[[nodiscard]] size_t get_result_global_offset() const noexcept {
 			const _value_result_data* const data = _value_data();
-			return data != nullptr ? data->search_offset + data->relative_offset : BadOffset;
+			return data != nullptr ? data->search_offset + data->relative_offset : bad_offset;
 		}
 
-		/// @brief Returns the offset of the matches relative to the search offset (BadOffset without value).
+		/// @brief Returns the offset of the matches relative to the search offset (bad_offset without value).
 		[[nodiscard]] size_t get_result_relative_offset() const noexcept {
 			const _value_result_data* const data = _value_data();
-			return data != nullptr ? data->relative_offset : BadOffset;
+			return data != nullptr ? data->relative_offset : bad_offset;
 		}
 
 		/// @brief Returns the longest match, a view of the text (empty without value).
@@ -195,9 +195,9 @@ namespace pcre2cpp {
 
 		/// @brief Returns the sizes of all matches, the longest first (empty without value).
 		[[nodiscard]] const std::vector<size_t>& get_matches_sizes() const noexcept {
-			static const std::vector<size_t> NoSizes;
+			static const std::vector<size_t> no_sizes;
 			const _value_result_data* const data = _value_data();
-			return data != nullptr ? data->sizes : NoSizes;
+			return data != nullptr ? data->sizes : no_sizes;
 		}
 
 		/// @brief Returns the values of all matches (views of the text), the longest first (empty without value).

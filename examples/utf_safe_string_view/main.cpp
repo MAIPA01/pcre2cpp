@@ -15,6 +15,7 @@ int main() {
 
 	const auto safe		   = pcre2cpp::utf_safe_string_view::try_create(text);
 	std::cout << "valid: " << (safe.has_value() ? "yes" : "no") << '\n';
+		if (!safe.has_value()) { return 1; }
 
 	// every search of the loop starts at a new offset and skips the UTF check
 	size_t words  = 0;

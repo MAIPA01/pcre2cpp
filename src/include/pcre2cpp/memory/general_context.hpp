@@ -21,8 +21,11 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
+#include <mstd/config.hpp>
+
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -55,7 +58,7 @@ namespace pcre2cpp {
 	 */
 	class general_context {
 		/// @brief Size of the header of a block (the size of the block: PCRE2 frees a block without its size).
-		static constexpr size_t HeaderSize = sizeof(std::max_align_t);
+		static constexpr size_t _header_size = sizeof(std::max_align_t);
 
 		/// @brief Index of the native context of the UTF type (8, 16 and 32 bits: 0, 1 and 2).
 		template<utf_type Utf>
@@ -100,48 +103,38 @@ namespace pcre2cpp {
 
 		/// @brief Allocation function of PCRE2: a block with its size in the header (an exception is nullptr).
 		static void* _allocate(const size_t size, void* const data) noexcept {
-				if (size > std::numeric_limits<size_t>::max() - HeaderSize) { return nullptr; }
-			const size_t total = size + HeaderSize;
+				if (size > std::numeric_limits<size_t>::max() - _header_size) { return nullptr; }
+			const size_t total = size + _header_size;
 			void* block		   = nullptr;
-#if _PCRE2CPP_HAS_TRY_CATCH
-				try {
-					block = static_cast<_data*>(data)->allocator.allocate(total);
-				}
-				catch (...) {
-					return nullptr;
-				}
-#else
-			block = static_cast<_data*>(data)->allocator.allocate(total);
-#endif
+			_MSTD_TRY { block = static_cast<_data*>(data)->allocator.allocate(total); }
+			_MSTD_CATCH_ALL { return nullptr; }
 				if (block == nullptr) { return nullptr; }
 			std::memcpy(block, &total, sizeof(total));
-			return static_cast<std::byte*>(block) + HeaderSize;
+			return static_cast<std::byte*>(block) + _header_size;
 		}
 
 		/// @brief Free function of PCRE2 (the size is read from the header of the block).
 		static void _deallocate(void* const pointer, void* const data) noexcept {
 				if (pointer == nullptr) { return; }
-			std::byte* const block = static_cast<std::byte*>(pointer) - HeaderSize;
+			std::byte* const block = static_cast<std::byte*>(pointer) - _header_size;
 			size_t total		   = 0;
 			std::memcpy(&total, block, sizeof(total));
-#if _PCRE2CPP_HAS_TRY_CATCH
-				// NOLINTBEGIN(bugprone-empty-catch): a free function of PCRE2 cannot report errors
-				try {
-					static_cast<_data*>(data)->allocator.deallocate(block, total);
-				}
-				catch (...) {
-				}
-				// NOLINTEND(bugprone-empty-catch)
-#else
-			static_cast<_data*>(data)->allocator.deallocate(block, total);
-#endif
+			_MSTD_TRY { static_cast<_data*>(data)->allocator.deallocate(block, total); }
+			// NOLINTNEXTLINE(bugprone-empty-catch): a free function of PCRE2 cannot report errors
+			_MSTD_CATCH_ALL {}
 		}
 
-		/// @brief Creates the native context of a code unit width with the allocator (throws std::bad_alloc).
+		/// @brief Creates the native context of a code unit width with the allocator (throws std::bad_alloc, stops the program without exceptions).
 		template<utf_type Utf>
 		[[nodiscard]] auto* _create_native() const {
 			auto* const context = utils::pcre2_data<Utf>::general_context_create(&_allocate, &_deallocate, _data_ptr.get());
-				if (context == nullptr) { throw std::bad_alloc(); }
+				if (context == nullptr) {
+#ifdef __cpp_exceptions
+					throw std::bad_alloc();
+#else
+					std::abort();
+#endif
+				}
 			return context;
 		}
 

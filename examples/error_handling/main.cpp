@@ -1,6 +1,6 @@
-// Errors: checking a pattern before compiling it and reading the error code of a failed match.
+// Errors: a pattern which cannot be compiled and the error code of a failed match.
 // Output:
-// pattern "a(b" is valid: false
+// wrong pattern: error at 3 missing closing parenthesis
 // no match: no match
 // partial match: partial match
 #include <pcre2cpp/pcre2cpp.hpp>
@@ -8,7 +8,8 @@
 #include <iostream>
 
 int main() {
-	std::cout << "pattern \"a(b\" is valid: " << std::boolalpha << pcre2cpp::is_pattern_valid("a(b") << '\n';
+	const pcre2cpp::regex wrong("a(b");
+		if (!wrong.is_valid()) { std::cout << "wrong pattern: " << wrong.get_error_message() << '\n'; }
 
 	const pcre2cpp::regex expression("abc");
 	pcre2cpp::match_result result;

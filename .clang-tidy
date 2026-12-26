@@ -1,7 +1,8 @@
 ---
 # Disabled: easily-swappable-parameters, macro-parentheses (macros with format arguments),
-# reserved-identifier (internal macros start with _PCRE2CPP_), trailing return types, identifier length, magic numbers,
-# cognitive complexity, designated initializers and ranges (C++17 code), nodiscard is written by hand.
+# reserved-identifier (internal macros start with _<LIB>_), trailing return types, identifier length, magic numbers,
+# cognitive complexity, designated initializers and ranges (C++17 code), nodiscard is written by hand,
+# avoid-c-arrays (small fixed storage: constexpr, minimal size).
 Checks: >-
   -*,
   clang-diagnostic-*,
@@ -68,13 +69,18 @@ CheckOptions:
   readability-identifier-naming.MethodCase:                   lower_case
   readability-identifier-naming.PrivateMethodPrefix:          '_'
   readability-identifier-naming.ProtectedMethodPrefix:        '_'
-  # constants, enumerators, macros (C++ wrapper of tinypbrt: CamelCase constants)
+  # enumerators CamelCase, constants CamelCase (library::False) or lower_case; the ones with the conventions of the
+  # standard library are always lower_case: type traits (is_*_v, value), static members (numeric_limits<T>::digits), math
+  # constants (numbers::pi), tags (in_place); private ones start with _
   readability-identifier-naming.EnumConstantCase:             CamelCase
-  readability-identifier-naming.ConstexprVariableCase:        CamelCase
-  readability-identifier-naming.StaticConstantCase:           CamelCase
-  readability-identifier-naming.StaticVariableCase:           CamelCase
-  readability-identifier-naming.GlobalConstantCase:           CamelCase
-  readability-identifier-naming.GlobalVariableCase:           CamelCase
+  readability-identifier-naming.ConstexprVariableCase:        lower_case
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^_[a-z][a-z0-9_]*$|^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.StaticConstantCase:           lower_case
+  readability-identifier-naming.StaticConstantIgnoredRegexp:  '^_[a-z][a-z0-9_]*$|^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.StaticVariableCase:           lower_case
+  readability-identifier-naming.GlobalConstantCase:           lower_case
+  readability-identifier-naming.GlobalConstantIgnoredRegexp:  '^[A-Z][a-zA-Z0-9]*$'
+  readability-identifier-naming.GlobalVariableCase:           lower_case
   readability-identifier-naming.MacroDefinitionCase:          UPPER_CASE
   readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^_?[A-Z][A-Z0-9_]*_?$|^[a-z0-9]+_assert$'
   # other

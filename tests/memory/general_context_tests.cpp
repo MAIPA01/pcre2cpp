@@ -82,12 +82,12 @@ namespace pcre2cpp::test {
 	template<class T>
 	class general_context_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(general_context_tests, all_utf_types, utf_type_names);
@@ -119,7 +119,7 @@ namespace pcre2cpp::test {
 			const size_t after_compile = allocator.allocations;
 			EXPECT_GT(after_compile, 0u);
 
-			basic_match_context<TestFixture::Utf> context;
+			basic_match_context<TestFixture::utf> context;
 			context.set_jit_stack(32 * 1024, 64 * 1024).set_callout([](const auto&) -> int { return 0; });
 			expression.set_match_context(context);
 			static_cast<void>(expression.jit_compile());
@@ -181,16 +181,16 @@ namespace pcre2cpp::test {
 		compile_context compile;
 		compile.set_general_context(allocator.make_context());
 		allocator.fail = true;
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("a"), compile_options_bits::None, compile));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("a"), compile_options_bits::None, compile));
 	}
 
 	TYPED_TEST(general_context_tests, exception_of_allocator_is_a_failed_allocation) {
 		// the first allocations (the contexts of PCRE2) succeed, the next ones throw
-		limited_allocator allocator { NativeContexts, 0, true };
+		limited_allocator allocator { native_contexts, 0, true };
 		{
 			compile_context compile;
 			compile.set_general_context(general_context(allocator.functions()));
-			EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("a"), compile_options_bits::None, compile));
+			EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("a"), compile_options_bits::None, compile));
 		}
 		EXPECT_EQ(allocator.live, 0u);
 	}
@@ -199,7 +199,7 @@ namespace pcre2cpp::test {
 		EXPECT_THROW(general_context(pcre2cpp::allocator(&allocate_nothing, &deallocate_nothing)), std::bad_alloc);
 
 			// only some contexts are created: the created ones are freed
-			for (size_t allowed = 1; allowed < NativeContexts; ++allowed) {
+			for (size_t allowed = 1; allowed < native_contexts; ++allowed) {
 				limited_allocator allocator { allowed, 0, false };
 				EXPECT_THROW(static_cast<void>(general_context(allocator.functions())), std::bad_alloc) << allowed;
 				EXPECT_EQ(allocator.live, 0u) << allowed;
@@ -215,7 +215,7 @@ namespace pcre2cpp::test {
 			const typename TestFixture::regex_type expression(TestFixture::s("(b+)"), compile_options_bits::None, compile);
 			EXPECT_GT(counters.live, 0u);
 			typename TestFixture::result_type result;
-			EXPECT_TRUE(expression.match(text<TestFixture::Utf>("abb"), result));
+			EXPECT_TRUE(expression.match(text<TestFixture::utf>("abb"), result));
 			EXPECT_EQ(result.get_sub_result_value(0), TestFixture::s("bb"));
 		}
 		EXPECT_EQ(counters.live, 0u) << "every block is freed with its size";
@@ -297,7 +297,7 @@ namespace pcre2cpp::test {
 		compile.set_general_context(allocator.make_context());
 		typename TestFixture::regex_type expression(TestFixture::s("(a)"), compile_options_bits::None, compile);
 		ASSERT_TRUE(expression.is_valid());
-		const auto subject = text<TestFixture::Utf>("aa");
+		const auto subject = text<TestFixture::utf>("aa");
 		allocator.fail	   = true;
 
 		typename TestFixture::result_type result;
@@ -309,13 +309,13 @@ namespace pcre2cpp::test {
 		auto range = expression.matches(subject);
 		EXPECT_EQ(range.begin(), range.end());
 		EXPECT_EQ(range.get_error_code(), match_error_codes::NoMemory);
-		basic_dfa_match_result<TestFixture::Utf> dfa;
+		basic_dfa_match_result<TestFixture::utf> dfa;
 		EXPECT_FALSE(expression.dfa_match(subject, dfa));
 		EXPECT_EQ(dfa.get_error_code(), match_error_codes::NoMemory);
 		EXPECT_TRUE(expression.substitute(subject, TestFixture::s("b")).has_error());
 
 		// a match context which cannot be allocated: the defaults of PCRE2
-		basic_match_context<TestFixture::Utf> context;
+		basic_match_context<TestFixture::utf> context;
 		context.set_match_limit(10).set_jit_stack(32 * 1024, 64 * 1024);
 		expression.set_match_context(context);
 		allocator.fail = false;

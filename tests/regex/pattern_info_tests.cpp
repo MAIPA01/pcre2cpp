@@ -12,16 +12,16 @@ namespace pcre2cpp::test {
 	template<class T>
 	class pattern_info_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static regex_type make(const std::string_view pattern,
 		  const compile_options opts = compile_options_bits::None) {
-			return regex_type(str<Utf>(pattern), opts);
+			return regex_type(str<utf>(pattern), opts);
 		}
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(pattern_info_tests, all_utf_types, utf_type_names);
@@ -109,7 +109,7 @@ namespace pcre2cpp::test {
 #if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(pattern_info_tests, invalid_regex_has_default_values) {
 		std::optional<typename TestFixture::regex_type> expression;
-		static_cast<void>(capture_stderr([&]() -> void { expression.emplace(TestFixture::make("(")); }));
+		expression.emplace(TestFixture::make("("));
 		ASSERT_TRUE(expression.has_value());
 		EXPECT_EQ(expression->get_compile_options().value(), 0u);
 		EXPECT_EQ(expression->get_size(), 0u);

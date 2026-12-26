@@ -28,9 +28,22 @@ information about patterns and the library and every option of PCRE2, in UTF-8, 
 - **C++ Standard**: **C++17** or newer. The newest available standard is detected automatically, the API is the same
   (only `to_struct` needs the reflection of C++26).
 - **Supported Platforms**: **Windows, macOS and Linux** - tested with GCC, Clang, Apple Clang, MSVC and clang-cl.
+- **Compilers**: the oldest versions tested in CI, older ones may work, but they are not supported:
+
+  | Compiler                                             | C++17 | C++20 | C++23 | C++26 |
+  |:-----------------------------------------------------|:-----:|:-----:|:-----:|:-----:|
+  | GCC                                                  |   11  |   11  |   11  |   14  |
+  | Clang                                                |   14  |   16  |   17  |   17  |
+  | Apple Clang (Xcode)                                  |   16  |   16  |   16  |   16  |
+  | MSVC 19.44, toolset 14.44 (Visual Studio 2022 17.14) |   ✓   |   ✓   |   ✓   |   ✓   |
+
+  clang-cl: the version required by the standard library of the installed Visual Studio. `<ranges>` of libstdc++ needs
+  Clang 16 in C++20 and Clang 17 in C++23, both cannot compile C++20 of libstdc++ 14 (use an older one). GCC 11 and 12
+  with `-Wall` warn about `#pragma region` in the headers of a subproject, add it as `SYSTEM` (CMake 3.25+) to hide the
+  warnings.
 - **Dependencies**: [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50 (an installed PCRE2: 10.47 or newer) and
   [mstd](https://github.com/MAIPA01/mstd)
-  2.1.2 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
+  3.0.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
   and `PCRE2CPP_MSTD_EXTERNAL`).
 - **CMake**: 3.23+ (3.28+ for C++ modules).
 
@@ -52,10 +65,12 @@ You can enable an option using `#define option_name` or the CMake option `set(op
 | `PCRE2CPP_DISABLE_UTF16`                | disables UTF-16 support (16-bit PCRE2 library)                      |   OFF   |
 | `PCRE2CPP_DISABLE_UTF32`                | disables UTF-32 support (32-bit PCRE2 library)                      |   OFF   |
 
-Asserts (`pcre2cpp_assert`) report wrong use of pcre2cpp (a pattern which cannot be compiled, a group which does not
-exist): they write a message to stderr and stop in the debugger in debug builds (`_DEBUG`), the function returns an
-empty value then. With `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` the same checks throw `regex_exception` and
-`match_result_exception`.
+Data from outside of the program (a pattern, a text, serialized patterns) never fail an assert, functions return the error:
+a regex of a wrong pattern has `is_valid() == false` and `get_error_message()`, `deserialize` returns an empty vector.
+Asserts (`pcre2cpp_assert`) report wrong use of pcre2cpp (e.g. a group which does not exist): they write a message to
+stderr and stop debug builds (`_DEBUG` in MSVC, without `NDEBUG` in GCC and Clang), in release builds the function returns an
+empty value. With `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` both throw `regex_exception` or `match_result_exception`.
+pcre2cpp also works without exceptions (`-fno-exceptions`).
 
 ### External libraries options
 
@@ -65,7 +80,7 @@ If you want to use installed libraries instead of the ones downloaded with CPM
 |:--------------------------|:-----------------------------------------------------------------------------|:-------:|
 | `PCRE2CPP_PCRE2_EXTERNAL` | Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50) |   OFF   |
 | `PCRE2CPP_PCRE2_JIT`      | Build the downloaded PCRE2 with JIT support where the CPU supports it        |   ON    |
-| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 2.1.2)   |   OFF   |
+| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.0.0)   |   OFF   |
 
 The downloaded PCRE2 is the newest release tested by CI (10.50). `-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another
 release.
@@ -137,7 +152,8 @@ import pcre2cpp;
 ```
 
 Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by modules, include their headers
-(`<pcre2cpp/config.hpp>`) to use them. The module file is generated from the headers by
+(`<pcre2cpp/config.hpp>`) to use them. `to_string(options)` of a set of flags and `mstd::enum_range` come from mstd
+(`import mstd;` or `<mstd/flags.hpp>`). The module file is generated from the headers by
 `tools/modules/generate_module.py`. Build modules with GCC with optimizations (e.g. `Release`): without them {fmt}
 (used by mstd) uses `#pragma GCC optimize`, which GCC cannot write to a module
 ([GCC bug 108080](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=108080)).
@@ -186,8 +202,9 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   threads at the same time (a search without a result uses the match data of the thread, so it does not allocate; a
   JIT stack of a match context is created for every thread). `release_thread_match_data()` frees the memory which a
   thread keeps for its next searches.
-- Enums: `to_string(value)` of every enum (a constant expression, `"UNKNOWN"` for a value without a name), `None` and
-  `All` of the flags, `MinNum` and `MaxNum` (the lowest and the highest value) of the other enums.
+- Enums: `to_string(value)` of every enum (a constant expression, `"UNKNOWN"` for a value without a name),
+  `to_string(options)`, `operator<<` and `fmt::formatter` of a set of flags (`"Caseless | UTF"`), `None` and `All` of the flags,
+  `MinNum` and `MaxNum` (the lowest and the highest value) of the other enums, `mstd::enum_range` over the values.
 - C++17, C++20 (concepts, `std::span`, `std::ranges`), C++23 and C++26, the newest standard of the compiler is used.
   With C++26 the compiler shows the reason why a call is deleted (e.g. a temporary string) and `to_struct` reads the
   named groups into a struct (reflection).
@@ -271,8 +288,9 @@ if (expression.match(text, result)) {
 ```cpp
 to_string(pcre2cpp::match_error_codes::NoMatch);         // "NoMatch"
 to_string(static_cast<pcre2cpp::newline_type>(100));     // "UNKNOWN"
-for (int i = static_cast<int>(pcre2cpp::newline_type::MinNum); i <= static_cast<int>(pcre2cpp::newline_type::MaxNum); ++i) {
-    to_string(static_cast<pcre2cpp::newline_type>(i));   // "Cr", "Lf", ... ("UNKNOWN" in the gaps of e.g. match_error_codes)
+to_string(pcre2cpp::compile_options_bits::Caseless | pcre2cpp::compile_options_bits::UTF); // "Caseless | UTF"
+for (const auto newline : mstd::enum_range<pcre2cpp::newline_type>) { // <mstd/enums.hpp>
+    to_string(newline);                                  // "Cr", "Lf", ...
 }
 pcre2cpp::compile_options(pcre2cpp::compile_options_bits::All).contains(options); // only known options
 ```
@@ -395,12 +413,20 @@ ctest --preset linux-clang-debug-cpp23
 Every standard from C++17 to C++26 has its presets. `linux-gcc-reflection` builds the tests with the reflection of C++26
 (GCC 16). CMake knows no option of MSVC for C++26 yet, the `msvc-x64-*-cpp26` presets use `cmake/msvc_cxx26.cmake`.
 
+- **All checks of CI locally**: `python3 tools/verify/verify.py quick` (format, GCC with C++17, module interface, version)
+  or `full` (also Clang with C++23 and C++26, modules, sanitizers, ThreadSanitizer, coverage, clang-tidy, fuzzer, installation
+  tests, single header and documentation), the same CMake presets as in CI. `--only bench` (benchmarks) and
+  `--only reflection` (GCC 16) run only these steps, also `--skip`, `--keep-going`, `--jobs`; logs in
+  `build/verify/<step>.log`.
+- **Patches**: `python3 tools/patch/make_patch.py <base> <file> --message <text> --forbid <word>` commits the changes,
+  writes `git format-patch` of the commits after the base and checks it with `git am` and `git apply` on a clean worktree.
 - **Tests**: every test is built in four variants of the compile definitions (asserts, exceptions, disabled asserts,
   only UTF-16): `pcre2cpp-tests`, `pcre2cpp-exceptions-tests`, `pcre2cpp-no-asserts-tests`,
-  `pcre2cpp-utf16-only-tests`. Examples are tests too (`ctest -L examples`).
+  `pcre2cpp-utf16-only-tests`. `pcre2cpp-no-exceptions-test` is built with `-fno-exceptions`. Examples are tests too
+  (`ctest -L examples`).
 - **Formatting**: `cmake --build <build> --target pcre2cpp_format` (check only: `pcre2cpp_format_check`), clang-format 23.
 - **Static analysis**: `-DPCRE2CPP_ENABLE_CLANG_TIDY=ON` (preset `linux-clang-tidy`), configuration in `.clang-tidy`
-  (clang-tidy 23), headers are checked through `pcre2cpp_header_check` (every header compiles on its own).
+  (clang-tidy 23), also of the examples and the benchmarks, headers are checked through `pcre2cpp_header_check` (every header compiles on its own).
 - **Coverage**: `-DPCRE2CPP_BUILD_COVERAGE=ON` and target `coverage_report_pcre2cpp-tests` (preset
   `linux-clang-coverage`), the report of `main` is published with the documentation
   ([coverage](https://maipa01.github.io/pcre2cpp/coverage/)).

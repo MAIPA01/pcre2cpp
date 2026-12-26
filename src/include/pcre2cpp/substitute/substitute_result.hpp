@@ -47,10 +47,10 @@ namespace pcre2cpp {
 		: public utils::result_errors<basic_substitute_result<Utf>, Utf, basic_substitute_result_exception> {
 	public:
 		/// @brief Offset returned when there is no offset of the error.
-		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
+		static constexpr size_t bad_offset = std::numeric_limits<size_t>::max();
 
 		/// @brief String type of the UTF type.
-		using string_type				  = typename utils::pcre2_data<Utf>::string_type;
+		using string_type				   = typename utils::pcre2_data<Utf>::string_type;
 
 	private:
 		friend class basic_regex<Utf>;
@@ -65,8 +65,8 @@ namespace pcre2cpp {
 
 		/// @brief Error code or result data.
 		std::variant<match_error_codes, _value_result_data> _data = _value_result_data();
-		/// @brief Offset of the error in the replacement (BadOffset when the error is not in the replacement).
-		size_t _error_offset									  = BadOffset;
+		/// @brief Offset of the error in the replacement (bad_offset when the error is not in the replacement).
+		size_t _error_offset									  = bad_offset;
 
 		/// @brief Result with the new text.
 		basic_substitute_result(string_type value, const size_t substitutions_count) noexcept
@@ -78,8 +78,8 @@ namespace pcre2cpp {
 
 		/// @brief Returns an empty string (returned by reference for an error).
 		[[nodiscard]] static const string_type& _empty_string() noexcept {
-			static const string_type EmptyString;
-			return EmptyString;
+			static const string_type empty_string;
+			return empty_string;
 		}
 
 	public:
@@ -101,8 +101,8 @@ namespace pcre2cpp {
 			return match_error_codes::None;
 		}
 
-		/// @brief Returns the offset of a syntax error in the replacement (BadOffset for other errors and without error).
-		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : BadOffset; }
+		/// @brief Returns the offset of a syntax error in the replacement (bad_offset for other errors and without error).
+		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : bad_offset; }
 
 		/// @brief Returns the new text (empty for an error).
 		[[nodiscard]] const string_type& get_result_value() const noexcept {

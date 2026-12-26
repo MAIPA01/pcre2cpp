@@ -10,11 +10,11 @@ namespace pcre2cpp::test {
 	template<class T>
 	class regex_equality_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using string_type			  = string_t<utf>;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(regex_equality_tests, all_utf_types, utf_type_names);
@@ -44,7 +44,7 @@ namespace pcre2cpp::test {
 		// JIT and the match context do not change the matches
 		regex_type compiled(TestFixture::s("a+"));
 		static_cast<void>(compiled.jit_compile());
-		compiled.set_match_context(basic_match_context<TestFixture::Utf>().set_match_limit(10));
+		compiled.set_match_context(basic_match_context<TestFixture::utf>().set_match_limit(10));
 		EXPECT_EQ(compiled, expression);
 		EXPECT_EQ(compiled.get_hash(), expression.get_hash());
 		EXPECT_EQ(std::hash<regex_type>()(compiled), expression.get_hash());

@@ -20,29 +20,16 @@
 
 #include <mstd/assert_base.hpp>
 
-#include <cstdio>
-#include <string_view>
-
 /**
  * @defgroup pcre2cpp_utils_assert assert
  * @ingroup pcre2cpp_utils
  * @brief Checks of wrong use of pcre2cpp (<pcre2cpp/utils/assert.hpp>).
- * @details A failed assert writes a message to stderr and stops in the debugger (debug builds with _DEBUG), the program
- * continues and the function returns an empty value. With PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS the same checks throw
+ * @details A failed assert writes a message to stderr and stops debug builds (_DEBUG in MSVC, without NDEBUG in other
+ * compilers), in release builds the program continues and the function returns an empty value. Asserts never check data
+ * from outside of the program (e.g. a pattern): functions return their errors. With PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS the same checks throw
  * exceptions (<pcre2cpp/exceptions/exceptions.hpp>).
  * @{
  */
-namespace pcre2cpp::utils {
-	/**
-	 * @brief Writes the message of a failed assert to stderr.
-	 * @param message message (expression, place and the text of the assert)
-	 */
-	inline void log_assert(const std::string_view message) noexcept {
-		std::fwrite(message.data(), sizeof(char), message.size(), stderr);
-		std::fputc('\n', stderr);
-	}
-} // namespace pcre2cpp::utils
-
 // pcre2cpp_assert is the only lower case macro of the library: it is used like a function (like assert and mstd_assert).
 // The message is required, so the macro works without __VA_OPT__ (C++17).
 #if defined(NDEBUG) && defined(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE)
@@ -54,16 +41,11 @@ namespace pcre2cpp::utils {
 #define pcre2cpp_assert(expression, ...) MSTD_EMPTY_ASSERT_BASE(expression)
 #else
 /**
- * @brief Assert of pcre2cpp: writes a message to stderr and stops in the debugger (debug builds with _DEBUG) when the
- * expression is false.
+ * @brief Assert of pcre2cpp: when the expression is false, writes a message to stderr and stops debug builds.
  * @param expression checked expression
  * @param ... fmt format string and its arguments
  */
-#define pcre2cpp_assert(expression, ...)                                                                                \
-	MSTD_STOP_ASSERT_BASE(                                                                                              \
-	  expression, [](const std::string_view assert_message) -> void { ::pcre2cpp::utils::log_assert(assert_message); }, \
-	  __VA_ARGS__                                                                                                       \
-	)
+#define pcre2cpp_assert(expression, ...) MSTD_STOP_ASSERT_BASE(expression, ::mstd::log_to_stderr, __VA_ARGS__)
 #endif
 
 /// @}

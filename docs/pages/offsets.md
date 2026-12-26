@@ -9,7 +9,7 @@ A match result has three kinds of offsets:
   `get_sub_result_relative_offset()`),
 - **in result offset** - from the beginning of the matched value, only for groups (`get_sub_result_in_result_offset()`).
 
-`BadOffset` (`basic_match_result::BadOffset`) is returned for a value that does not exist (no match, a group without
+`bad_offset` (`basic_match_result::bad_offset`) is returned for a value that does not exist (no match, a group without
 value).
 
 ![Offsets of a match result](offsets_graph.png)

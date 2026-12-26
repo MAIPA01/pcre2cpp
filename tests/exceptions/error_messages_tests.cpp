@@ -7,36 +7,36 @@ namespace pcre2cpp::test {
 	template<class T>
 	class error_messages : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
+		static constexpr utf_type utf = T::value;
 	};
 
 	TYPED_TEST_SUITE(error_messages, all_utf_types, utf_type_names);
 
 	// regression: the message had always 120 code units (the rest of the buffer were zeros)
 	TYPED_TEST(error_messages, has_exact_length) {
-		const auto message = generate_error_message<TestFixture::Utf>(PCRE2_ERROR_NOMATCH);
-		EXPECT_EQ(message, str<TestFixture::Utf>("no match"));
-		EXPECT_EQ(message.find(typename string_t<TestFixture::Utf>::value_type()), string_t<TestFixture::Utf>::npos);
+		const auto message = generate_error_message<TestFixture::utf>(PCRE2_ERROR_NOMATCH);
+		EXPECT_EQ(message, str<TestFixture::utf>("no match"));
+		EXPECT_EQ(message.find(typename string_t<TestFixture::utf>::value_type()), string_t<TestFixture::utf>::npos);
 	}
 
 	TYPED_TEST(error_messages, describes_compile_errors) {
-		const auto message = generate_error_message<TestFixture::Utf>(PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS);
+		const auto message = generate_error_message<TestFixture::utf>(PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS);
 		EXPECT_EQ(utf8(message), "missing closing parenthesis");
 	}
 
 	TYPED_TEST(error_messages, is_empty_for_unknown_code) {
-		EXPECT_TRUE(generate_error_message<TestFixture::Utf>(12'345).empty());
-		EXPECT_TRUE(generate_error_message<TestFixture::Utf>(-12'345).empty());
+		EXPECT_TRUE(generate_error_message<TestFixture::utf>(12'345).empty());
+		EXPECT_TRUE(generate_error_message<TestFixture::utf>(-12'345).empty());
 	}
 
 	TYPED_TEST(error_messages, adds_offset) {
-		const auto message = generate_error_message<TestFixture::Utf>(PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS, 17);
+		const auto message = generate_error_message<TestFixture::utf>(PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS, 17);
 		EXPECT_EQ(utf8(message), "error at 17 missing closing parenthesis");
 	}
 
 	TYPED_TEST(error_messages, converts_to_utf8) {
-		const auto text = str<TestFixture::Utf>("pattern error");
-		EXPECT_EQ(convert_any_utf_to_utf8<TestFixture::Utf>(text), "pattern error");
+		const auto text = str<TestFixture::utf>("pattern error");
+		EXPECT_EQ(convert_any_utf_to_utf8<TestFixture::utf>(text), "pattern error");
 	}
 
 #if _PCRE2CPP_HAS_UTF16

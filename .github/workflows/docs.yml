@@ -26,7 +26,7 @@ jobs:
       - uses: ssciwr/doxygen-install@v1
         with:
           version: "1.16.1"
-      - run: sudo apt-get update && sudo apt-get install -y graphviz ninja-build llvm-18 libclang-rt-18-dev
+      - run: sudo apt-get update && sudo apt-get install -y graphviz ninja-build llvm-18 libclang-rt-18-dev clang-tools-18
       - uses: actions/cache@v4
         with:
           path: third_party
@@ -37,11 +37,11 @@ jobs:
       - name: Generate coverage report
         run: |
           cmake -S . -B build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 \
-            -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_COVERAGE=ON
-          cmake --build build/coverage --target coverage_report_pcre2cpp-tests
+            -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_COVERAGE=ON -DPCRE2CPP_BUILD_MODULES=ON
+          cmake --build build/coverage --target coverage_report_pcre2cpp-tests -- -k 0
           cp -r build/coverage/coverage_report build/docs/html/coverage
       - name: Generate coverage badge
-        run: python3 tools/coverage/check_coverage.py build/coverage --badge build/docs/html/coverage/badge.json >> "$GITHUB_STEP_SUMMARY"
+        run: LLVM_COV=llvm-cov-18 python3 tools/coverage/check_coverage.py build/coverage --badge build/docs/html/coverage/badge.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3

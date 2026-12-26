@@ -6,9 +6,15 @@ add_library(pcre2cpp_warnings INTERFACE)
 if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR MSVC)
 	target_compile_options(pcre2cpp_warnings INTERFACE /W4 /WX /permissive- /utf-8 /bigobj /Zc:__cplusplus
 		$<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>
+		# Visual Studio 2022 also reports constants in the conditions of asserts
+		$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,19.50>>:/wd4127>
 	)
 else()
-	target_compile_options(pcre2cpp_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
+	target_compile_options(pcre2cpp_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror
+		# #pragma region is known since GCC 13, older ones report copies of std::vector inlined by -O3 (false positives)
+		$<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,13>>:-Wno-unknown-pragmas>
+		$<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,13>>:-Wno-stringop-overflow>
+	)
 endif()
 
 if(PCRE2CPP_ENABLE_SANITIZERS OR PCRE2CPP_ENABLE_THREAD_SANITIZER)
@@ -31,7 +37,7 @@ endif()
 # region PCRE2CPP_TARGET
 # components of the installed package give the same definitions as the variants below
 if(PCRE2CPP_INSTALL_TEST)
-	find_package(pcre2cpp 2 REQUIRED COMPONENTS exceptions no_assert_on_release no_utf8 no_utf32)
+	find_package(pcre2cpp ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS exceptions no_assert_on_release no_utf8 no_utf32)
 	add_library(pcre2cpp_tested INTERFACE)
 	target_link_libraries(pcre2cpp_tested INTERFACE pcre2cpp::pcre2cpp)
 	set(PCRE2CPP_VARIANT_exceptions_COMPONENTS pcre2cpp::exceptions)
@@ -57,7 +63,7 @@ list(APPEND PCRE2CPP_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test_environment.c
 
 set(PCRE2CPP_TEST_VARIANTS default exceptions no_asserts utf16_only)
 set(PCRE2CPP_VARIANT_exceptions_DEFINITIONS PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
-set(PCRE2CPP_VARIANT_no_asserts_DEFINITIONS PCRE2CPP_DISABLE_ASSERT_ON_RELEASE NDEBUG)
+set(PCRE2CPP_VARIANT_no_asserts_DEFINITIONS PCRE2CPP_DISABLE_ASSERT_ON_RELEASE)
 set(PCRE2CPP_VARIANT_utf16_only_DEFINITIONS PCRE2CPP_DISABLE_UTF8 PCRE2CPP_DISABLE_UTF32)
 
 foreach(PCRE2CPP_VARIANT ${PCRE2CPP_TEST_VARIANTS})
@@ -83,10 +89,9 @@ foreach(PCRE2CPP_VARIANT ${PCRE2CPP_TEST_VARIANTS})
 	)
 	if(NOT PCRE2CPP_INSTALL_TEST)
 		target_compile_definitions(${PCRE2CPP_TEST_TARGET} PRIVATE ${PCRE2CPP_VARIANT_${PCRE2CPP_VARIANT}_DEFINITIONS})
-	elseif(PCRE2CPP_VARIANT STREQUAL "no_asserts")
-		target_compile_definitions(${PCRE2CPP_TEST_TARGET} PRIVATE NDEBUG)
 	endif()
-	target_compile_definitions(${PCRE2CPP_TEST_TARGET} PRIVATE
+	# NDEBUG: a failed assert stops the debug builds of GCC and Clang, the tests also check what the functions return after it
+	target_compile_definitions(${PCRE2CPP_TEST_TARGET} PRIVATE NDEBUG
 		PCRE2CPP_TEST_PROJECT_VERSION="${PROJECT_VERSION}" PCRE2CPP_TEST_VARIANT="${PCRE2CPP_VARIANT}"
 	)
 	target_include_directories(${PCRE2CPP_TEST_TARGET} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -109,10 +114,22 @@ foreach(PCRE2CPP_VARIANT ${PCRE2CPP_TEST_VARIANTS})
 endforeach()
 # endregion
 
+# region NO_EXCEPTIONS_TEST
+# pcre2cpp compiles and works without exceptions (GoogleTest needs them, so it is a program without it)
+if(PCRE2CPP_GTEST_TESTS AND NOT MSVC AND NOT PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+	add_executable(pcre2cpp-no-exceptions-test ${CMAKE_CURRENT_SOURCE_DIR}/no_exceptions/no_exceptions.cpp)
+	target_link_libraries(pcre2cpp-no-exceptions-test PRIVATE pcre2cpp_tested pcre2cpp_warnings)
+	target_compile_options(pcre2cpp-no-exceptions-test PRIVATE -fno-exceptions)
+	add_test(NAME pcre2cpp-no-exceptions-test COMMAND pcre2cpp-no-exceptions-test)
+	set_property(GLOBAL APPEND PROPERTY PCRE2CPP_COVERAGE_EXE_TARGETS pcre2cpp-no-exceptions-test)
+	list(APPEND PCRE2CPP_TEST_TARGETS pcre2cpp-no-exceptions-test)
+endif()
+# endregion
+
 # region MODULE_TESTS
 if(PCRE2CPP_GTEST_TESTS AND PCRE2CPP_BUILD_MODULES)
 	if(PCRE2CPP_INSTALL_TEST)
-		find_package(pcre2cpp 2 REQUIRED COMPONENTS modules)
+		find_package(pcre2cpp ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS modules)
 	endif()
 	add_executable(pcre2cpp-module-tests ${CMAKE_CURRENT_SOURCE_DIR}/modules/module_tests.cpp)
 	target_link_libraries(pcre2cpp-module-tests PRIVATE pcre2cpp::modules pcre2cpp_warnings GTest::gtest_main)

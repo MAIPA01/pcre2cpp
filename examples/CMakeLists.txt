@@ -38,11 +38,19 @@ if(PCRE2CPP_DISABLE_UTF8 OR PCRE2CPP_DISABLE_UTF16 OR PCRE2CPP_DISABLE_UTF32)
 	return()
 endif()
 
+if(PCRE2CPP_ENABLE_CLANG_TIDY)
+	include(${PROJECT_SOURCE_DIR}/cmake/clang_tidy.cmake)
+endif()
+
 foreach(PCRE2CPP_EXAMPLE ${PCRE2CPP_EXAMPLES})
 	set(PCRE2CPP_EXAMPLE_TARGET pcre2cpp-example-${PCRE2CPP_EXAMPLE})
 	set(PCRE2CPP_EXAMPLE_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/${PCRE2CPP_EXAMPLE}/main.cpp)
 	add_executable(${PCRE2CPP_EXAMPLE_TARGET} ${PCRE2CPP_EXAMPLE_SOURCE})
 	target_link_libraries(${PCRE2CPP_EXAMPLE_TARGET} PRIVATE pcre2cpp::pcre2cpp $<TARGET_NAME_IF_EXISTS:pcre2cpp_warnings>)
+
+	if(PCRE2CPP_ENABLE_CLANG_TIDY)
+		pcre2cpp_enable_clang_tidy(${PCRE2CPP_EXAMPLE_TARGET})
+	endif()
 
 	if(PCRE2CPP_BUILD_TESTS)
 		# expected output: the comment lines after "// Output:" (every line has to be printed, in this order)

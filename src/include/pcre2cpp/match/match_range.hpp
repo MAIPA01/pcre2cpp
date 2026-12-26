@@ -59,6 +59,9 @@ namespace pcre2cpp {
 			/// @brief Iterated range (nullptr: the end).
 			Range* _range = nullptr;
 
+			/// @brief Returns true at the end of the range (a function: friends of a friend cannot use private members).
+			[[nodiscard]] bool _is_end() const noexcept { return _range == nullptr || _range->_done; }
+
 		public:
 			/// @brief Single pass iterator.
 			using iterator_category	  = std::input_iterator_tag;
@@ -94,13 +97,12 @@ namespace pcre2cpp {
 
 			/// @brief Returns true at the end of the range.
 			[[nodiscard]] friend bool operator==(const range_iterator& iterator, range_sentinel /*end*/) noexcept {
-				return iterator._range == nullptr || iterator._range->_done;
+				return iterator._is_end();
 			}
 
 			/// @brief Returns true for two ends or two iterators of the same range (it is iterated once).
 			[[nodiscard]] friend bool operator==(const range_iterator& left, const range_iterator& right) noexcept {
-				const bool left_end = left == range_sentinel();
-				return left_end == (right == range_sentinel()) && (left_end || left._range == right._range);
+				return left._is_end() == right._is_end() && (left._is_end() || left._range == right._range);
 			}
 
 #if !_PCRE2CPP_HAS_CXX20

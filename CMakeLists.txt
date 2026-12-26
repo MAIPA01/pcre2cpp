@@ -17,13 +17,13 @@ option(PCRE2CPP_ENABLE_SANITIZERS 				"Build tests with AddressSanitizer and Und
 option(PCRE2CPP_ENABLE_THREAD_SANITIZER 		"Build tests with ThreadSanitizer (GCC/Clang)" 											OFF)
 option(PCRE2CPP_BUILD_DOCUMENTATION 			"Add documentation target (pcre2cpp_docs)" 												OFF)
 
-option(PCRE2CPP_ENABLE_CLANG_TIDY 				"Run clang-tidy while building tests and pcre2cpp_header_check" 						OFF)
+option(PCRE2CPP_ENABLE_CLANG_TIDY 				"Run clang-tidy while building tests, examples, benchmarks and pcre2cpp_header_check" 	OFF)
 option(PCRE2CPP_ENABLE_CLANG_FORMAT 			"Add clang-format targets (pcre2cpp_format, pcre2cpp_format_check)" 					${PROJECT_IS_TOP_LEVEL})
 
 option(PCRE2CPP_INSTALL 						"Enables installation of this project" 													${PROJECT_IS_TOP_LEVEL})
 option(PCRE2CPP_INSTALL_TEST 					"Builds tests against installed pcre2cpp (CMAKE_PREFIX_PATH must point to it)" 			OFF)
 
-option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 2.1.2)" 			OFF)
+option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 3.0.0)" 			OFF)
 option(PCRE2CPP_PCRE2_EXTERNAL 					"Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50)" 			OFF)
 option(PCRE2CPP_PCRE2_JIT 						"Build the downloaded PCRE2 with JIT support where the CPU supports it" 				ON)
 

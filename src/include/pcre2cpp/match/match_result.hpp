@@ -141,14 +141,14 @@ namespace pcre2cpp {
 		  public utils::result_errors<basic_match_result<Utf>, Utf, basic_match_result_exception> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
-		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
+		static constexpr size_t bad_offset = std::numeric_limits<size_t>::max();
 
 		/// @brief String type of the UTF type.
-		using string_type				  = typename utils::pcre2_data<Utf>::string_type;
+		using string_type				   = typename utils::pcre2_data<Utf>::string_type;
 		/// @brief String view type of the UTF type.
-		using string_view_type			  = typename utils::pcre2_data<Utf>::string_view_type;
+		using string_view_type			   = typename utils::pcre2_data<Utf>::string_view_type;
 		/// @brief Matched value.
-		using match_value_type			  = basic_match_value<Utf>;
+		using match_value_type			   = basic_match_value<Utf>;
 		/// @brief Lazy view of the groups of a match (values of the type T).
 		template<class T>
 		using sub_results_view	 = utils::sub_results_view<basic_match_result, T>;
@@ -171,17 +171,17 @@ namespace pcre2cpp {
 #endif
 
 		/// @brief Index of a result without value.
-		static constexpr size_t NoIndex = std::numeric_limits<size_t>::max();
+		static constexpr size_t _no_index = std::numeric_limits<size_t>::max();
 
 		/// @brief Offsets of the match with the text and the search offset (shared by the results of one match_all, nullptr
 		/// for an error and a default result).
 		_offsets_ptr _offsets;
-		/// @brief Index of the match in the offsets (NoIndex without value).
-		size_t _index				  = NoIndex;
+		/// @brief Index of the match in the offsets (_no_index without value).
+		size_t _index				  = _no_index;
 		/// @brief Error code (match_error_codes::None without error).
 		match_error_codes _error_code = match_error_codes::None;
 
-		/// @brief Result of a match in the offsets (NoIndex: no value).
+		/// @brief Result of a match in the offsets (_no_index: no value).
 		basic_match_result(_offsets_ptr offsets, const size_t idx) noexcept : _offsets(std::move(offsets)), _index(idx) {}
 
 		/// @brief Returns the searched text (empty without offsets).
@@ -190,10 +190,10 @@ namespace pcre2cpp {
 			return offsets != nullptr ? offsets->text : string_view_type();
 		}
 
-		/// @brief Returns the search offset (BadOffset without offsets).
+		/// @brief Returns the search offset (bad_offset without offsets).
 		[[nodiscard]] size_t _search_offset() const noexcept {
 			const auto* const offsets = _offsets.get();
-			return offsets != nullptr ? offsets->search_offset : BadOffset;
+			return offsets != nullptr ? offsets->search_offset : bad_offset;
 		}
 
 		/// @brief Returns the offsets of the match (only when has_value() is true).
@@ -217,14 +217,14 @@ namespace pcre2cpp {
 		/// @brief Returns the searched text.
 		[[nodiscard]] string_view_type _group_text() const noexcept { return _text(); }
 
-		/// @brief Returns the offset of the group relative to the search offset (BadOffset without value).
+		/// @brief Returns the offset of the group relative to the search offset (bad_offset without value).
 		[[nodiscard]] size_t _relative_offset_at(const size_t idx) const noexcept {
-			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _search_offset() : BadOffset;
+			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _search_offset() : bad_offset;
 		}
 
-		/// @brief Returns the offset of the group in the matched value (BadOffset without value).
+		/// @brief Returns the offset of the group in the matched value (bad_offset without value).
 		[[nodiscard]] size_t _in_result_offset_at(const size_t idx) const noexcept {
-			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _match_start() : BadOffset;
+			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _match_start() : bad_offset;
 		}
 
 		/// @brief Returns true for the same match of the same text (the same offsets of a view of the same text) or the same
@@ -248,18 +248,18 @@ namespace pcre2cpp {
 			return _offsets->pattern->find_named_sub_indexes(name);
 		}
 
-		/// @brief Returns the index of the group (BadOffset and assert or exception for an unknown name).
+		/// @brief Returns the index of the group (bad_offset and assert or exception for an unknown name).
 		[[nodiscard]] size_t _sub_index(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
 				if (!id.by_name) { return id.index; }
 			const size_t idx = get_sub_result_index(id.name);
-				if (idx == BadOffset) {
+				if (idx == bad_offset) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
 					using char_type = typename string_type::value_type;
 					throw _match_result_exception(utils::widen_ascii<char_type>("Subexpression with provided name '") +
 												  string_type(id.name) + utils::widen_ascii<char_type>("' not found"));
 #else
 					pcre2cpp_assert(false, "Subexpression with provided name '{}' not found", utils::to_utf8(id.name));
-					return BadOffset;
+					return bad_offset;
 #endif
 				}
 			return idx;
@@ -275,7 +275,7 @@ namespace pcre2cpp {
 					);
 #else
 					pcre2cpp_assert(false, "Subexpression index {} out of bounds or has no value", idx);
-					return sub_match_value { BadOffset, 0 };
+					return sub_match_value { bad_offset, 0 };
 #endif
 				}
 			return sub_match_value { this->_sub_start(idx) - _match_start(), this->_sub_size(idx) };
@@ -307,9 +307,9 @@ namespace pcre2cpp {
 #pragma region RESULTS
 
 		/// @brief Returns true when the result has a matched value.
-		[[nodiscard]] bool has_value() const noexcept { return _offsets != nullptr && _index != NoIndex; }
+		[[nodiscard]] bool has_value() const noexcept { return _offsets != nullptr && _index != _no_index; }
 
-		/// @brief Returns the search offset (BadOffset for an error).
+		/// @brief Returns the search offset (bad_offset for an error).
 		[[nodiscard]] size_t get_search_offset() const noexcept { return _search_offset(); }
 
 		/// @brief Returns the searched text (empty for an error).
@@ -317,18 +317,18 @@ namespace pcre2cpp {
 
 #pragma region RESULT
 
-		/// @brief Returns the matched value with its relative offset ({BadOffset, ""} without value).
+		/// @brief Returns the matched value with its relative offset ({bad_offset, ""} without value).
 		[[nodiscard]] match_value_type get_result() const noexcept {
-				if (!has_value()) { return match_value_type { BadOffset, string_view_type() }; }
+				if (!has_value()) { return match_value_type { bad_offset, string_view_type() }; }
 			return match_value_type { get_result_relative_offset(), get_result_value() };
 		}
 
-		/// @brief Returns the offset of the matched value from the beginning of the text (BadOffset without value).
-		[[nodiscard]] size_t get_result_global_offset() const noexcept { return has_value() ? _match_start() : BadOffset; }
+		/// @brief Returns the offset of the matched value from the beginning of the text (bad_offset without value).
+		[[nodiscard]] size_t get_result_global_offset() const noexcept { return has_value() ? _match_start() : bad_offset; }
 
-		/// @brief Returns the offset of the matched value relative to the search offset (BadOffset without value).
+		/// @brief Returns the offset of the matched value relative to the search offset (bad_offset without value).
 		[[nodiscard]] size_t get_result_relative_offset() const noexcept {
-			return has_value() ? _match_start() - _search_offset() : BadOffset;
+			return has_value() ? _match_start() - _search_offset() : bad_offset;
 		}
 
 		/// @brief Returns the size of the matched value (0 without value).
@@ -341,10 +341,10 @@ namespace pcre2cpp {
 
 		/**
 		 * @brief Returns the offset where the match started before \\K moved its start (pcre2_get_startchar).
-		 * @return offset from the beginning of the text (BadOffset without value)
+		 * @return offset from the beginning of the text (bad_offset without value)
 		 */
 		[[nodiscard]] size_t get_start_char_global_offset() const noexcept {
-			return has_value() ? _offsets->get_start_char(_index) : BadOffset;
+			return has_value() ? _offsets->get_start_char(_index) : bad_offset;
 		}
 
 		/**
@@ -369,7 +369,7 @@ namespace pcre2cpp {
 					} };
 		}
 
-		/// @brief Returns the offsets of the groups from the beginning of the text: a lazy view (BadOffset for a group
+		/// @brief Returns the offsets of the groups from the beginning of the text: a lazy view (bad_offset for a group
 		/// without value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_global_offsets() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
@@ -377,7 +377,7 @@ namespace pcre2cpp {
 					} };
 		}
 
-		/// @brief Returns the offsets of the groups relative to the search offset: a lazy view (BadOffset for a group
+		/// @brief Returns the offsets of the groups relative to the search offset: a lazy view (bad_offset for a group
 		/// without value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_relative_offsets() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
@@ -385,7 +385,7 @@ namespace pcre2cpp {
 					} };
 		}
 
-		/// @brief Returns the offsets of the groups in the matched value: a lazy view (BadOffset for a group without
+		/// @brief Returns the offsets of the groups in the matched value: a lazy view (bad_offset for a group without
 		/// value).
 		[[nodiscard]] sub_results_view<size_t> get_sub_results_in_result_offsets() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) noexcept -> size_t {
@@ -436,7 +436,7 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the group.
 		 * @param id index or name of the group
-		 * @return group ({BadOffset, 0} and assert for an unknown name or a group without value)
+		 * @return group ({bad_offset, 0} and assert for an unknown name or a group without value)
 		 * @throws basic_match_result_exception for an unknown name or a group without value
 		 * (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
@@ -447,7 +447,7 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the offset of the group relative to the search offset.
 		 * @param id index or name of the group
-		 * @return offset (BadOffset when the group has no value, assert for an unknown name)
+		 * @return offset (bad_offset when the group has no value, assert for an unknown name)
 		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
 		[[nodiscard]] size_t get_sub_result_relative_offset(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
@@ -457,7 +457,7 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the offset of the group in the matched value.
 		 * @param id index or name of the group
-		 * @return offset (BadOffset when the group has no value, assert for an unknown name)
+		 * @return offset (bad_offset when the group has no value, assert for an unknown name)
 		 * @throws basic_match_result_exception for an unknown name (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
 		[[nodiscard]] size_t get_sub_result_in_result_offset(const sub_result_id_type& id) const _PCRE2CPP_NOEXCEPT {
@@ -481,14 +481,14 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the index of the group with the name (with duplicated names the first group with a value).
 		 * @param name name of the group
-		 * @return index of the group or BadOffset for an unknown name (without assert or exception)
+		 * @return index of the group or bad_offset for an unknown name (without assert or exception)
 		 */
 		[[nodiscard]] size_t get_sub_result_index(const string_view_type name) const noexcept {
 			const auto [first, last] = _named_indexes(name);
 				for (const size_t* idx = first; idx != last; ++idx) {
 						if (this->_has_sub_value(*idx)) { return *idx; }
 				}
-			return first != last ? *first : BadOffset;
+			return first != last ? *first : bad_offset;
 		}
 
 #pragma endregion
@@ -530,7 +530,7 @@ private:
 				return result.get_sub_result_value(idx - 1);
 			}
 		const size_t idx = result.get_sub_result_index(_group);
-			if (idx == pcre2cpp::basic_match_result<pcre2cpp::utf_type::Utf8>::BadOffset) {
+			if (idx == pcre2cpp::basic_match_result<pcre2cpp::utf_type::Utf8>::bad_offset) {
 				fmt::report_error("pcre2cpp: unknown group name");
 			}
 		return result.get_sub_result_value(idx);

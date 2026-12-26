@@ -35,7 +35,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCRE2CPP_BUILD_TESTS=OFF -DPCRE2CPP_BUILD_EXAMPLES=OFF \
             -DPCRE2CPP_INSTALL=ON -DPCRE2CPP_ENABLE_CLANG_FORMAT=OFF
-          cmake --build build
+          cmake --build build -- -k 0
           cmake --install build --prefix "pcre2cpp-$VERSION"
           cp LICENSE LICENSE_PCRE2 README.md CHANGELOG.md "pcre2cpp-$VERSION/"
           tar -czf "pcre2cpp-$VERSION-linux-x64.tar.gz" "pcre2cpp-$VERSION"

@@ -24,18 +24,18 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
+#include <mstd/config.hpp>
+
 #include <pcre2.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
-#if _PCRE2CPP_HAS_TRY_CATCH
-#include <exception>
-#endif
 
 /**
  * @defgroup pcre2cpp_utils_pattern_data pattern_data
@@ -143,14 +143,14 @@ namespace pcre2cpp::utils {
 					// an entry: the number of the group (2 code units in the 8-bit library, 1 in the others), the name and
 					// a zero (entries are padded with zeros to the longest name)
 					const uchar_type* const entry = name_table + (static_cast<size_t>(i) * name_entry_size);
-					size_t group				  = 0;
-						for (size_t unit = 0; unit != pcre2_data_type::NameTableOffset; ++unit) {
-							group = (group << pcre2_data_type::UtfSize) | static_cast<size_t>(entry[unit]);
+					auto group					  = static_cast<size_t>(entry[0]);
+						if constexpr (pcre2_data_type::name_table_offset == 2) {
+							group = (group << 8u) | static_cast<size_t>(entry[1]);
 						}
 
-					const uchar_type* const name = entry + pcre2_data_type::NameTableOffset;
+					const uchar_type* const name = entry + pcre2_data_type::name_table_offset;
 					size_t name_size			 = 0;
-						while (name_size + pcre2_data_type::NameTableOffset < name_entry_size && name[name_size] != 0) {
+						while (name_size + pcre2_data_type::name_table_offset < name_entry_size && name[name_size] != 0) {
 							++name_size;
 						}
 
@@ -173,26 +173,18 @@ namespace pcre2cpp::utils {
 		struct _recursion_guard_data {
 			/// @brief Recursion guard.
 			const compile_context::recursion_guard_function* guard = nullptr;
-#if _PCRE2CPP_HAS_TRY_CATCH
 			/// @brief Exception thrown by the recursion guard.
 			std::exception_ptr exception;
-#endif
 		};
 
 		/// @brief Recursion guard of PCRE2 (non-zero stops compiling), an exception is kept and stops compiling.
 		static int _recursion_guard(const uint32_t depth, void* const data) noexcept {
 			auto* const guard_data = static_cast<_recursion_guard_data*>(data);
-#if _PCRE2CPP_HAS_TRY_CATCH
-				try {
-					return (*guard_data->guard)(depth) ? 0 : 1;
-				}
-				catch (...) {
-					guard_data->exception = std::current_exception();
-					return 1;
-				}
-#else
-			return (*guard_data->guard)(depth) ? 0 : 1;
-#endif
+			_MSTD_TRY { return (*guard_data->guard)(depth) ? 0 : 1; }
+			_MSTD_CATCH_ALL {
+				guard_data->exception = std::current_exception();
+				return 1;
+			}
 		}
 
 		/// @brief Creates the PCRE2 compile context of the settings (nullptr when it could not be allocated).
@@ -252,12 +244,6 @@ namespace pcre2cpp::utils {
 		 */
 		basic_pattern_data(const string_view_type pattern, const uint32_t options,
 		  const compile_context* const settings = nullptr) {
-			using sptr_type														 = typename pcre2_data_type::sptr_type;
-
-			// PCRE2 accepts a null pointer only with the length 0 (an empty string_view can have nullptr)
-			static constexpr typename pcre2_data_type::string_char_type Empty[1] = {};
-			const auto* const data = pattern.data() != nullptr ? pattern.data() : Empty;
-
 			_recursion_guard_data guard_data;
 			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context;
 			_source.emplace();
@@ -277,11 +263,9 @@ namespace pcre2cpp::utils {
 						}
 				}
 
-			_code.reset(pcre2_data_type::compile(reinterpret_cast<sptr_type>(data), pattern.size(), options, &_error_code,
-			  &_error_offset, context.get()));
-#if _PCRE2CPP_HAS_TRY_CATCH
+			_code.reset(pcre2_data_type::compile(text_ptr<Utf>(pattern), pattern.size(), options, &_error_code, &_error_offset,
+			  context.get()));
 				if (guard_data.exception != nullptr) { std::rethrow_exception(guard_data.exception); }
-#endif
 				if (_code == nullptr) { return; }
 			_error_code	  = 0;
 			_error_offset = 0;

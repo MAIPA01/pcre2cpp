@@ -22,7 +22,10 @@ major version was increased (the installed package is compatible only with the s
 - `general_context` is created from a `pcre2cpp::allocator` (raw functions with user data or a standard allocator), not
   from two `std::function`s.
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
-- mstd 2.1.2 instead of 1.5.6 (mstd 2 detects the C++ standard itself).
+- mstd 3.0.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
+  (`bool any = options;` needs `static_cast<bool>(options)`), a failed assert stops debug builds also with GCC and Clang.
+- A pattern which cannot be compiled is not a failed assert (it can come from outside of the program): the regex is invalid
+  (`is_valid()`, `get_error_message()`). `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` throws the exception like before.
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
   were removed. C++17 is still the minimum, older standards fail with `#error`.
 - Repository layout: headers are in `src/include/pcre2cpp`, the C++20 module in `src/module`. The headers
@@ -49,7 +52,7 @@ major version was increased (the installed package is compatible only with the s
 - Messages of failed asserts are written to stderr (they were not written anywhere). With
   `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE` asserts are disabled only in release builds (`NDEBUG`).
 - Renamed: `utf_type::UTF_8`, `UTF_16` and `UTF_32` to `utf_type::Utf8`, `Utf16` and `Utf32`, `default_utf_type` to
-  `DefaultUtfType`, `basic_match_result::bad_offset` to `BadOffset` (the old names were removed).
+  `DefaultUtfType` (the old names were removed).
 
 ### Added
 
@@ -139,7 +142,10 @@ major version was increased (the installed package is compatible only with the s
 - `result.get_sub_results_values<Count>()`: the first groups in structured bindings, without allocation.
 - `to_string` of every enum (`constexpr`, `"UNKNOWN"` for a value without a name), `All` of every enum of flags and
   `MinNum` and `MaxNum` (the lowest and the highest value) of the other enums, also of the enums with gaps between the
-  values: loops skip the values whose `to_string` is `"UNKNOWN"`.
+  values. With mstd 3: `to_string(options)`, `operator<<` and `fmt::formatter` of a set of flags (`"Caseless | UTF"`),
+  loops over the values (`mstd::enum_range<newline_type>`) and `operator&`, `operator^` and `operator~` of the bits.
+- pcre2cpp works without exceptions (`-fno-exceptions`), it is checked by `pcre2cpp-no-exceptions-test`.
+- Minimal versions of the compilers in `README.md`, tested in CI, preset `linux-clang-sanitizers`.
 - `PCRE2CPP_ENABLE_THREAD_SANITIZER` (preset `linux-clang-thread-sanitizer`) and a CI job of the tests with
   ThreadSanitizer.
 - `basic_regex_cache` (`regex_cache`, `<pcre2cpp/regex/regex_cache.hpp>`): optional cache of compiled patterns with a

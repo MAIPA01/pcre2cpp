@@ -49,11 +49,14 @@ namespace pcre2cpp::utils {
 		/// @brief Only the result type derives from it.
 		result_comparisons() noexcept = default;
 
-	public:
-		/// @brief Returns true for the same match of the same text or the same error.
-		[[nodiscard]] friend bool operator==(const Result& left, const Result& right) noexcept {
+		/// @brief Result::_equals (a function: friends of a friend cannot use private members).
+		[[nodiscard]] static bool _is_same(const Result& left, const Result& right) noexcept {
 			return Result::_equals(left, right);
 		}
+
+	public:
+		/// @brief Returns true for the same match of the same text or the same error.
+		[[nodiscard]] friend bool operator==(const Result& left, const Result& right) noexcept { return _is_same(left, right); }
 
 		/// @brief Returns true when the result has the error code (match_error_codes::None: no error).
 		[[nodiscard]] friend bool operator==(const Result& result, const match_error_codes error_code) noexcept {
@@ -97,16 +100,17 @@ namespace pcre2cpp::utils {
 
 	/// @brief True when the result type has get_error_offset() (its error message has the offset of the error).
 	template<class Result, class = void>
-	inline constexpr bool HasErrorOffset = false;
+	inline constexpr bool has_error_offset_v = false;
 
 	/// @brief True when the result type has get_error_offset() (its error message has the offset of the error).
 	template<class Result>
-	inline constexpr bool HasErrorOffset<Result, std::void_t<decltype(std::declval<const Result&>().get_error_offset())>> = true;
+	inline constexpr bool has_error_offset_v<Result, std::void_t<decltype(std::declval<const Result&>().get_error_offset())>> =
+	  true;
 
 	/**
 	 * @brief Errors of a result (base of a result type): the message and the exception of the error.
 	 * @tparam Result result type with has_error() and get_error_code() (and get_error_offset() returning
-	 * Result::BadOffset for an error without offset, when the message can have the offset of the error)
+	 * Result::bad_offset for an error without offset, when the message can have the offset of the error)
 	 * @tparam Utf UTF type of the message
 	 * @tparam Exception exception thrown by throw_error()
 	 */
@@ -129,9 +133,9 @@ namespace pcre2cpp::utils {
 		[[nodiscard]] typename pcre2_data<Utf>::string_type get_error_message() const {
 				if (!_self().has_error()) { return {}; }
 			const int error_code = static_cast<int>(_self().get_error_code());
-				if constexpr (HasErrorOffset<Result>) {
+				if constexpr (has_error_offset_v<Result>) {
 					const size_t offset = _self().get_error_offset();
-						if (offset != Result::BadOffset) { return generate_error_message<Utf>(error_code, offset); }
+						if (offset != Result::bad_offset) { return generate_error_message<Utf>(error_code, offset); }
 				}
 			return generate_error_message<Utf>(error_code);
 		}

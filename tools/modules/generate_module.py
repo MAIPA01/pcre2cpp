@@ -19,9 +19,10 @@ def first(env, *patterns):
     if os.environ.get(env):
         return os.environ[env]
     for pattern in patterns:
-        found = sorted(glob.glob(str(ROOT / pattern), recursive=True))
+        # the newest one: third_party can still have an older version of the dependency
+        found = sorted(glob.glob(str(ROOT / pattern), recursive=True), key=os.path.getmtime)
         if found:
-            return found[0]
+            return found[-1]
     sys.exit(f'{env} not found: configure the project with cmake first or set the environment variable')
 
 

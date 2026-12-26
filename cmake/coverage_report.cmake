@@ -54,11 +54,11 @@ function(pcre2cpp_setup_coverage_report)
 		${RUN_COMMANDS}
 		COMMAND ${LLVM_PROFDATA} merge -sparse -output=${PROFDATA_FILE} ${PROFRAWS}
 		COMMAND ${LLVM_COV} show ${EXE_FILES} -instr-profile=${PROFDATA_FILE} -format=${COVERAGE_FORMAT}
-			-output-dir=${COVERAGE_OUTPUT_DIR} -ignore-filename-regex=[\\\\/]tests[\\\\/]|[\\\\/]examples[\\\\/]|[\\\\/]benchmarks[\\\\/]|[\\\\/]third_party[\\\\/]|[\\\\/]_deps[\\\\/]
+			-output-dir=${COVERAGE_OUTPUT_DIR} "-ignore-filename-regex=[\\\\/](tests|examples|benchmarks|third_party|_deps)[\\\\/]"
 			-show-mcdc -show-line-counts-or-regions -show-expansions -show-instantiations -show-directory-coverage
 			-show-branches=percent
 		COMMAND ${LLVM_COV} report ${EXE_FILES} -instr-profile=${PROFDATA_FILE}
-			-ignore-filename-regex=[\\\\/]tests[\\\\/]|[\\\\/]examples[\\\\/]|[\\\\/]benchmarks[\\\\/]|[\\\\/]third_party[\\\\/]|[\\\\/]_deps[\\\\/]
+			"-ignore-filename-regex=[\\\\/](tests|examples|benchmarks|third_party|_deps)[\\\\/]"
 		DEPENDS ${EXE_TARGETS}
 		WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
 		COMMENT "Generating coverage report (format: ${COVERAGE_FORMAT}) in ${COVERAGE_OUTPUT_DIR}"

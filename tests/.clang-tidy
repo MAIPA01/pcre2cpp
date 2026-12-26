@@ -1,9 +1,14 @@
 ---
-# tests intentionally use moved-from objects, copies of small types, many literals and test framework macros
+# tests intentionally use moved-from objects, copies of small types, many literals, test framework macros and objects
+# used only for their type (decltype), values of enums without a name and enums with MinNum and MaxNum after enumerators
+# without values (the ENUM macros)
 InheritParentConfig: true
 Checks: >-
   -bugprone-use-after-move,
   -bugprone-unchecked-optional-access,
+  -clang-analyzer-deadcode.DeadStores,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -readability-enum-initial-value,
   -cppcoreguidelines-*,
   -modernize-loop-convert,
   -modernize-pass-by-value,

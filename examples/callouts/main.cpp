@@ -11,7 +11,7 @@
 
 int main() {
 	// (?C1) is a numbered callout, (?C"even") a callout with a string
-	pcre2cpp::regex expression("(\\d+)(?C1)(?C\"even\")");
+	pcre2cpp::regex expression(R"((\d+)(?C1)(?C"even"))");
 
 	std::cout << "callouts:";
 		for (const auto& callout : expression.get_callouts()) {

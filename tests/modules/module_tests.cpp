@@ -19,7 +19,7 @@ TEST(module, match_with_groups) {
 	EXPECT_EQ(result.get_result_value(), "23C");
 	EXPECT_EQ(result.get_sub_result_value("number"), "23");
 	EXPECT_EQ(result.get_sub_result_global_offset("letter"), 4u);
-	EXPECT_NE(result.get_result_global_offset(), pcre2cpp::match_result::BadOffset);
+	EXPECT_NE(result.get_result_global_offset(), pcre2cpp::match_result::bad_offset);
 }
 
 TEST(module, match_all_and_options) {

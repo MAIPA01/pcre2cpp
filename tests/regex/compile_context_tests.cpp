@@ -11,17 +11,17 @@ namespace pcre2cpp::test {
 	template<class T>
 	class compile_context_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static regex_type make(const std::string_view pattern, const compile_context& context,
 		  const compile_options opts = compile_options_bits::None) {
-			return regex_type(str<Utf>(pattern), opts, context);
+			return regex_type(str<utf>(pattern), opts, context);
 		}
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(compile_context_tests, all_utf_types, utf_type_names);
@@ -68,13 +68,13 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_newline(newline_type::Cr);
 		const auto cr = TestFixture::make("^b$", context, compile_options_bits::Multiline);
-		EXPECT_TRUE(cr.match(text<TestFixture::Utf>("a\rb\rc")));
-		EXPECT_FALSE(cr.match(text<TestFixture::Utf>("a\nb\nc")));
+		EXPECT_TRUE(cr.match(text<TestFixture::utf>("a\rb\rc")));
+		EXPECT_FALSE(cr.match(text<TestFixture::utf>("a\nb\nc")));
 
 		context.set_newline(newline_type::Lf);
 		const auto lf = TestFixture::make("^b$", context, compile_options_bits::Multiline);
-		EXPECT_TRUE(lf.match(text<TestFixture::Utf>("a\nb\nc")));
-		EXPECT_FALSE(lf.match(text<TestFixture::Utf>("a\rb\rc")));
+		EXPECT_TRUE(lf.match(text<TestFixture::utf>("a\nb\nc")));
+		EXPECT_FALSE(lf.match(text<TestFixture::utf>("a\rb\rc")));
 	}
 
 	TYPED_TEST(compile_context_tests, crlf_newline_is_skipped_together_by_match_all) {
@@ -82,7 +82,7 @@ namespace pcre2cpp::test {
 		context.set_newline(newline_type::CrLf);
 		const auto expression = TestFixture::make("(?m)^", context);
 		std::vector<typename TestFixture::result_type> results;
-		EXPECT_TRUE(expression.match_all(text<TestFixture::Utf>("a\r\nb"), results));
+		EXPECT_TRUE(expression.match_all(text<TestFixture::utf>("a\r\nb"), results));
 		ASSERT_EQ(results.size(), 2u);
 		EXPECT_EQ(results[1].get_result_global_offset(), 3u);
 	}
@@ -91,62 +91,62 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_bsr(bsr_type::AnyCrLf);
 		const auto expression = TestFixture::make("a\\Rb", context);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a\r\nb")));
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("a\fb")));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("a\r\nb")));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>("a\fb")));
 		context.set_bsr(bsr_type::Unicode);
-		EXPECT_TRUE(TestFixture::make("a\\Rb", context).match(text<TestFixture::Utf>("a\fb")));
+		EXPECT_TRUE(TestFixture::make("a\\Rb", context).match(text<TestFixture::utf>("a\fb")));
 	}
 
 	TYPED_TEST(compile_context_tests, extra_options_match_word_and_line) {
 		compile_context context;
 		context.set_extra_options(extra_compile_options_bits::MatchWord);
 		const auto word = TestFixture::make("cat", context);
-		EXPECT_TRUE(word.match(text<TestFixture::Utf>("a cat here")));
-		EXPECT_FALSE(word.match(text<TestFixture::Utf>("concatenate")));
+		EXPECT_TRUE(word.match(text<TestFixture::utf>("a cat here")));
+		EXPECT_FALSE(word.match(text<TestFixture::utf>("concatenate")));
 
 		context.set_extra_options(extra_compile_options_bits::MatchLine);
 		const auto line = TestFixture::make("cat", context, compile_options_bits::Multiline);
-		EXPECT_TRUE(line.match(text<TestFixture::Utf>("dog\ncat\nbird")));
-		EXPECT_FALSE(line.match(text<TestFixture::Utf>("a cat")));
+		EXPECT_TRUE(line.match(text<TestFixture::utf>("dog\ncat\nbird")));
+		EXPECT_FALSE(line.match(text<TestFixture::utf>("a cat")));
 	}
 
 	TYPED_TEST(compile_context_tests, extra_option_bad_escape_is_literal) {
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("\\j")));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("\\j")));
 		compile_context context;
 		context.set_extra_options(extra_compile_options_bits::BadEscapeIsLiteral);
-		EXPECT_TRUE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("\\j"), compile_options_bits::None, context));
-		EXPECT_TRUE(TestFixture::make("\\j", context).match(text<TestFixture::Utf>("j")));
+		EXPECT_TRUE(is_pattern_valid<TestFixture::utf>(TestFixture::s("\\j"), compile_options_bits::None, context));
+		EXPECT_TRUE(TestFixture::make("\\j", context).match(text<TestFixture::utf>("j")));
 	}
 
 	TYPED_TEST(compile_context_tests, limits_are_compile_errors) {
 		compile_context context;
 		context.set_max_pattern_length(3);
-		EXPECT_TRUE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("abc"), compile_options_bits::None, context));
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("abcd"), compile_options_bits::None, context));
+		EXPECT_TRUE(is_pattern_valid<TestFixture::utf>(TestFixture::s("abc"), compile_options_bits::None, context));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("abcd"), compile_options_bits::None, context));
 
 		compile_context nest;
 		nest.set_parens_nest_limit(2);
-		EXPECT_TRUE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("((a))"), compile_options_bits::None, nest));
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("(((a)))"), compile_options_bits::None, nest));
+		EXPECT_TRUE(is_pattern_valid<TestFixture::utf>(TestFixture::s("((a))"), compile_options_bits::None, nest));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("(((a)))"), compile_options_bits::None, nest));
 
 		compile_context compiled;
 		compiled.set_max_pattern_compiled_length(64);
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s(std::string(200, 'a')), compile_options_bits::None,
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s(std::string(200, 'a')), compile_options_bits::None,
 		  compiled));
 
 		compile_context lookbehind;
 		lookbehind.set_max_varlookbehind(2);
-		EXPECT_TRUE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("(?<=a{1,2})b"), compile_options_bits::None, lookbehind));
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("(?<=a{1,3})b"), compile_options_bits::None, lookbehind));
+		EXPECT_TRUE(is_pattern_valid<TestFixture::utf>(TestFixture::s("(?<=a{1,2})b"), compile_options_bits::None, lookbehind));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("(?<=a{1,3})b"), compile_options_bits::None, lookbehind));
 	}
 
 	TYPED_TEST(compile_context_tests, optimize_directives_keep_results) {
 		compile_context context;
 		context.set_optimize(optimize_directive::None).set_optimize(optimize_directive::AutoPossess);
 		const auto expression = TestFixture::make("a+b", context);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xaab")));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("xaab")));
 		context.set_optimize(optimize_directive::Full);
-		EXPECT_TRUE(TestFixture::make("a+b", context).match(text<TestFixture::Utf>("xaab")));
+		EXPECT_TRUE(TestFixture::make("a+b", context).match(text<TestFixture::utf>("xaab")));
 	}
 
 	TYPED_TEST(compile_context_tests, recursion_guard_stops_compiling) {
@@ -156,16 +156,16 @@ namespace pcre2cpp::test {
 			depths.push_back(depth);
 			return depth < 2;
 		});
-		EXPECT_TRUE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("(a)"), compile_options_bits::None, context));
+		EXPECT_TRUE(is_pattern_valid<TestFixture::utf>(TestFixture::s("(a)"), compile_options_bits::None, context));
 		EXPECT_FALSE(depths.empty());
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("((a))"), compile_options_bits::None, context));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("((a))"), compile_options_bits::None, context));
 	}
 
 	TYPED_TEST(compile_context_tests, exception_of_recursion_guard_is_rethrown) {
 		compile_context context;
 		context.set_recursion_guard([](uint32_t) -> bool { throw std::runtime_error("guard"); });
 		EXPECT_THROW(static_cast<void>(TestFixture::make("(a)", context)), std::runtime_error);
-		EXPECT_THROW(static_cast<void>(is_pattern_valid<TestFixture::Utf>(TestFixture::s("(a)"), compile_options_bits::None,
+		EXPECT_THROW(static_cast<void>(is_pattern_valid<TestFixture::utf>(TestFixture::s("(a)"), compile_options_bits::None,
 					   context)),
 		  std::runtime_error);
 	}
@@ -175,7 +175,7 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_max_pattern_length(1);
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("ab", context)), std::exception, "pattern string is longer");
+		PCRE2CPP_EXPECT_DATA_ERROR(expression.emplace(TestFixture::make("ab", context)), std::exception);
 		ASSERT_TRUE(expression.has_value());
 		EXPECT_FALSE(expression->is_valid());
 		EXPECT_EQ(expression->get_error_code(), PCRE2_ERROR_PATTERN_STRING_TOO_LONG);
@@ -184,7 +184,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(compile_context_tests, error_of_compile_context_is_reported) {
 		compile_context context;
 		context.set_max_pattern_length(1);
-		EXPECT_THROW(static_cast<void>(TestFixture::make("ab", context)), basic_regex_exception<TestFixture::Utf>);
+		EXPECT_THROW(static_cast<void>(TestFixture::make("ab", context)), basic_regex_exception<TestFixture::utf>);
 	}
 #endif
 } // namespace pcre2cpp::test

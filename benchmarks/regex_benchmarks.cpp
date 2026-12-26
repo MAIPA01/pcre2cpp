@@ -83,7 +83,7 @@ namespace {
 
 	// the pattern of the cache is compiled once: every get is a lookup and a copy of the regex
 	void BM_compile_cache_pcre2cpp_jit(benchmark::State& state) {
-		pcre2cpp::regex_cache cache(pcre2cpp::regex_cache::DefaultCapacity, pcre2cpp::jit_options_bits::Complete);
+		pcre2cpp::regex_cache cache(pcre2cpp::regex_cache::default_capacity, pcre2cpp::jit_options_bits::Complete);
 			for (auto _ : state) {
 				pcre2cpp::regex expression = cache.get(Pattern);
 				benchmark::DoNotOptimize(expression);

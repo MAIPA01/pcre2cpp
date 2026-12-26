@@ -154,15 +154,7 @@ namespace pcre2cpp {
 	/// @brief Set of compile options (mstd::flags of compile_options_bits).
 	using compile_options = mstd::flags<compile_options_bits>;
 
-	/**
-	 * @brief Combines two compile options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr compile_options operator|(const compile_options_bits opt0, const compile_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(compile_options_bits)
 
 	/**
 	 * @brief Extra options of a pattern (PCRE2_EXTRA_* compile options), combined into extra_compile_options with
@@ -241,16 +233,7 @@ namespace pcre2cpp {
 	/// @brief Set of extra compile options (mstd::flags of extra_compile_options_bits).
 	using extra_compile_options = mstd::flags<extra_compile_options_bits>;
 
-	/**
-	 * @brief Combines two extra compile options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr extra_compile_options operator|(const extra_compile_options_bits opt0,
-	  const extra_compile_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(extra_compile_options_bits)
 } // namespace pcre2cpp
 
 /// @}

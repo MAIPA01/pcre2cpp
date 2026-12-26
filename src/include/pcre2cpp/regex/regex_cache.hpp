@@ -60,12 +60,12 @@ namespace pcre2cpp {
 	class basic_regex_cache {
 	public:
 		/// @brief Regex of the cache.
-		using regex_type						= basic_regex<Utf>;
+		using regex_type						 = basic_regex<Utf>;
 		/// @brief String view type of the UTF type.
-		using string_view_type					= typename utils::pcre2_data<Utf>::string_view_type;
+		using string_view_type					 = typename utils::pcre2_data<Utf>::string_view_type;
 
 		/// @brief Number of patterns kept by default.
-		static constexpr size_t DefaultCapacity = 128;
+		static constexpr size_t default_capacity = 128;
 
 	private:
 		using _string_type = typename utils::pcre2_data<Utf>::string_type;
@@ -140,7 +140,7 @@ namespace pcre2cpp {
 		 * @param capacity maximum number of kept patterns (0: nothing is kept)
 		 * @param jit match modes compiled with JIT (jit_options_bits::None: no JIT)
 		 */
-		explicit basic_regex_cache(const size_t capacity = DefaultCapacity,
+		explicit basic_regex_cache(const size_t capacity = default_capacity,
 		  const jit_options jit							 = jit_options_bits::None) noexcept
 			: _capacity(capacity), _jit(jit) {}
 

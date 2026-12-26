@@ -66,15 +66,7 @@ namespace pcre2cpp {
 	/// @brief Set of JIT options (mstd::flags of jit_options_bits).
 	using jit_options = mstd::flags<jit_options_bits>;
 
-	/**
-	 * @brief Combines two JIT options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr jit_options operator|(const jit_options_bits opt0, const jit_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(jit_options_bits)
 } // namespace pcre2cpp
 
 /// @}

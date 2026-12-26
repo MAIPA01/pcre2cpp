@@ -50,12 +50,12 @@ namespace pcre2cpp {
 
 		/// @brief True for an allocator with std::allocator_traits (value_type and allocate).
 		template<class Allocator>
-		inline constexpr bool IsStandardAllocator = is_standard_allocator<Allocator>::value;
+		inline constexpr bool is_standard_allocator_v = is_standard_allocator<Allocator>::value;
 
 		/// @brief True for a standard allocator without state (every default constructed object is equal).
 		template<class Allocator>
-		inline constexpr bool IsStatelessAllocator =
-		  IsStandardAllocator<Allocator> && std::is_empty_v<Allocator> && std::is_default_constructible_v<Allocator>;
+		inline constexpr bool is_stateless_allocator_v =
+		  is_standard_allocator_v<Allocator> && std::is_empty_v<Allocator> && std::is_default_constructible_v<Allocator>;
 
 		/**
 		 * @brief Allocator functions of a standard allocator: blocks of std::max_align_t, so the memory is aligned like
@@ -69,7 +69,7 @@ namespace pcre2cpp {
 
 			/// @brief Returns the allocator of blocks (user_data points to the allocator, nullptr when it is stateless).
 			[[nodiscard]] static typename block_traits::allocator_type get(void* const user_data) noexcept {
-					if constexpr (IsStatelessAllocator<Allocator>) {
+					if constexpr (is_stateless_allocator_v<Allocator>) {
 						static_cast<void>(user_data);
 						return typename block_traits::allocator_type(Allocator());
 					}
@@ -99,7 +99,7 @@ namespace pcre2cpp {
 
 #if _PCRE2CPP_HAS_CXX20
 	/// @brief Allocator with std::allocator_traits (e.g. std::allocator, std::pmr::polymorphic_allocator).
-	template<class Allocator> concept standard_allocator = utils::IsStandardAllocator<Allocator>;
+	template<class Allocator> concept standard_allocator = utils::is_standard_allocator_v<Allocator>;
 #endif
 
 	/**
@@ -139,7 +139,7 @@ namespace pcre2cpp {
 		 * @brief Adapter of a standard allocator (referenced: it has to outlive the memory allocated with it).
 		 * @param standard_allocator allocator with std::allocator_traits
 		 */
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(Allocator, utils::IsStandardAllocator<Allocator>)
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(Allocator, utils::is_standard_allocator_v<Allocator>)
 
 		explicit allocator(Allocator& standard_allocator) noexcept
 			: allocator(&utils::allocator_functions<Allocator>::allocate, &utils::allocator_functions<Allocator>::deallocate,
@@ -147,7 +147,7 @@ namespace pcre2cpp {
 
 		/// @brief Deleted: a temporary allocator would be destroyed before the memory allocated with it.
 		_PCRE2CPP_ENABLE_IF_TEMPLATE(Allocator,
-		  !std::is_lvalue_reference_v<Allocator> && utils::IsStandardAllocator<std::remove_cv_t<Allocator>>)
+		  !std::is_lvalue_reference_v<Allocator> && utils::is_standard_allocator_v<std::remove_cv_t<Allocator>>)
 		explicit allocator(Allocator&& standard_allocator) = _PCRE2CPP_DELETE(
 		  "a temporary allocator would be destroyed before the memory allocated with it"
 		);
@@ -156,7 +156,7 @@ namespace pcre2cpp {
 		 * @brief Adapter of a stateless standard allocator (e.g. std::allocator): no object is referenced.
 		 * @tparam Allocator stateless standard allocator
 		 */
-		_PCRE2CPP_ENABLE_IF_TEMPLATE(Allocator, utils::IsStatelessAllocator<Allocator>)
+		_PCRE2CPP_ENABLE_IF_TEMPLATE(Allocator, utils::is_stateless_allocator_v<Allocator>)
 
 		[[nodiscard]] static constexpr allocator of() noexcept {
 			return allocator(&utils::allocator_functions<Allocator>::allocate, &utils::allocator_functions<Allocator>::deallocate,

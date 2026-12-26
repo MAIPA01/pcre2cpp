@@ -18,17 +18,17 @@ namespace pcre2cpp::test {
 	template<class T>
 	class match_result_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		static constexpr size_t Bad	  = result_type::BadOffset;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		static constexpr size_t Bad	  = result_type::bad_offset;
 
-		[[nodiscard]] static string_t<Utf> s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_t<utf> s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		[[nodiscard]] static result_type match(const std::string_view pattern, const std::string_view text,
 		  const size_t offset = 0) {
 			result_type result;
-			EXPECT_TRUE(regex_type(s(pattern)).match(pcre2cpp::test::text<Utf>(text), result, offset));
+			EXPECT_TRUE(regex_type(s(pattern)).match(pcre2cpp::test::text<utf>(text), result, offset));
 			return result;
 		}
 	};
@@ -91,8 +91,8 @@ namespace pcre2cpp::test {
 		const offsets global_offsets												  = { bad, 1, 2 };
 		const offsets in_result_offsets												  = { bad, 0, 1 };
 		const offsets sizes															  = { 0, 1, 1 };
-		const std::vector<typename TestFixture::result_type::string_view_type> values = { text<TestFixture::Utf>(""),
-			text<TestFixture::Utf>("b"), text<TestFixture::Utf>("c") };
+		const std::vector<typename TestFixture::result_type::string_view_type> values = { text<TestFixture::utf>(""),
+			text<TestFixture::utf>("b"), text<TestFixture::utf>("c") };
 		EXPECT_EQ(result.get_sub_results_global_offsets().to_vector(), global_offsets);
 		EXPECT_EQ(result.get_sub_results_relative_offsets().to_vector(), global_offsets);
 		EXPECT_EQ(result.get_sub_results_in_result_offsets().to_vector(), in_result_offsets);
@@ -160,7 +160,7 @@ namespace pcre2cpp::test {
 		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_size(name), std::exception, "'letter'");
 		EXPECT_EQ(offset, 0u);
 
-		string_t<TestFixture::Utf> value = TestFixture::s("x");
+		string_t<TestFixture::utf> value = TestFixture::s("x");
 		PCRE2CPP_EXPECT_MISUSE(value = result.get_sub_result_value(name), std::exception, "'letter'");
 		EXPECT_TRUE(value.empty());
 
@@ -181,10 +181,10 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(match_result_tests, group_by_index_or_any_text_of_its_name) {
 		const auto result					  = TestFixture::match("(?<year>\\d{4})-(?<day>x)?", "on 2024-");
-		const string_t<TestFixture::Utf> name = TestFixture::s("year");
+		const string_t<TestFixture::utf> name = TestFixture::s("year");
 		EXPECT_EQ(result.get_sub_result_value(name), TestFixture::s("2024")) << "a string";
 		EXPECT_EQ(
-		  result.get_sub_result_value(typename utils::pcre2_data<TestFixture::Utf>::string_view_type(name)),
+		  result.get_sub_result_value(typename utils::pcre2_data<TestFixture::utf>::string_view_type(name)),
 		  TestFixture::s("2024")
 		) << "a view";
 		EXPECT_EQ(result.get_sub_result_value(name.c_str()), TestFixture::s("2024")) << "a pointer";
@@ -200,7 +200,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(match_result_tests, result_outlives_regex) {
 		auto expression = std::make_unique<typename TestFixture::regex_type>(TestFixture::s("(?<number>\\d+)"));
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression->match(text<TestFixture::Utf>("2"), result));
+		ASSERT_TRUE(expression->match(text<TestFixture::utf>("2"), result));
 		expression.reset();
 
 		EXPECT_EQ(result.get_search_offset(), 0u);

@@ -16,7 +16,7 @@ namespace pcre2cpp::test {
 	/// @brief UTF type as a type (parameter of typed tests).
 	template<utf_type Utf>
 	struct utf_constant {
-		static constexpr utf_type Value = Utf;
+		static constexpr utf_type value = Utf;
 	};
 
 	/// @brief Every enabled UTF type.
@@ -42,7 +42,7 @@ namespace pcre2cpp::test {
 	struct utf_type_names {
 		template<class T>
 		static std::string GetName(int /*index*/) {
-			return "utf" + std::to_string(static_cast<int>(T::Value));
+			return "utf" + std::to_string(static_cast<int>(T::value));
 		}
 	};
 
@@ -79,7 +79,7 @@ namespace pcre2cpp::test {
 	}
 
 	/// @brief True when pcre2cpp_assert writes messages (not with PCRE2CPP_DISABLE_ASSERT_ON_RELEASE in release builds).
-	inline constexpr bool AssertsLog =
+	inline constexpr bool asserts_log =
 #if _PCRE2CPP_HAS_ASSERTS && !(defined(NDEBUG) && defined(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE))
 	  true;
 #else
@@ -95,7 +95,7 @@ namespace pcre2cpp::test {
 	}
 
 	/// @brief Number of the native contexts of a general context (one for every enabled code unit width).
-	constexpr size_t NativeContexts = _PCRE2CPP_HAS_UTF8 + _PCRE2CPP_HAS_UTF16 + _PCRE2CPP_HAS_UTF32;
+	constexpr size_t native_contexts = _PCRE2CPP_HAS_UTF8 + _PCRE2CPP_HAS_UTF16 + _PCRE2CPP_HAS_UTF32;
 
 	/// @brief Counters of counting_std_allocator.
 	struct allocation_counters {
@@ -149,11 +149,20 @@ namespace pcre2cpp::test {
 #define PCRE2CPP_EXPECT_MISUSE(statement, exception, message)                                            \
 		do {                                                                                             \
 			const std::string captured = ::pcre2cpp::test::capture_stderr([&]() -> void { statement; }); \
-				if constexpr (::pcre2cpp::test::AssertsLog) {                                            \
+				if constexpr (::pcre2cpp::test::asserts_log) {                                           \
 					EXPECT_NE(captured.find(message), std::string::npos) << captured;                    \
 				}                                                                                        \
 				else { EXPECT_TRUE(captured.empty()) << captured; }                                      \
 	} while (false)
+#endif
+
+/// @brief Expects that wrong external data (e.g. a pattern) throw EXCEPTION only in the exceptions mode and are never
+/// reported with an assert (the error is in the result).
+#if _PCRE2CPP_HAS_EXCEPTIONS
+#define PCRE2CPP_EXPECT_DATA_ERROR(statement, exception) EXPECT_THROW(statement, exception)
+#else
+#define PCRE2CPP_EXPECT_DATA_ERROR(statement, exception)                          \
+	EXPECT_EQ(::pcre2cpp::test::capture_stderr([&]() -> void { statement; }), "")
 #endif
 
 #endif // _PCRE2CPP_TESTS_PCH_HPP_

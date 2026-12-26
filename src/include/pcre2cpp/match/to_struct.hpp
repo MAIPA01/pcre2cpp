@@ -46,7 +46,7 @@ namespace pcre2cpp {
 	namespace utils {
 		/// @brief Name of a member as a text of the UTF type.
 		template<utf_type Utf, std::meta::info Member>
-		inline constexpr typename pcre2_data<Utf>::string_view_type MemberName =
+		inline constexpr typename pcre2_data<Utf>::string_view_type member_name =
 		  std::define_static_string(typename pcre2_data<Utf>::string_type(std::from_range, std::meta::identifier_of(Member)));
 
 		/// @brief Reads a number (false when the whole text is not a number of the type).
@@ -108,10 +108,10 @@ namespace pcre2cpp {
 		read.emplace();
 		template for (constexpr std::meta::info Member :
 		  std::define_static_array(std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::current()))) {
-			constexpr auto Name = utils::MemberName<Utf, Member>;
-			const auto text		= result.get_sub_result_value(Name);
+			constexpr auto name = utils::member_name<Utf, Member>;
+			const auto text		= result.get_sub_result_value(name);
 				// an empty text is a value too, unless the group has none
-				if (text.empty() && !result.has_sub_value(Name)) { continue; }
+				if (text.empty() && !result.has_sub_value(name)) { continue; }
 				if (!utils::read_member(text, (*read).[:Member:])) { return std::nullopt; }
 		}
 		return read;

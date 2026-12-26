@@ -24,10 +24,12 @@
 #include <pcre2cpp/utils/pcre2_data.hpp>
 #include <pcre2cpp/utils/result_comparisons.hpp>
 
+#include <mstd/enums.hpp>
 #include <mstd/flags.hpp>
 
 #include <pcre2.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -87,15 +89,7 @@ namespace pcre2cpp {
 	/// @brief Set of convert options (mstd::flags of convert_options_bits).
 	using convert_options = mstd::flags<convert_options_bits>;
 
-	/**
-	 * @brief Combines two convert options.
-	 * @param opt0 first option
-	 * @param opt1 second option
-	 * @return set of both options
-	 */
-	[[nodiscard]] constexpr convert_options operator|(const convert_options_bits opt0, const convert_options_bits opt1) noexcept {
-		return mstd::operator|(opt0, opt1);
-	}
+	MSTD_FLAGS_OPERATORS(convert_options_bits)
 
 	/**
 	 * @brief Settings of a conversion (PCRE2 convert context): escape and separator characters of globs and the
@@ -162,10 +156,10 @@ namespace pcre2cpp {
 	class basic_convert_result : public utils::result_errors<basic_convert_result<Utf>, Utf, basic_regex_exception> {
 	public:
 		/// @brief Offset returned when there is no error.
-		static constexpr size_t BadOffset = std::numeric_limits<size_t>::max();
+		static constexpr size_t bad_offset = std::numeric_limits<size_t>::max();
 
 		/// @brief String type of the UTF type.
-		using string_type				  = typename utils::pcre2_data<Utf>::string_type;
+		using string_type				   = typename utils::pcre2_data<Utf>::string_type;
 
 	private:
 		/// @brief Converted pattern.
@@ -173,7 +167,7 @@ namespace pcre2cpp {
 		/// @brief PCRE2 error code (0 without error).
 		int _error_code		 = 0;
 		/// @brief Offset of the error in the pattern.
-		size_t _error_offset = BadOffset;
+		size_t _error_offset = bad_offset;
 
 	public:
 		/// @brief Result without error and with an empty pattern.
@@ -199,8 +193,8 @@ namespace pcre2cpp {
 		/// @brief Returns the PCRE2 error code (0 without error).
 		[[nodiscard]] int get_error_code() const noexcept { return _error_code; }
 
-		/// @brief Returns the offset of the error in the converted pattern (BadOffset without error).
-		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : BadOffset; }
+		/// @brief Returns the offset of the error in the converted pattern (bad_offset without error).
+		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : bad_offset; }
 
 		/// @brief Returns the PCRE2 pattern (empty for an error).
 		[[nodiscard]] const string_type& get_pattern() const noexcept { return _pattern; }
@@ -226,13 +220,17 @@ namespace pcre2cpp {
 		using pcre2_data_t = utils::pcre2_data<Utf>;
 		using char_type	   = typename pcre2_data_t::string_char_type;
 
-		struct context_deleter {
+		struct deleter {
 			void operator()(typename pcre2_data_t::convert_ctx_type* const ctx) const noexcept {
 				pcre2_data_t::convert_context_free(ctx);
 			}
+
+			void operator()(typename pcre2_data_t::uchar_type* const converted) const noexcept {
+				pcre2_data_t::converted_pattern_free(converted);
+			}
 		};
 
-		std::unique_ptr<typename pcre2_data_t::convert_ctx_type, context_deleter> native(
+		std::unique_ptr<typename pcre2_data_t::convert_ctx_type, deleter> native(
 		  pcre2_data_t::convert_context_create(context.get_general_context().template get_native<Utf>())
 		);
 			if (native == nullptr) { return basic_convert_result<Utf>(PCRE2_ERROR_NOMEMORY, 0); }
@@ -248,21 +246,33 @@ namespace pcre2cpp {
 					}
 			}
 
-		static constexpr char_type Empty[1]		  = {};
-		const auto* const data					  = pattern.data() != nullptr ? pattern.data() : Empty;
 		typename pcre2_data_t::uchar_type* buffer = nullptr;
 		size_t length							  = 0;
-		const int code = pcre2_data_t::pattern_convert(reinterpret_cast<typename pcre2_data_t::sptr_type>(data), pattern.size(),
-		  opts.value(), &buffer, &length, native.get());
+		const int code = pcre2_data_t::pattern_convert(utils::text_ptr<Utf>(pattern), pattern.size(), opts.value(), &buffer,
+		  &length, native.get());
 			if (code != 0) { return basic_convert_result<Utf>(code, length); }
 
-		basic_convert_result<Utf> result(
+		const std::unique_ptr<typename pcre2_data_t::uchar_type, deleter> owner(buffer);
+		return basic_convert_result<Utf>(
 		  typename basic_convert_result<Utf>::string_type(reinterpret_cast<const char_type*>(buffer), length)
 		);
-		pcre2_data_t::converted_pattern_free(buffer);
-		return result;
 	}
 } // namespace pcre2cpp
 
 /// @}
+
+/// @cond
+// values of the enumerators: to_string(convert_options) uses also the names of two bits ("GlobNoStarStar")
+template<>
+inline constexpr auto mstd::enum_values<pcre2cpp::convert_options_bits> = std::array {
+	pcre2cpp::convert_options_bits::UTF,
+	pcre2cpp::convert_options_bits::NoUTFCheck,
+	pcre2cpp::convert_options_bits::PosixBasic,
+	pcre2cpp::convert_options_bits::PosixExtended,
+	pcre2cpp::convert_options_bits::Glob,
+	pcre2cpp::convert_options_bits::GlobNoWildSeparator,
+	pcre2cpp::convert_options_bits::GlobNoStarStar,
+};
+/// @endcond
+
 #endif // _PCRE2CPP_CONVERT_PATTERN_HPP_

@@ -15,6 +15,11 @@ target_link_libraries(pcre2cpp-benchmarks PRIVATE pcre2cpp::pcre2cpp $<TARGET_NA
 	benchmark::benchmark_main
 )
 
+if(PCRE2CPP_ENABLE_CLANG_TIDY)
+	include(${PROJECT_SOURCE_DIR}/cmake/clang_tidy.cmake)
+	pcre2cpp_enable_clang_tidy(pcre2cpp-benchmarks)
+endif()
+
 # every benchmark runs once as a test (it only checks that they work, the numbers come from the benchmark program)
 if(PCRE2CPP_BUILD_TESTS)
 	add_test(NAME pcre2cpp-benchmarks-smoke COMMAND pcre2cpp-benchmarks --benchmark_min_time=1x)

@@ -37,22 +37,25 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(flags_enum_tests, all_has_every_named_bit) {
 		using value_type	 = std::underlying_type_t<TypeParam>;
-		constexpr int Digits = std::numeric_limits<value_type>::digits;
+		constexpr int digits = std::numeric_limits<value_type>::digits;
 		const auto flag		 = [](const int bit) -> value_type {
 			return static_cast<value_type>(value_type { 1 } << static_cast<unsigned>(bit));
 		};
 		const mstd::flags<TypeParam> all(TypeParam::All);
 		EXPECT_EQ(to_string(TypeParam::None), "None");
 		EXPECT_EQ(to_string(TypeParam::All), "All");
-			for (int bit = 0; bit != Digits; ++bit) {
+			for (int bit = 0; bit != digits; ++bit) {
 				bool named = has_name<TypeParam>(flag(bit));
 					// some values are two bits, e.g. GlobNoStarStar has the bit of Glob too
-					for (int other = 0; other != Digits && !named; ++other) {
+					for (int other = 0; other != digits && !named; ++other) {
 						named = has_name<TypeParam>(static_cast<value_type>(flag(bit) | flag(other)));
 					}
 				EXPECT_EQ(all.contains(static_cast<TypeParam>(flag(bit))), named) << "bit " << bit;
 			}
 		EXPECT_FALSE(has_name<TypeParam>(static_cast<value_type>(~all.value()))) << "more than one unknown bit";
+			for (const TypeParam value : mstd::enum_range<TypeParam>) {
+				EXPECT_EQ(to_string(mstd::flags<TypeParam>(value)), to_string(value));
+			}
 	}
 
 	template<class Enum>
@@ -65,20 +68,20 @@ namespace pcre2cpp::test {
 	TYPED_TEST(enumeration_tests, min_and_max_are_the_first_and_the_last_value_with_a_name) {
 		using value_type		 = std::underlying_type_t<TypeParam>;
 		using limits			 = std::numeric_limits<value_type>;
-		constexpr int64_t First	 = static_cast<int64_t>(TypeParam::MinNum);
-		constexpr int64_t Last	 = static_cast<int64_t>(TypeParam::MaxNum);
-		constexpr int64_t Margin = 256; // every value of the enums of one byte
+		constexpr int64_t first	 = static_cast<int64_t>(TypeParam::MinNum);
+		constexpr int64_t last	 = static_cast<int64_t>(TypeParam::MaxNum);
+		constexpr int64_t margin = 256; // every value of the enums of one byte
 		int64_t lowest			 = limits::max();
 		int64_t highest			 = limits::min();
-			for (int64_t value = std::max<int64_t>(First - Margin, limits::min());
-			  value <= std::min<int64_t>(Last + Margin, limits::max()); ++value) {
+			for (int64_t value = std::max<int64_t>(first - margin, limits::min());
+			  value <= std::min<int64_t>(last + margin, limits::max()); ++value) {
 					if (has_name<TypeParam>(static_cast<value_type>(value))) {
 						lowest	= std::min(lowest, value);
 						highest = std::max(highest, value);
 					}
 			}
-		EXPECT_EQ(lowest, First);
-		EXPECT_EQ(highest, Last);
+		EXPECT_EQ(lowest, first);
+		EXPECT_EQ(highest, last);
 	}
 
 	TEST(enums, every_error_code_of_pcre2_has_a_name) {
@@ -94,24 +97,21 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(has_name<match_error_codes>(code));
 	}
 
-	/// @brief Number of the values with a name of an enum of one byte.
-	template<class Enum>
-	[[nodiscard]] size_t count_names() {
-		static_assert(sizeof(Enum) == 1);
-		size_t names = 0;
-			for (unsigned value = 0; value <= std::numeric_limits<uint8_t>::max(); ++value) {
-				names += has_name<Enum>(static_cast<uint8_t>(value)) ? 1u : 0u;
-			}
-		return names;
+	TEST(enums, number_of_the_values) {
+		EXPECT_EQ(mstd::enum_size<optimize_directive>(), 8u);
+		EXPECT_EQ(mstd::enum_size<utf_type>(), native_contexts) << "the enabled UTF types";
+		EXPECT_EQ(mstd::enum_size<newline_type>(), 6u);
+		EXPECT_EQ(mstd::enum_size<bsr_type>(), 2u);
+		EXPECT_EQ(mstd::enum_size<substitute_case>(), 3u);
+		EXPECT_EQ(mstd::enum_size<split_options_bits>(), 2u);
 	}
 
-	TEST(enums, only_the_values_of_small_enums_have_names) {
-		EXPECT_EQ(count_names<optimize_directive>(), 8u);
-		EXPECT_EQ(count_names<utf_type>(), NativeContexts) << "the enabled UTF types";
-		EXPECT_EQ(count_names<newline_type>(), 6u);
-		EXPECT_EQ(count_names<bsr_type>(), 2u);
-		EXPECT_EQ(count_names<substitute_case>(), 3u);
-		EXPECT_EQ(count_names<split_options_bits>(), 4u) << "None, 2 options and All";
+	TEST(enums, names_of_a_set_of_flags) {
+		EXPECT_EQ(to_string(compile_options_bits::Caseless | compile_options_bits::UTF), "Caseless | UTF");
+		EXPECT_EQ(to_string(compile_options()), "None");
+		EXPECT_EQ(to_string(split_options(split_options_bits::All)), "All");
+		// two bits with one name
+		EXPECT_EQ(to_string(convert_options_bits::GlobNoStarStar | convert_options_bits::UTF), "UTF | GlobNoStarStar");
 	}
 
 	TEST(enums, values_without_a_name_are_unknown) {
@@ -141,9 +141,9 @@ namespace pcre2cpp::test {
 	}
 
 	template<class... Enums>
-	inline constexpr bool NamesAreIdentifiers = (names_are_identifiers<Enums>() && ...);
+	inline constexpr bool names_are_identifiers_v = (names_are_identifiers<Enums>() && ...);
 
-	static_assert(NamesAreIdentifiers<bsr_type, callout_flags_bits, compile_options_bits, convert_options_bits,
+	static_assert(names_are_identifiers_v<bsr_type, callout_flags_bits, compile_options_bits, convert_options_bits,
 	  dfa_match_options_bits, extra_compile_options_bits, jit_options_bits, match_error_codes, match_options_bits, newline_type,
 	  optimize_directive, split_options_bits, substitute_case, substitute_options_bits, utf_type>);
 

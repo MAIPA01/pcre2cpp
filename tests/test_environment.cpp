@@ -12,6 +12,6 @@ namespace {
 		return true;
 	}
 
-	[[maybe_unused]] const bool ReportModeSet = set_report_mode();
+	[[maybe_unused]] const bool report_mode_set = set_report_mode();
 } // namespace
 #endif

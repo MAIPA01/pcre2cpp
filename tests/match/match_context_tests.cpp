@@ -10,19 +10,19 @@ namespace pcre2cpp::test {
 	template<class T>
 	class match_context_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using context_type			  = basic_match_context<Utf>;
-		using block_type			  = basic_callout_block<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using context_type			  = basic_match_context<utf>;
+		using block_type			  = basic_callout_block<utf>;
+		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static regex_type make(const std::string_view pattern,
 		  const compile_options opts = compile_options_bits::None) {
-			return regex_type(str<Utf>(pattern), opts);
+			return regex_type(str<utf>(pattern), opts);
 		}
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		/// @brief Regex with a callout which returns the value.
 		[[nodiscard]] static regex_type with_callout(const std::string_view pattern, const int value) {
@@ -77,8 +77,8 @@ namespace pcre2cpp::test {
 
 		expression.reset_match_context();
 		EXPECT_EQ(expression.get_match_context(), nullptr);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a")));
-		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("a")));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("a")));
+		EXPECT_TRUE(copy.match(text<TestFixture::utf>("a")));
 	}
 
 	TYPED_TEST(match_context_tests, match_limit) {
@@ -88,9 +88,9 @@ namespace pcre2cpp::test {
 		context.set_match_limit(100);
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>(std::string(30, 'a') + "c"), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>(std::string(30, 'a') + "c"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::MatchLimit);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("ab")));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("ab")));
 	}
 
 	TYPED_TEST(match_context_tests, depth_limit) {
@@ -99,7 +99,7 @@ namespace pcre2cpp::test {
 		context.set_depth_limit(5);
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>(std::string(100, 'a')), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>(std::string(100, 'a')), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::DepthLimit);
 	}
 
@@ -109,7 +109,7 @@ namespace pcre2cpp::test {
 		context.set_heap_limit(1);
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>(std::string(10'000, 'a')), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>(std::string(10'000, 'a')), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::HeapLimit);
 	}
 
@@ -118,14 +118,14 @@ namespace pcre2cpp::test {
 		typename TestFixture::context_type context;
 		context.set_offset_limit(2);
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xxa")));
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("xxxa")));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("xxa")));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>("xxxa")));
 
 		// without UseOffsetLimit
 		auto without = TestFixture::make("a");
 		without.set_match_context(context);
 		typename TestFixture::result_type result;
-		EXPECT_FALSE(without.match(text<TestFixture::Utf>("xxa"), result));
+		EXPECT_FALSE(without.match(text<TestFixture::utf>("xxa"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffsetLimit);
 	}
 
@@ -148,7 +148,7 @@ namespace pcre2cpp::test {
 					EXPECT_EQ(block.get_sub_results_count(), 1u) << "the groups set before the callout";
 					EXPECT_EQ(block.get_capture_last(), 1u);
 					EXPECT_FALSE(block.has_sub_value(1));
-					EXPECT_EQ(block.get_sub_result_global_offset(1), TestFixture::block_type::BadOffset);
+					EXPECT_EQ(block.get_sub_result_global_offset(1), TestFixture::block_type::bad_offset);
 					EXPECT_EQ(block.get_sub_result_size(1), 0u);
 					EXPECT_TRUE(block.get_sub_result_value(1).empty());
 					EXPECT_TRUE(block.get_callout_string().empty());
@@ -168,7 +168,7 @@ namespace pcre2cpp::test {
 			return 0;
 		});
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("xabc")));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("xabc")));
 		const std::vector<uint32_t> expected_numbers { 1, 0 };
 		EXPECT_EQ(numbers, expected_numbers);
 	}
@@ -182,7 +182,7 @@ namespace pcre2cpp::test {
 			return 0;
 		});
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a"), 0, match_options_bits::NoJIT));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("a"), 0, match_options_bits::NoJIT));
 		ASSERT_EQ(flags.size(), 2u);
 		EXPECT_TRUE(flags[0].contains(callout_flags_bits::StartMatch));
 		EXPECT_TRUE(flags[1].contains(callout_flags_bits::Backtrack));
@@ -191,16 +191,16 @@ namespace pcre2cpp::test {
 	TYPED_TEST(match_context_tests, callout_return_values) {
 		typename TestFixture::result_type result;
 		// positive: fail at this point, try other possibilities
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", 1).match(text<TestFixture::Utf>("aaa")));
-		EXPECT_TRUE(TestFixture::with_callout("(?C1)a|b", 1).match(text<TestFixture::Utf>("ab")));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", 1).match(text<TestFixture::utf>("aaa")));
+		EXPECT_TRUE(TestFixture::with_callout("(?C1)a|b", 1).match(text<TestFixture::utf>("ab")));
 		// no match
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_NOMATCH).match(text<TestFixture::Utf>("a"), result));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_NOMATCH).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
 		// application error codes
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_CALLOUT_MAX - 5).match(text<TestFixture::Utf>("a"), result));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_CALLOUT_MAX - 5).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(static_cast<int>(result.get_error_code()), PCRE2_ERROR_CALLOUT_MAX - 5);
 		// other negative values
-		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", -5).match(text<TestFixture::Utf>("a"), result));
+		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", -5).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), match_error_codes::Callout);
 	}
 
@@ -214,7 +214,7 @@ namespace pcre2cpp::test {
 			return 0;
 		});
 		expression.set_match_context(context);
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("ab"), 0, match_options_bits::NoJIT));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("ab"), 0, match_options_bits::NoJIT));
 		EXPECT_EQ(calls, 3u);
 	}
 
@@ -226,7 +226,7 @@ namespace pcre2cpp::test {
 		const auto text = TestFixture::s("aa");
 		typename TestFixture::result_type result;
 		std::vector<typename TestFixture::result_type> results;
-		basic_dfa_match_result<TestFixture::Utf> dfa_result;
+		basic_dfa_match_result<TestFixture::utf> dfa_result;
 		EXPECT_THROW(static_cast<void>(expression.match(text)), std::runtime_error);
 		EXPECT_THROW(expression.match(text, result), std::runtime_error);
 		EXPECT_THROW(static_cast<void>(expression.match_at(text)), std::runtime_error);
@@ -249,8 +249,8 @@ namespace pcre2cpp::test {
 		});
 		expression.set_match_context(context);
 		const auto copy = expression;
-		EXPECT_TRUE(copy.match(text<TestFixture::Utf>("a")));
-		EXPECT_TRUE(expression.dfa_match(text<TestFixture::Utf>("a")));
+		EXPECT_TRUE(copy.match(text<TestFixture::utf>("a")));
+		EXPECT_TRUE(expression.dfa_match(text<TestFixture::utf>("a")));
 		EXPECT_EQ(calls, 2u);
 	}
 
@@ -272,6 +272,6 @@ namespace pcre2cpp::test {
 	TYPED_TEST(match_context_tests, never_callout_extra_option) {
 		compile_context context;
 		context.set_extra_options(extra_compile_options_bits::NeverCallout);
-		EXPECT_FALSE(is_pattern_valid<TestFixture::Utf>(TestFixture::s("a(?C1)"), compile_options_bits::None, context));
+		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("a(?C1)"), compile_options_bits::None, context));
 	}
 } // namespace pcre2cpp::test

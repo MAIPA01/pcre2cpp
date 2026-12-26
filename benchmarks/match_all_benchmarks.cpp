@@ -16,7 +16,7 @@
 namespace {
 	/// @brief Text with many short matches: words and e-mail addresses.
 	[[nodiscard]] const std::string& long_text() {
-		static const std::string Text = []() -> std::string {
+		static const std::string subject = []() -> std::string {
 			std::string text;
 				for (int i = 0; i != 500; ++i) {
 					text += "Lorem ipsum dolor sit amet, user" + std::to_string(i) + "@example" + std::to_string(i % 7) +
@@ -24,7 +24,7 @@ namespace {
 				}
 			return text;
 		}();
-		return Text;
+		return subject;
 	}
 
 	/// @brief Words: many matches without groups.
@@ -81,7 +81,7 @@ namespace {
 		[[nodiscard]] std::vector<std::string_view> match_all(const std::string_view text) const {
 			std::vector<std::string_view> values;
 			for_each(text, [&](const size_t* const ovector, const uint32_t count) -> void {
-				for (uint32_t i = 0; i != count; ++i) {
+				for (size_t i = 0; i != count; ++i) {
 					values.push_back(text.substr(ovector[2 * i], ovector[(2 * i) + 1] - ovector[2 * i]));
 				}
 			});

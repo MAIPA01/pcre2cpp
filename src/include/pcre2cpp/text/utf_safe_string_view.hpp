@@ -92,7 +92,7 @@ namespace pcre2cpp {
 		constexpr basic_utf_safe_string_view() noexcept = default;
 
 		/**
-		 * @brief Checks the UTF of the text.
+		 * @brief Checks the UTF of a text which has to be valid (try_create: a text which can be invalid, e.g. from a file).
 		 * @param text text
 		 * @throws basic_pcre2cpp_exception with the UTF error and its offset (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS);
 		 * with asserts an invalid text is reported and the view is empty
@@ -125,13 +125,11 @@ namespace pcre2cpp {
 		[[nodiscard]] static utf_check_result check(const string_view_type text) noexcept {
 			using pcre2_data_t = utils::pcre2_data<Utf>;
 			// an empty pattern in UTF mode: PCRE2 checks the whole text from the offset 0 and matches at once
-			static const utils::basic_pattern_data<Utf> EmptyPattern(string_view_type(), PCRE2_UTF);
-				if (!EmptyPattern.is_valid()) { return { PCRE2_ERROR_NOMEMORY, 0 }; }
-			const utils::basic_match_scratch<Utf> scratch(EmptyPattern, 1);
+			static const utils::basic_pattern_data<Utf> empty_pattern(string_view_type(), PCRE2_UTF);
+				if (!empty_pattern.is_valid()) { return { PCRE2_ERROR_NOMEMORY, 0 }; }
+			const utils::basic_match_scratch<Utf> scratch(empty_pattern, 1);
 				if (scratch.get() == nullptr) { return { PCRE2_ERROR_NOMEMORY, 0 }; }
-			static constexpr typename pcre2_data_t::string_char_type Empty[1] = {};
-			const int code													  = pcre2_data_t::match(EmptyPattern.get_code(),
-			  reinterpret_cast<typename pcre2_data_t::sptr_type>(text.data() != nullptr ? text.data() : Empty), text.size(), 0, 0,
+			const int code = pcre2_data_t::match(empty_pattern.get_code(), utils::text_ptr<Utf>(text), text.size(), 0, 0,
 			  scratch.get(), nullptr);
 				if (code >= 0) { return {}; }
 			// for a UTF error the offset of the invalid character is the start character

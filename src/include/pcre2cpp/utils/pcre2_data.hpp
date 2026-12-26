@@ -148,42 +148,38 @@ namespace pcre2cpp::utils {
 	template<>                                                                                                                   \
 	struct pcre2_data<UTF> {                                                                                                     \
 		/** @brief Compiled pattern. */                                                                                          \
-		using code_type							= pcre2_code_##WIDTH;                                                            \
+		using code_type							  = pcre2_code_##WIDTH;                                                          \
 		/** @brief Compile context. */                                                                                           \
-		using compile_ctx_type					= pcre2_compile_context_##WIDTH;                                                 \
+		using compile_ctx_type					  = pcre2_compile_context_##WIDTH;                                               \
 		/** @brief General context. */                                                                                           \
-		using general_ctx_type					= pcre2_general_context_##WIDTH;                                                 \
+		using general_ctx_type					  = pcre2_general_context_##WIDTH;                                               \
 		/** @brief Convert context. */                                                                                           \
-		using convert_ctx_type					= pcre2_convert_context_##WIDTH;                                                 \
+		using convert_ctx_type					  = pcre2_convert_context_##WIDTH;                                               \
 		/** @brief Match data (offsets of the match and its groups). */                                                          \
-		using match_data_type					= pcre2_match_data_##WIDTH;                                                      \
+		using match_data_type					  = pcre2_match_data_##WIDTH;                                                    \
 		/** @brief Match context. */                                                                                             \
-		using match_ctx_type					= pcre2_match_context_##WIDTH;                                                   \
+		using match_ctx_type					  = pcre2_match_context_##WIDTH;                                                 \
 		/** @brief Data of a callout during a match. */                                                                          \
-		using callout_block_type				= pcre2_callout_block_##WIDTH;                                                   \
+		using callout_block_type				  = pcre2_callout_block_##WIDTH;                                                 \
 		/** @brief Data of a callout of a compiled pattern (pcre2_callout_enumerate). */                                         \
-		using callout_enumerate_block_type		= pcre2_callout_enumerate_block_##WIDTH;                                         \
+		using callout_enumerate_block_type		  = pcre2_callout_enumerate_block_##WIDTH;                                       \
 		/** @brief Data of a callout of a substitution. */                                                                       \
-		using substitute_callout_block_type		= pcre2_substitute_callout_block_##WIDTH;                                        \
+		using substitute_callout_block_type		  = pcre2_substitute_callout_block_##WIDTH;                                      \
 		/** @brief JIT stack. */                                                                                                 \
-		using jit_stack_type					= pcre2_jit_stack_##WIDTH;                                                       \
+		using jit_stack_type					  = pcre2_jit_stack_##WIDTH;                                                     \
 		/** @brief Pointer to a PCRE2 string. */                                                                                 \
-		using sptr_type							= PCRE2_SPTR##WIDTH;                                                             \
+		using sptr_type							  = PCRE2_SPTR##WIDTH;                                                           \
 		/** @brief Code unit of PCRE2. */                                                                                        \
-		using uchar_type						= PCRE2_UCHAR##WIDTH;                                                            \
+		using uchar_type						  = PCRE2_UCHAR##WIDTH;                                                          \
 		/** @brief C++ string. */                                                                                                \
-		using string_type						= STRING;                                                                        \
+		using string_type						  = STRING;                                                                      \
 		/** @brief C++ string view. */                                                                                           \
-		using string_view_type					= std::basic_string_view<string_type::value_type>;                               \
+		using string_view_type					  = std::basic_string_view<string_type::value_type>;                             \
 		/** @brief C++ character. */                                                                                             \
-		using string_char_type					= string_type::value_type;                                                       \
+		using string_char_type					  = string_type::value_type;                                                     \
                                                                                                                                  \
-		/** @brief UTF type. */                                                                                                  \
-		static constexpr utf_type Utf			= UTF;                                                                           \
-		/** @brief Code unit width in bits. */                                                                                   \
-		static constexpr size_t UtfSize			= WIDTH;                                                                         \
 		/** @brief Code units before the name in an entry of the name table (the number of the group). */                        \
-		static constexpr size_t NameTableOffset = NAME_TABLE_OFFSET;                                                             \
+		static constexpr size_t name_table_offset = NAME_TABLE_OFFSET;                                                           \
                                                                                                                                  \
 		/** @brief pcre2_compile. */                                                                                             \
 		static code_type* compile(const sptr_type pattern, const size_t length, const uint32_t options, int* const error_code,   \
@@ -524,6 +520,13 @@ namespace pcre2cpp::utils {
 #endif
 
 #undef _PCRE2CPP_PCRE2_DATA
+
+	/// @brief Returns a pointer which PCRE2 accepts for the text (an empty string_view can have nullptr).
+	template<utf_type Utf>
+	[[nodiscard]] typename pcre2_data<Utf>::sptr_type text_ptr(const typename pcre2_data<Utf>::string_view_type text) noexcept {
+		static constexpr typename pcre2_data<Utf>::string_char_type empty[1] = {};
+		return reinterpret_cast<typename pcre2_data<Utf>::sptr_type>(text.data() != nullptr ? text.data() : empty);
+	}
 } // namespace pcre2cpp::utils
 
 /// @}

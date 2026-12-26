@@ -82,8 +82,8 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns the match data of this thread.
 		[[nodiscard]] static _slot& _thread_slot() noexcept {
-			thread_local _slot Slot;
-			return Slot;
+			thread_local _slot thread_slot;
+			return thread_slot;
 		}
 
 		/// @brief Own match data (a custom allocator or a nested call).
@@ -272,22 +272,22 @@ namespace pcre2cpp::utils {
 	template<utf_type Utf>
 	struct basic_dfa_state {
 		/// @brief Initial pairs of the match data.
-		static constexpr uint32_t InitialPairs		 = 16;
+		static constexpr uint32_t initial_pairs		   = 16;
 		/// @brief Initial size of the workspace.
-		static constexpr size_t InitialWorkspaceSize = 1000;
+		static constexpr size_t initial_workspace_size = 1000;
 
 		/// @brief Compiled pattern (it owns the allocator of the match data).
 		std::shared_ptr<const basic_pattern_data<Utf>> pattern;
 		/// @brief Match data (the matches, not the groups).
 		match_data_ptr<Utf> match_data;
 		/// @brief Pairs of the match data.
-		uint32_t pairs			   = InitialPairs;
+		uint32_t pairs			   = initial_pairs;
 		/// @brief Workspace of the DFA algorithm.
-		std::vector<int> workspace = std::vector<int>(InitialWorkspaceSize);
+		std::vector<int> workspace = std::vector<int>(initial_workspace_size);
 
 		/// @brief Creates the state of a pattern (match_data is nullptr when it cannot be allocated).
 		explicit basic_dfa_state(std::shared_ptr<const basic_pattern_data<Utf>> compiled)
-			: pattern(std::move(compiled)), match_data(create_match_data(*pattern, InitialPairs)) {}
+			: pattern(std::move(compiled)), match_data(create_match_data(*pattern, initial_pairs)) {}
 
 		/// @brief Creates match data with twice as many pairs (false when it cannot be allocated).
 		[[nodiscard]] bool grow() noexcept {

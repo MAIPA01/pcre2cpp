@@ -13,8 +13,9 @@ concurrency:
 env:
   CLANG_FORMAT_VERSION: "23.1.5"
   CLANG_TIDY_VERSION: "23.1.6"
-  # CMake knows no option of MSVC for C++26 (cmake/msvc_cxx26.cmake)
-  MSVC_CXX26: "-DCMAKE_CXX_STANDARD=23 -DCMAKE_PROJECT_pcre2cpp_INCLUDE=cmake/msvc_cxx26.cmake"
+  # CMake knows no option of MSVC for C++26 (cmake/msvc_cxx26.cmake). The quotes are for PowerShell: it splits an option
+  # with a dot into two arguments (...msvc_cxx26 and .cmake)
+  MSVC_CXX26: "-DCMAKE_CXX_STANDARD=23 '-DCMAKE_PROJECT_pcre2cpp_INCLUDE=cmake/msvc_cxx26.cmake'"
   # minimal coverage of the library code (lines, functions, branches in %), the coverage job fails below them
   COVERAGE_MIN_LINES: "95"
   COVERAGE_MIN_FUNCTIONS: "95"
@@ -55,9 +56,27 @@ jobs:
           - { name: apple-clang, os: macos-latest,   cc: clang,    cxx: clang++ }
           - { name: msvc,        os: windows-latest, cc: cl,       cxx: cl }
           - { name: clang-cl,    os: windows-latest, cc: clang-cl, cxx: clang-cl }
+          # the minimal versions from README.md, Clang before 18 cannot compile C++20 of the newest libstdc++
+          - { name: gcc-11,   std: 17, os: ubuntu-24.04, cc: gcc-11,   cxx: g++-11,     package: g++-11,   shared: "OFF" }
+          - { name: gcc-11,   std: 20, os: ubuntu-24.04, cc: gcc-11,   cxx: g++-11,     package: g++-11,   shared: "OFF" }
+          - { name: gcc-11,   std: 23, os: ubuntu-24.04, cc: gcc-11,   cxx: g++-11,     package: g++-11,   shared: "OFF" }
+          - { name: clang-14, std: 17, os: ubuntu-24.04, cc: clang-14, cxx: clang++-14, package: clang-14, shared: "OFF" }
+          - { name: clang-16, std: 20, os: ubuntu-24.04, cc: clang-16, cxx: clang++-16, package: clang-16, libstdcxx: 13, shared: "OFF" }
+          - { name: clang-17, std: 23, os: ubuntu-24.04, cc: clang-17, cxx: clang++-17, package: clang-17, libstdcxx: 13, shared: "OFF" }
+          - { name: clang-17, std: 26, os: ubuntu-24.04, cc: clang-17, cxx: clang++-17, package: clang-17, libstdcxx: 13, shared: "OFF" }
+          - { name: apple-clang-16, std: 17, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0", shared: "OFF" }
+          - { name: apple-clang-16, std: 20, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0", shared: "OFF" }
+          - { name: apple-clang-16, std: 23, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0", shared: "OFF" }
+          - { name: apple-clang-16, std: 26, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0", shared: "OFF" }
+          - { name: msvc-2022, std: 17, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
+          - { name: msvc-2022, std: 20, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
+          - { name: msvc-2022, std: 23, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
+          - { name: msvc-2022, std: 26, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
           # shared PCRE2 (DLLs next to the tests on Windows)
           - { name: gcc,  os: ubuntu-24.04,   cc: gcc-14, cxx: g++-14, std: 20, shared: "ON" }
           - { name: msvc, os: windows-latest, cc: cl,     cxx: cl,     std: 20, shared: "ON" }
+    env:
+      CXXFLAGS: ${{ matrix.libstdcxx && format('-nostdinc++ -isystem/usr/include/c++/{0} -isystem/usr/include/x86_64-linux-gnu/c++/{0}', matrix.libstdcxx) || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -70,7 +89,10 @@ jobs:
           clang-cl --version
       - name: Install Ninja
         if: runner.os != 'Windows'
-        run: ${{ runner.os == 'macOS' && 'brew install ninja' || 'sudo apt-get update && sudo apt-get install -y ninja-build g++-14' }}
+        run: ${{ runner.os == 'macOS' && 'brew install ninja' || format('sudo apt-get update && sudo apt-get install -y ninja-build g++-14 {0}', matrix.package) }}
+      - name: Select Xcode
+        if: matrix.xcode
+        run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       - uses: actions/cache@v4
         with:
           path: third_party
@@ -80,9 +102,10 @@ jobs:
           cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
           -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_SHARED_LIBS=${{ matrix.shared }}
-      - run: cmake --build build --config Debug
+      # -k 0: the log has the errors of every file, not only of the first one
+      - run: cmake --build build --config Debug -- -k 0
       - run: ctest --test-dir build -C Debug --output-on-failure
-      - run: cmake --build build --config Release
+      - run: cmake --build build --config Release -- -k 0
       - run: ctest --test-dir build -C Release --output-on-failure
 
   # the compilers of the build job accept -std=c++26, but they have only a part of its features
@@ -118,7 +141,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS=${{ matrix.flags }} -DCMAKE_CXX_STANDARD=26
           -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   modules:
@@ -147,7 +170,7 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPCRE2CPP_BUILD_MODULES=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
           -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   modules-gcc:
@@ -168,7 +191,7 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCRE2CPP_BUILD_MODULES=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
           -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=20
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   module-interface:
@@ -203,13 +226,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install clang-tidy==${{ env.CLANG_TIDY_VERSION }}
-      # clang-tidy runs while building the tests (every variant) and pcre2cpp_header_check (every header on its own)
+      # clang-tidy runs while building the tests (every variant), examples, benchmarks and pcre2cpp_header_check (every
+      # header on its own)
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
-          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_CLANG_TIDY=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
+          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_CLANG_TIDY=ON -DPCRE2CPP_BUILD_BENCHMARKS=ON
       - run: clang-tidy --version
-      - run: cmake --build build
-      - run: cmake --build build --target pcre2cpp_header_check
+      - run: cmake --build build -- -k 0
+      - run: cmake --build build --target pcre2cpp_header_check -- -k 0
 
   sanitizers:
     name: sanitizers (${{ matrix.cxx }})
@@ -226,7 +250,7 @@ jobs:
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_SANITIZERS=ON
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
 
   thread-sanitizer:
@@ -239,7 +263,7 @@ jobs:
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18
           -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_ENABLE_THREAD_SANITIZER=ON
-      - run: cmake --build build
+      - run: cmake --build build -- -k 0
       - run: ctest --test-dir build --output-on-failure
         env:
           TSAN_OPTIONS: halt_on_error=1
@@ -252,7 +276,7 @@ jobs:
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
           -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_FUZZERS=ON -DPCRE2CPP_BUILD_EXAMPLES=OFF
-      - run: cmake --build build --target fuzz_regex
+      - run: cmake --build build --target fuzz_regex -- -k 0
       - name: Fuzz (2 minutes)
         working-directory: build/tests
         run: ./fuzz_regex -max_total_time=120 -max_len=256 -print_final_stats=1
@@ -270,7 +294,7 @@ jobs:
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
           -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_TESTS=OFF -DPCRE2CPP_BUILD_EXAMPLES=OFF -DPCRE2CPP_BUILD_BENCHMARKS=ON
-      - run: cmake --build build --target pcre2cpp-benchmarks
+      - run: cmake --build build --target pcre2cpp-benchmarks -- -k 0
       # shared runners are noisy, results are only for orientation (compare locally for real numbers)
       - run: ./build/benchmarks/pcre2cpp-benchmarks --benchmark_min_time=0.05s --benchmark_out=benchmarks.json --benchmark_out_format=json
       - uses: actions/upload-artifact@v4
@@ -282,13 +306,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build llvm-18 libclang-rt-18-dev
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build llvm-18 libclang-rt-18-dev clang-tools-18
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
-          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_COVERAGE=ON
-      - run: cmake --build build --target coverage_report_pcre2cpp-tests
+          -DCMAKE_CXX_STANDARD=20 -DPCRE2CPP_BUILD_COVERAGE=ON -DPCRE2CPP_BUILD_MODULES=ON
+      - run: cmake --build build --target coverage_report_pcre2cpp-tests -- -k 0
       - name: Check coverage
-        run: python3 tools/coverage/check_coverage.py build ${{ env.COVERAGE_MIN_LINES }} ${{ env.COVERAGE_MIN_FUNCTIONS }} ${{ env.COVERAGE_MIN_BRANCHES }} >> "$GITHUB_STEP_SUMMARY"
+        run: LLVM_COV=llvm-cov-18 python3 tools/coverage/check_coverage.py build ${{ env.COVERAGE_MIN_LINES }} ${{ env.COVERAGE_MIN_FUNCTIONS }} ${{ env.COVERAGE_MIN_BRANCHES }} >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

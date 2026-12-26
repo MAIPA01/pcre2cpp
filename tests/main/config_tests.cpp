@@ -35,7 +35,7 @@ namespace pcre2cpp::test {
 		const std::string variant = PCRE2CPP_TEST_VARIANT;
 		EXPECT_EQ(_PCRE2CPP_HAS_EXCEPTIONS == 1, variant == "exceptions");
 		EXPECT_NE(_PCRE2CPP_HAS_EXCEPTIONS, _PCRE2CPP_HAS_ASSERTS);
-		EXPECT_EQ(AssertsLog, variant == "default" || variant == "utf16_only");
+		EXPECT_EQ(asserts_log, variant == "default" || variant == "utf16_only");
 	}
 
 	TEST(config, default_utf_type_is_first_enabled) {

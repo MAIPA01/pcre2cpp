@@ -11,7 +11,7 @@
 #include <iostream>
 
 int main() {
-	const pcre2cpp::regex date("(?<year>\\d{4})-(?<month>\\d\\d)-(?<day>\\d\\d)");
+	const pcre2cpp::regex date(R"((?<year>\d{4})-(?<month>\d\d)-(?<day>\d\d))");
 	std::cout << "groups: " << date.get_sub_expressions_count() << '\n';
 	std::cout << "names:";
 		for (const auto& [name, idx] : date.get_named_sub_expressions()) { std::cout << ' ' << name << '=' << idx; }

@@ -10,17 +10,17 @@ namespace pcre2cpp::test {
 #if _PCRE2CPP_HAS_UTF8
 	static_assert(std::is_same_v<utils::u8pcre2_data::code_type, pcre2_code_8>);
 	static_assert(std::is_same_v<utils::u8pcre2_data::string_view_type, std::string_view>);
-	static_assert(utils::u8pcre2_data::UtfSize == 8 && utils::u8pcre2_data::NameTableOffset == 2);
+	static_assert(utils::u8pcre2_data::name_table_offset == 2);
 #endif
 #if _PCRE2CPP_HAS_UTF16
 	static_assert(std::is_same_v<utils::u16pcre2_data::code_type, pcre2_code_16>);
 	static_assert(std::is_same_v<utils::u16pcre2_data::string_type, std::u16string>);
-	static_assert(utils::u16pcre2_data::UtfSize == 16 && utils::u16pcre2_data::NameTableOffset == 1);
+	static_assert(utils::u16pcre2_data::name_table_offset == 1);
 #endif
 #if _PCRE2CPP_HAS_UTF32
 	static_assert(std::is_same_v<utils::u32pcre2_data::code_type, pcre2_code_32>);
 	static_assert(std::is_same_v<utils::u32pcre2_data::string_type, std::u32string>);
-	static_assert(utils::u32pcre2_data::UtfSize == 32 && utils::u32pcre2_data::NameTableOffset == 1);
+	static_assert(utils::u32pcre2_data::name_table_offset == 1);
 #endif
 
 	// the compiled pattern is shared, so it cannot be copied
@@ -30,11 +30,11 @@ namespace pcre2cpp::test {
 	template<class T>
 	class pattern_data : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using data_type				  = utils::basic_pattern_data<Utf>;
+		static constexpr utf_type utf = T::value;
+		using data_type				  = utils::basic_pattern_data<utf>;
 
 		[[nodiscard]] static data_type compile(const std::string_view pattern, const uint32_t options = 0) {
-			const string_t<Utf> text = str<Utf>(pattern);
+			const string_t<utf> text = str<utf>(pattern);
 			return data_type(text, options);
 		}
 	};
@@ -61,7 +61,7 @@ namespace pcre2cpp::test {
 	}
 
 	TYPED_TEST(pattern_data, compiles_empty_pattern_without_data) {
-		const typename TestFixture::data_type data(typename utils::pcre2_data<TestFixture::Utf>::string_view_type(), 0);
+		const typename TestFixture::data_type data(typename utils::pcre2_data<TestFixture::utf>::string_view_type(), 0);
 		EXPECT_TRUE(data.is_valid());
 	}
 

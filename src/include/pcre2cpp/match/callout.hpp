@@ -44,7 +44,7 @@
  * @{
  */
 namespace pcre2cpp {
-	/// @brief Flags of a callout during a match (basic_callout_block::get_flags), combined into callout_flags.
+	/// @brief Flags of a callout during a match (basic_callout_block::get_flags), combined into callout_flags with operator|.
 	// uint32_t like the callout flags of PCRE2
 	enum class callout_flags_bits : uint32_t { // NOLINT(performance-enum-size)
 		/// @brief No flags
@@ -70,6 +70,8 @@ namespace pcre2cpp {
 
 	/// @brief Set of callout flags (mstd::flags of callout_flags_bits).
 	using callout_flags = mstd::flags<callout_flags_bits>;
+
+	MSTD_FLAGS_OPERATORS(callout_flags_bits)
 
 	/**
 	 * @brief Data of a callout during a match (only valid in the callout function, see basic_match_context::set_callout).

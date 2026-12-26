@@ -15,65 +15,65 @@ namespace pcre2cpp::test {
 	template<class T>
 	class exceptions : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
 	};
 
 	TYPED_TEST_SUITE(exceptions, all_utf_types, utf_type_names);
 
 	TYPED_TEST(exceptions, invalid_pattern_throws_regex_exception) {
 			try {
-				const typename TestFixture::regex_type expression(str<TestFixture::Utf>("a(b"));
+				const typename TestFixture::regex_type expression(str<TestFixture::utf>("a(b"));
 				FAIL() << "no exception";
 			}
-			catch (const basic_regex_exception<TestFixture::Utf>& exception) {
+			catch (const basic_regex_exception<TestFixture::utf>& exception) {
 				EXPECT_STREQ(exception.what(), "error at 3 missing closing parenthesis");
-				EXPECT_EQ(exception.get_error(), str<TestFixture::Utf>("error at 3 missing closing parenthesis"));
+				EXPECT_EQ(exception.get_error(), str<TestFixture::utf>("error at 3 missing closing parenthesis"));
 			}
 	}
 
 	TYPED_TEST(exceptions, unknown_group_name_throws) {
-		const typename TestFixture::regex_type expression(str<TestFixture::Utf>("(?<number>\\d+)"));
+		const typename TestFixture::regex_type expression(str<TestFixture::utf>("(?<number>\\d+)"));
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("42"), result));
+		ASSERT_TRUE(expression.match(text<TestFixture::utf>("42"), result));
 
 			try {
-				std::ignore = result.get_sub_result_value(str<TestFixture::Utf>("letter"));
+				std::ignore = result.get_sub_result_value(str<TestFixture::utf>("letter"));
 				FAIL() << "no exception";
 			}
-			catch (const basic_match_result_exception<TestFixture::Utf>& exception) {
+			catch (const basic_match_result_exception<TestFixture::utf>& exception) {
 				EXPECT_STREQ(exception.what(), "Subexpression with provided name 'letter' not found");
 			}
-		EXPECT_THROW(std::ignore = result.get_sub_result(str<TestFixture::Utf>("letter")),
-		  basic_match_result_exception<TestFixture::Utf>);
-		EXPECT_NO_THROW(std::ignore = result.has_sub_value(str<TestFixture::Utf>("letter")));
+		EXPECT_THROW(std::ignore = result.get_sub_result(str<TestFixture::utf>("letter")),
+		  basic_match_result_exception<TestFixture::utf>);
+		EXPECT_NO_THROW(std::ignore = result.has_sub_value(str<TestFixture::utf>("letter")));
 	}
 
 	TYPED_TEST(exceptions, group_without_value_throws) {
-		const typename TestFixture::regex_type expression(str<TestFixture::Utf>("(a)|(b)"));
+		const typename TestFixture::regex_type expression(str<TestFixture::utf>("(a)|(b)"));
 		typename TestFixture::result_type result;
-		ASSERT_TRUE(expression.match(text<TestFixture::Utf>("b"), result));
+		ASSERT_TRUE(expression.match(text<TestFixture::utf>("b"), result));
 
-		EXPECT_THROW(std::ignore = result.get_sub_result(0), basic_match_result_exception<TestFixture::Utf>);
-		EXPECT_THROW(std::ignore = result.get_sub_result(5), basic_match_result_exception<TestFixture::Utf>);
+		EXPECT_THROW(std::ignore = result.get_sub_result(0), basic_match_result_exception<TestFixture::utf>);
+		EXPECT_THROW(std::ignore = result.get_sub_result(5), basic_match_result_exception<TestFixture::utf>);
 		EXPECT_EQ(result.get_sub_result(1).size, 1u);
 	}
 
 	TYPED_TEST(exceptions, throw_error_throws_only_for_errors) {
-		const typename TestFixture::regex_type expression(str<TestFixture::Utf>("a"));
+		const typename TestFixture::regex_type expression(str<TestFixture::utf>("a"));
 		typename TestFixture::result_type result;
 
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("b"), result));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>("b"), result));
 			try {
 				result.throw_error();
 				FAIL() << "no exception";
 			}
-			catch (const basic_match_result_exception<TestFixture::Utf>& exception) {
+			catch (const basic_match_result_exception<TestFixture::utf>& exception) {
 				EXPECT_STREQ(exception.what(), "no match");
 			}
 
-		EXPECT_TRUE(expression.match(text<TestFixture::Utf>("a"), result));
+		EXPECT_TRUE(expression.match(text<TestFixture::utf>("a"), result));
 		EXPECT_NO_THROW(result.throw_error());
 	}
 

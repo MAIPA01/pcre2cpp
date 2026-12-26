@@ -18,10 +18,10 @@ namespace pcre2cpp::test {
 	template<class T>
 	class to_struct_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
 		/// @brief Members of every supported kind.
 		struct entry {
@@ -29,10 +29,10 @@ namespace pcre2cpp::test {
 			uint8_t month = 7;
 			std::optional<double> price;
 			std::optional<typename result_type::string_view_type> note;
-			string_type name = str<Utf>("default");
+			string_type name = str<utf>("default");
 		};
 
-		static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 	};
 
 	TYPED_TEST_SUITE(to_struct_tests, all_utf_types, utf_type_names);

@@ -11,18 +11,18 @@ namespace pcre2cpp::test {
 	template<class T>
 	class substitute_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_substitute_result<Utf>;
-		using context_type			  = basic_match_context<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_substitute_result<utf>;
+		using context_type			  = basic_match_context<utf>;
+		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static regex_type make(const std::string_view pattern,
 		  const compile_options opts = compile_options_bits::None) {
-			return regex_type(str<Utf>(pattern), opts);
+			return regex_type(str<utf>(pattern), opts);
 		}
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
 		/// @brief Substitutes and returns the new text as UTF-8 (or "error: <message>").
 		[[nodiscard]] static std::string sub(const std::string_view pattern, const std::string_view text,
@@ -42,7 +42,7 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(first.has_result());
 		EXPECT_EQ(first.get_result_value(), TestFixture::s("a#b22c"));
 		EXPECT_EQ(first.get_substitutions_count(), 1u);
-		EXPECT_EQ(first.get_error_offset(), TestFixture::result_type::BadOffset);
+		EXPECT_EQ(first.get_error_offset(), TestFixture::result_type::bad_offset);
 		EXPECT_TRUE(first.get_error_message().empty());
 
 		const auto all = expression.substitute(TestFixture::s("a1b22c"), TestFixture::s("#"), 0, substitute_options_bits::Global);
@@ -101,7 +101,7 @@ namespace pcre2cpp::test {
 
 		const auto bad_offset = TestFixture::make("a").substitute(TestFixture::s("a"), TestFixture::s("b"), 5);
 		EXPECT_EQ(bad_offset.get_error_code(), match_error_codes::BadOffset);
-		EXPECT_EQ(bad_offset.get_error_offset(), TestFixture::result_type::BadOffset);
+		EXPECT_EQ(bad_offset.get_error_offset(), TestFixture::result_type::bad_offset);
 	}
 
 	TYPED_TEST(substitute_tests, output_grows) {
@@ -128,7 +128,7 @@ namespace pcre2cpp::test {
 			return expression.substitute(text, TestFixture::s("<$0>"), 2, substitute_options_bits::Matched);
 		};
 #if _PCRE2CPP_HAS_EXCEPTIONS
-		EXPECT_THROW(static_cast<void>(substitute()), basic_regex_exception<TestFixture::Utf>);
+		EXPECT_THROW(static_cast<void>(substitute()), basic_regex_exception<TestFixture::utf>);
 #else
 		typename TestFixture::result_type result;
 		static_cast<void>(capture_stderr([&]() -> void { result = substitute(); }));
@@ -139,7 +139,7 @@ namespace pcre2cpp::test {
 	// substitute with a match: like substitute_options_bits::Matched of the C API
 	TYPED_TEST(substitute_tests, match_found_before) {
 		auto expression	   = TestFixture::make("(\\d+)");
-		const auto subject = text<TestFixture::Utf>("a1 b22 c333");
+		const auto subject = text<TestFixture::utf>("a1 b22 c333");
 		std::vector<typename TestFixture::regex_type::match_result_type> all;
 		ASSERT_TRUE(expression.match_all(subject, all));
 		EXPECT_EQ(expression.substitute(all[1], TestFixture::s("<$1>")).get_result_value(), TestFixture::s("a1 b<22> c333"));
@@ -162,7 +162,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(TestFixture::make("\\d").substitute(all[0], TestFixture::s("#")).get_error_code(),
 		  match_error_codes::DiffSubsPattern);
 		typename TestFixture::regex_type::match_result_type failed;
-		EXPECT_FALSE(expression.match(text<TestFixture::Utf>("x"), failed));
+		EXPECT_FALSE(expression.match(text<TestFixture::utf>("x"), failed));
 		EXPECT_EQ(expression.substitute(failed, TestFixture::s("#")).get_error_code(), match_error_codes::NoMatch);
 		EXPECT_EQ(
 		  expression.substitute(typename TestFixture::regex_type::match_result_type(), TestFixture::s("#")).get_error_code(),
@@ -174,7 +174,7 @@ namespace pcre2cpp::test {
 		auto expression = TestFixture::make("(\\d)(x)?");
 		std::vector<uint32_t> numbers;
 		typename TestFixture::context_type context;
-		context.set_substitute_callout([&](const basic_substitute_callout_block<TestFixture::Utf>& block) -> int {
+		context.set_substitute_callout([&](const basic_substitute_callout_block<TestFixture::utf>& block) -> int {
 			numbers.push_back(block.get_substitution_number());
 			EXPECT_EQ(block.get_input(), TestFixture::s("a1b2c3d4"));
 			EXPECT_EQ(block.get_replacement(), TestFixture::s(std::string(40, '#')));
@@ -185,7 +185,7 @@ namespace pcre2cpp::test {
 			EXPECT_EQ(block.get_sub_result_value(0), block.get_result_value());
 			EXPECT_EQ(block.get_sub_result_global_offset(0), block.get_result_global_offset());
 			EXPECT_FALSE(block.has_sub_value(1));
-			EXPECT_EQ(block.get_sub_result_global_offset(1), basic_substitute_callout_block<TestFixture::Utf>::BadOffset);
+			EXPECT_EQ(block.get_sub_result_global_offset(1), basic_substitute_callout_block<TestFixture::utf>::bad_offset);
 			EXPECT_TRUE(block.get_sub_result_value(1).empty());
 			EXPECT_LE(block.get_sub_results_count(), 2u);
 			EXPECT_EQ(block.get_native().subscount, block.get_substitution_number());
@@ -229,7 +229,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(substitute_tests, exception_of_substitute_callouts_is_rethrown) {
 		auto expression = TestFixture::make("a");
 		typename TestFixture::context_type context;
-		context.set_substitute_callout([](const basic_substitute_callout_block<TestFixture::Utf>&) -> int {
+		context.set_substitute_callout([](const basic_substitute_callout_block<TestFixture::utf>&) -> int {
 			throw std::runtime_error("callout");
 		});
 		expression.set_match_context(context);
@@ -253,17 +253,17 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(result.get_result_value().empty());
 		const typename TestFixture::result_type error(match_error_codes::Null);
 		EXPECT_TRUE(error.has_error());
-		EXPECT_EQ(error.get_error_offset(), TestFixture::result_type::BadOffset);
+		EXPECT_EQ(error.get_error_offset(), TestFixture::result_type::bad_offset);
 		EXPECT_FALSE(error.get_error_message().empty());
 	}
 
 #if _PCRE2CPP_HAS_EXCEPTIONS
 	TYPED_TEST(substitute_tests, throw_error) {
 		const auto error = TestFixture::make("a").substitute(TestFixture::s("a"), TestFixture::s("${1"));
-		EXPECT_THROW(error.throw_error(), basic_substitute_result_exception<TestFixture::Utf>);
+		EXPECT_THROW(error.throw_error(), basic_substitute_result_exception<TestFixture::utf>);
 		const auto result = TestFixture::make("a").substitute(TestFixture::s("a"), TestFixture::s("b"));
 		EXPECT_NO_THROW(result.throw_error());
-		const basic_substitute_result_exception<TestFixture::Utf> exception(PCRE2_ERROR_NOMATCH);
+		const basic_substitute_result_exception<TestFixture::utf> exception(PCRE2_ERROR_NOMATCH);
 		EXPECT_STREQ(exception.what(), "no match");
 	}
 #endif

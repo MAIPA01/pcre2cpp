@@ -24,18 +24,18 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
+#include <mstd/config.hpp>
+
 #include <pcre2.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
-#if _PCRE2CPP_HAS_TRY_CATCH
-#include <exception>
-#endif
 
 /**
  * @defgroup pcre2cpp_utils_match_context_data match_context_data
@@ -109,8 +109,8 @@ namespace pcre2cpp::utils {
 
 		/// @brief Returns the JIT stacks of this thread.
 		[[nodiscard]] static _thread_jit_stacks& _thread_stacks() noexcept {
-			thread_local _thread_jit_stacks Stacks;
-			return Stacks;
+			thread_local _thread_jit_stacks thread_stacks;
+			return thread_stacks;
 		}
 
 		/// @brief Returns the JIT stack of the current call in this thread (pcre2_jit_stack_assign), nullptr: the stack of
@@ -130,16 +130,8 @@ namespace pcre2cpp::utils {
 			  nullptr));
 				if (stack == nullptr) { return nullptr; }
 			_jit_stack_type* const result = stack.get();
-#if _PCRE2CPP_HAS_TRY_CATCH
-				try {
-					stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) });
-				}
-				catch (...) {
-					return nullptr;
-				}
-#else
-			stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) });
-#endif
+			_MSTD_TRY { stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) }); }
+			_MSTD_CATCH_ALL { return nullptr; }
 			return result;
 		}
 
@@ -147,33 +139,24 @@ namespace pcre2cpp::utils {
 		struct _call_state {
 			/// @brief Length of the text of the current substitution (the callout block has only a pointer to it).
 			size_t subject_length = 0;
-#if _PCRE2CPP_HAS_TRY_CATCH
 			/// @brief Exception thrown by a callout function.
 			std::exception_ptr exception;
-#endif
 		};
 
 		/// @brief Returns the state of the current call in this thread.
 		[[nodiscard]] static _call_state& _thread_state() noexcept {
-			thread_local _call_state State;
-			return State;
+			thread_local _call_state state;
+			return state;
 		}
 
 		/// @brief Runs a callout function, an exception is kept and error_value is returned.
 		template<class Result, class Func>
 		[[nodiscard]] static Result _call(const Func& func, const Result error_value) noexcept {
-#if _PCRE2CPP_HAS_TRY_CATCH
-				try {
-					return func();
-				}
-				catch (...) {
-					_thread_state().exception = std::current_exception();
-					return error_value;
-				}
-#else
-			static_cast<void>(error_value);
-			return func();
-#endif
+			_MSTD_TRY { return func(); }
+			_MSTD_CATCH_ALL {
+				_thread_state().exception = std::current_exception();
+				return error_value;
+			}
 		}
 
 		/// @brief Callout of a match (pcre2_set_callout).
@@ -305,10 +288,8 @@ namespace pcre2cpp::utils {
 
 		/// @brief Rethrows the exception thrown by a callout function since the last call (does nothing without it).
 		static void rethrow_exception() {
-#if _PCRE2CPP_HAS_TRY_CATCH
 			std::exception_ptr& exception = _thread_state().exception;
 				if (exception != nullptr) { std::rethrow_exception(std::exchange(exception, nullptr)); }
-#endif
 		}
 	};
 } // namespace pcre2cpp::utils

@@ -12,15 +12,15 @@ namespace pcre2cpp::test {
 	template<class T>
 	class edge_cases_tests : public ::testing::Test {
 	protected:
-		static constexpr utf_type Utf = T::Value;
-		using regex_type			  = basic_regex<Utf>;
-		using result_type			  = basic_match_result<Utf>;
-		using dfa_result_type		  = basic_dfa_match_result<Utf>;
-		using string_type			  = string_t<Utf>;
+		static constexpr utf_type utf = T::value;
+		using regex_type			  = basic_regex<utf>;
+		using result_type			  = basic_match_result<utf>;
+		using dfa_result_type		  = basic_dfa_match_result<utf>;
+		using string_type			  = string_t<utf>;
 
-		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<Utf>(ascii); }
+		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
 
-		[[nodiscard]] static auto t(const std::string_view ascii) { return text<Utf>(ascii); }
+		[[nodiscard]] static auto t(const std::string_view ascii) { return text<utf>(ascii); }
 
 		/// @brief Regex with \K in lookarounds.
 		[[nodiscard]] static regex_type with_lookaround_k(const std::string_view pattern) {
@@ -108,7 +108,7 @@ namespace pcre2cpp::test {
 		// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move): a moved regex is invalid
 		EXPECT_FALSE(expression.is_valid());
 		EXPECT_EQ(expression.get_error_offset(), 0u);
-		expression.set_match_context(basic_match_context<TestFixture::Utf>());
+		expression.set_match_context(basic_match_context<TestFixture::utf>());
 		EXPECT_FALSE(expression.match(TestFixture::t("a")));
 		// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 		auto& self = expression;
@@ -117,9 +117,9 @@ namespace pcre2cpp::test {
 
 		const typename TestFixture::result_type empty;
 		EXPECT_TRUE(empty.get_text().empty());
-		EXPECT_EQ(empty.get_sub_result_index(TestFixture::s("x")), TestFixture::result_type::BadOffset);
-		typename basic_match_range<TestFixture::Utf>::iterator end;
-		EXPECT_EQ(end, typename basic_match_range<TestFixture::Utf>::sentinel());
+		EXPECT_EQ(empty.get_sub_result_index(TestFixture::s("x")), TestFixture::result_type::bad_offset);
+		typename basic_match_range<TestFixture::utf>::iterator end;
+		EXPECT_EQ(end, typename basic_match_range<TestFixture::utf>::sentinel());
 
 		auto range = moved.matches(TestFixture::t("aa"));
 		auto first = range.begin();
@@ -145,11 +145,9 @@ namespace pcre2cpp::test {
 		std::vector<uint8_t> bytes(64, 0);
 		EXPECT_LT(TestFixture::regex_type::get_serialized_patterns_count(bytes), 0);
 #if _PCRE2CPP_HAS_EXCEPTIONS
-		EXPECT_THROW(static_cast<void>(TestFixture::regex_type::deserialize(bytes)), basic_regex_exception<TestFixture::Utf>);
+		EXPECT_THROW(static_cast<void>(TestFixture::regex_type::deserialize(bytes)), basic_regex_exception<TestFixture::utf>);
 #else
-		std::vector<typename TestFixture::regex_type> loaded;
-		static_cast<void>(capture_stderr([&]() -> void { loaded = TestFixture::regex_type::deserialize(bytes); }));
-		EXPECT_TRUE(loaded.empty());
+		EXPECT_TRUE(TestFixture::regex_type::deserialize(bytes).empty());
 #endif
 	}
 } // namespace pcre2cpp::test

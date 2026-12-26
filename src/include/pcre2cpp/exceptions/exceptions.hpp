@@ -53,14 +53,14 @@ namespace pcre2cpp {
 	 */
 	template<utf_type Utf>
 	[[nodiscard]] typename utils::pcre2_data<Utf>::string_type generate_error_message(const int error_code) {
-		using pcre2_data_t			= utils::pcre2_data<Utf>;
-		using string_type			= typename pcre2_data_t::string_type;
-		using uchar_type			= typename pcre2_data_t::uchar_type;
-		using char_type				= typename pcre2_data_t::string_char_type;
+		using pcre2_data_t			 = utils::pcre2_data<Utf>;
+		using string_type			 = typename pcre2_data_t::string_type;
+		using uchar_type			 = typename pcre2_data_t::uchar_type;
+		using char_type				 = typename pcre2_data_t::string_char_type;
 
 		// the longest message of PCRE2 has about 130 code units
-		constexpr size_t BufferSize = 256;
-		std::array<uchar_type, BufferSize> buffer {};
+		constexpr size_t buffer_size = 256;
+		std::array<uchar_type, buffer_size> buffer {};
 		const int size = pcre2_data_t::get_error_message(error_code, buffer.data(), buffer.size());
 			// PCRE2_ERROR_BADDATA: unknown error code, PCRE2_ERROR_NOMEMORY: truncated (and terminated) message
 			if (size == PCRE2_ERROR_BADDATA) { return string_type(); }
