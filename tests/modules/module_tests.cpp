@@ -29,7 +29,7 @@ TEST(module, match_all_and_options) {
 	EXPECT_EQ(results.size(), 3u);
 	EXPECT_FALSE(expression.match_at(u"a1", 0, pcre2cpp::match_options_bits::NotEmpty | pcre2cpp::match_options_bits::NotBOL));
 	EXPECT_TRUE(pcre2cpp::is_pattern_valid<pcre2cpp::utf_type::Utf32>(U"\\w+"));
-	EXPECT_EQ(pcre2cpp::DefaultUtfType, pcre2cpp::utf_type::Utf8);
+	EXPECT_EQ(pcre2cpp::default_utf_type, pcre2cpp::utf_type::Utf8);
 }
 
 TEST(module, errors) {

@@ -106,7 +106,7 @@ namespace pcre2cpp::test {
 #if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(serialization_tests, invalid_regex_is_reported) {
 		std::optional<typename TestFixture::regex_type> expression;
-		expression.emplace(TestFixture::make("("));
+		static_cast<void>(capture_stderr([&]() -> void { expression.emplace(TestFixture::make("(")); }));
 		ASSERT_TRUE(expression.has_value());
 		std::vector<uint8_t> bytes { 1 };
 		PCRE2CPP_EXPECT_MISUSE(bytes = expression->serialize(), std::exception, "Cannot serialize an invalid regex");

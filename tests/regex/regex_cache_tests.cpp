@@ -91,12 +91,21 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_cache_tests, invalid_pattern_is_not_kept) {
 		typename TestFixture::cache_type cache;
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_DATA_ERROR(expression.emplace(cache.get(TestFixture::s("(a"))), std::exception);
+		PCRE2CPP_EXPECT_MISUSE(expression.emplace(cache.get(TestFixture::s("(a"))), std::exception,
+		  "Failed to compile pattern \"(a\": error at 2 missing closing parenthesis");
 		ASSERT_TRUE(expression.has_value());
 		EXPECT_FALSE(expression->is_valid());
 		EXPECT_EQ(cache.size(), 0u);
 	}
 #endif
+
+	TYPED_TEST(regex_cache_tests, try_get_does_not_report_errors) {
+		typename TestFixture::cache_type cache;
+		EXPECT_EQ(capture_stderr([&]() -> void { EXPECT_FALSE(cache.try_get(TestFixture::s("(a")).has_value()); }), "");
+		EXPECT_EQ(cache.size(), 0u);
+		EXPECT_TRUE(cache.try_get(TestFixture::s("a")).has_value());
+		EXPECT_EQ(cache.size(), 1u);
+	}
 
 	TYPED_TEST(regex_cache_tests, many_threads) {
 		typename TestFixture::cache_type cache(4);

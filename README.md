@@ -65,11 +65,25 @@ You can enable an option using `#define option_name` or the CMake option `set(op
 | `PCRE2CPP_DISABLE_UTF16`                | disables UTF-16 support (16-bit PCRE2 library)                      |   OFF   |
 | `PCRE2CPP_DISABLE_UTF32`                | disables UTF-32 support (32-bit PCRE2 library)                      |   OFF   |
 
-Data from outside of the program (a pattern, a text, serialized patterns) never fail an assert, functions return the error:
-a regex of a wrong pattern has `is_valid() == false` and `get_error_message()`, `deserialize` returns an empty vector.
-Asserts (`pcre2cpp_assert`) report wrong use of pcre2cpp (e.g. a group which does not exist): they write a message to
-stderr and stop debug builds (`_DEBUG` in MSVC, without `NDEBUG` in GCC and Clang), in release builds the function returns an
-empty value. With `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` both throw `regex_exception` or `match_result_exception`.
+Asserts (`pcre2cpp_assert`) report wrong use of pcre2cpp (a wrong pattern written in the program, a group which does not
+exist): they write a message to stderr and stop debug builds (`_DEBUG` in MSVC, without `NDEBUG` in GCC and Clang), in
+release builds the function returns an empty value. With `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` the same checks throw
+`regex_exception` and `match_result_exception`.
+
+Data from outside of the program can be wrong in a correct program. Use the functions which return the error without an
+assert:
+
+```cpp
+// recommended for a pattern of a user, a file, ...: std::nullopt when it cannot be compiled, compiles only once
+if (const auto expression = pcre2cpp::regex::try_compile(user_pattern)) { expression->match(text); }
+
+// only a check, the regex is not needed (faster than compiling it)
+const bool valid = pcre2cpp::is_pattern_valid(user_pattern);
+```
+
+Also `regex_cache::try_get` (patterns), `utf_safe_string_view::try_create` (texts) and `regex::deserialize` (an empty vector for
+wrong data).
+
 pcre2cpp also works without exceptions (`-fno-exceptions`).
 
 ### External libraries options
@@ -161,7 +175,8 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
 ## Features
 
 - `basic_regex<Utf>` (`regex`, `u8regex`, `u16regex`, `u32regex`): compiled pattern, `is_valid()` and the compile
-  error (`get_error_code()`, `get_error_offset()`, `get_error_message()`), number of groups.
+  error (`get_error_code()`, `get_error_offset()`, `get_error_message()`), number of groups, `try_compile()` for a pattern
+  which can be wrong (`std::optional`).
 - `match` (anywhere after an offset), `match_at` (exactly at an offset, anchored), `match_all` (every match, like the
   `/g` modifier of Perl, also with empty matches and UTF characters), `matches` (a lazy range of every match, read
   without copies), `split` (a lazy range of the parts between the matches) and `replace` (every match replaced by the
@@ -182,8 +197,8 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   `basic_substitute_result` with the new text and the number of replacements.
 - JIT: `jit_compile()` (much faster matching, `pcre2_jit_match` is used when it is safe), `is_jit_available()`, JIT stack
   in the match context, `jit_free_unused_memory()`.
-- `regex_cache` (optional): a pattern used many times is compiled (and JIT compiled) once, `get(pattern)` returns a copy
-  of the cached regex (least recently used patterns are removed, safe for many threads).
+- `regex_cache` (optional): a pattern used many times is compiled (and JIT compiled) once, `get(pattern)` and
+  `try_get(pattern)` return a copy of the cached regex (least recently used patterns are removed, safe for many threads).
 - `dfa_match`: all matches at the first matching offset with the DFA algorithm (`basic_dfa_match_result`), shortest
   match, restart of partial matches.
 - `compile_context`: newline, `\R`, limits of patterns, extra options (`extra_compile_options_bits`, every

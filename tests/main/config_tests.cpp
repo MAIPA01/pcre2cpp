@@ -40,15 +40,15 @@ namespace pcre2cpp::test {
 
 	TEST(config, default_utf_type_is_first_enabled) {
 #if _PCRE2CPP_HAS_UTF8
-		EXPECT_EQ(DefaultUtfType, utf_type::Utf8);
+		EXPECT_EQ(default_utf_type, utf_type::Utf8);
 		static_assert(std::is_same_v<regex, u8regex>);
 		static_assert(std::is_same_v<match_result::string_type, std::string>);
 #elif _PCRE2CPP_HAS_UTF16
-		EXPECT_EQ(DefaultUtfType, utf_type::Utf16);
+		EXPECT_EQ(default_utf_type, utf_type::Utf16);
 		static_assert(std::is_same_v<regex, u16regex>);
 		static_assert(std::is_same_v<match_result::string_type, std::u16string>);
 #else
-		EXPECT_EQ(DefaultUtfType, utf_type::Utf32);
+		EXPECT_EQ(default_utf_type, utf_type::Utf32);
 #endif
 		EXPECT_EQ(std::string(PCRE2CPP_TEST_VARIANT) == "utf16_only", _PCRE2CPP_HAS_UTF8 == 0);
 	}

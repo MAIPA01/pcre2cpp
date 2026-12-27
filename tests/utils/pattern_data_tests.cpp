@@ -24,8 +24,8 @@ namespace pcre2cpp::test {
 #endif
 
 	// the compiled pattern is shared, so it cannot be copied
-	static_assert(!std::is_copy_constructible_v<utils::basic_pattern_data<DefaultUtfType>>);
-	static_assert(!std::is_move_constructible_v<utils::basic_pattern_data<DefaultUtfType>>);
+	static_assert(!std::is_copy_constructible_v<utils::basic_pattern_data<default_utf_type>>);
+	static_assert(!std::is_move_constructible_v<utils::basic_pattern_data<default_utf_type>>);
 
 	template<class T>
 	class pattern_data : public ::testing::Test {

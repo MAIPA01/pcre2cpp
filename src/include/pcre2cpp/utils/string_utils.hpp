@@ -31,7 +31,7 @@
  */
 namespace pcre2cpp::utils {
 	/// @brief Replacement character written for invalid code units.
-	inline constexpr char32_t ReplacementCharacter = U'\xFFFD';
+	inline constexpr char32_t replacement_character = U'\xFFFD';
 
 	/**
 	 * @brief Appends a code point to a UTF-8 string.
@@ -40,7 +40,7 @@ namespace pcre2cpp::utils {
 	 */
 	inline void append_utf8(std::string& out, char32_t code_point) {
 			if (code_point > U'\x10FFFF' || (code_point >= U'\xD800' && code_point <= U'\xDFFF')) {
-				code_point = ReplacementCharacter;
+				code_point = replacement_character;
 			}
 
 			if (code_point < 0x80u) { out += static_cast<char>(code_point); }

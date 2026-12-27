@@ -27,7 +27,7 @@ namespace {
 		require(!pcre2cpp::is_pattern_valid<Utf>(str("(((a)))"), pcre2cpp::compile_options_bits::None, compile_context));
 
 		regex_type regex(str("(\\w)(?C1)(\\d)"), pcre2cpp::compile_options_bits::None, compile_context);
-		require(regex.is_valid());
+		require(regex.is_valid() && !regex_type::try_compile(str("(")).has_value());
 		int callouts = 0;
 		pcre2cpp::basic_match_context<Utf> match_context;
 		match_context.set_jit_stack(32 * 1024, 64 * 1024).set_callout([&callouts](const auto&) -> int {

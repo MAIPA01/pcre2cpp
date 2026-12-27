@@ -29,7 +29,7 @@ namespace pcre2cpp::test {
 	template<class Regex, class Text>
 	struct can_split<Regex, Text, std::void_t<decltype(std::declval<Regex>().split(std::declval<Text>()))>> : std::true_type {};
 
-	using default_string = string_t<DefaultUtfType>;
+	using default_string = string_t<default_utf_type>;
 
 	static_assert(can_get_matches<const regex&, const default_string&>::value);
 	static_assert(!can_get_matches<regex, const default_string&>::value, "a temporary regex is deleted");

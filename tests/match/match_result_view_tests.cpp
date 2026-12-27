@@ -36,7 +36,7 @@ namespace pcre2cpp::test {
 		: std::true_type {};
 
 	/// @brief String of the default UTF type.
-	using default_string = string_t<DefaultUtfType>;
+	using default_string = string_t<default_utf_type>;
 
 	// a result of a temporary string would refer to a destroyed string
 	static_assert(!can_match<default_string>::value);

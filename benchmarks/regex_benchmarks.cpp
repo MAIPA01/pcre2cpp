@@ -74,6 +74,10 @@ namespace {
 			}
 	}
 
+	void BM_compile_is_pattern_valid_pcre2cpp(benchmark::State& state) {
+			for (auto _ : state) { benchmark::DoNotOptimize(pcre2cpp::is_pattern_valid(Pattern)); }
+	}
+
 	void BM_compile_pcre2cpp_jit(benchmark::State& state) {
 			for (auto _ : state) {
 				pcre2cpp::regex expression(Pattern);
@@ -227,6 +231,7 @@ namespace {
 BENCHMARK(BM_compile_std_regex);
 BENCHMARK(BM_compile_pcre2);
 BENCHMARK(BM_compile_pcre2cpp);
+BENCHMARK(BM_compile_is_pattern_valid_pcre2cpp);
 BENCHMARK(BM_compile_pcre2cpp_jit);
 BENCHMARK(BM_compile_cache_pcre2cpp_jit);
 BENCHMARK(BM_match_std_regex);

@@ -18,7 +18,7 @@ namespace pcre2cpp::test {
 	static_assert(to_string(compile_options_bits::Caseless) == "Caseless");
 	static_assert(to_string(match_error_codes::NoMatch) == "NoMatch");
 	static_assert(to_string(match_error_codes::None) == "None");
-	static_assert(to_string(DefaultUtfType) != "UNKNOWN");
+	static_assert(to_string(default_utf_type) != "UNKNOWN");
 
 	/// @brief True when the value has a name.
 	template<class Enum>
@@ -87,7 +87,7 @@ namespace pcre2cpp::test {
 	TEST(enums, every_error_code_of_pcre2_has_a_name) {
 		// a new version of PCRE2 with a new error code fails here: the code has to be added to match_error_codes
 		int code = PCRE2_ERROR_NOMATCH;
-			for (; !generate_error_message<DefaultUtfType>(code).empty(); --code) {
+			for (; !generate_error_message<default_utf_type>(code).empty(); --code) {
 				// the errors of the UTF check, of convert_pattern and the internal errors have no names
 				const bool utf_error = code <= PCRE2_ERROR_UTF8_ERR1 && code >= PCRE2_ERROR_UTF32_ERR2;
 				const bool unnamed	 = utf_error || code == PCRE2_ERROR_CONVERT_SYNTAX || code == PCRE2_ERROR_INTERNAL_DUPMATCH;

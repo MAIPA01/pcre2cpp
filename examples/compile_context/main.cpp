@@ -31,7 +31,8 @@ int main() {
 	limits.set_max_pattern_length(10);
 		if (!pcre2cpp::is_pattern_valid("a very long pattern", compile_options_bits::None, limits)) {
 			std::cout << "too long pattern: "
-					  << pcre2cpp::generate_error_message<pcre2cpp::DefaultUtfType>(PCRE2_ERROR_PATTERN_STRING_TOO_LONG) << '\n';
+					  << pcre2cpp::generate_error_message<pcre2cpp::default_utf_type>(PCRE2_ERROR_PATTERN_STRING_TOO_LONG)
+					  << '\n';
 		}
 	return 0;
 }

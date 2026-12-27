@@ -8,9 +8,9 @@
 #include <vector>
 
 namespace pcre2cpp::test {
-	static_assert(!std::is_constructible_v<utf_safe_string_view, string_t<DefaultUtfType>>, "a temporary string is deleted");
-	static_assert(std::is_constructible_v<utf_safe_string_view, const string_t<DefaultUtfType>&>);
-	static_assert(!std::is_convertible_v<const string_t<DefaultUtfType>&, utf_safe_string_view>, "the check is explicit");
+	static_assert(!std::is_constructible_v<utf_safe_string_view, string_t<default_utf_type>>, "a temporary string is deleted");
+	static_assert(std::is_constructible_v<utf_safe_string_view, const string_t<default_utf_type>&>);
+	static_assert(!std::is_convertible_v<const string_t<default_utf_type>&, utf_safe_string_view>, "the check is explicit");
 	static_assert(std::is_convertible_v<utf_safe_string_view, regex::string_view_type>);
 
 	template<class T>

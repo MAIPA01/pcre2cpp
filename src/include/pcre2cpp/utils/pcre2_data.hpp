@@ -103,7 +103,7 @@ namespace pcre2cpp {
 	}
 
 	/// @brief Default UTF type of regex, match_result, ...: UTF-8 if it is enabled, otherwise UTF-16, otherwise UTF-32.
-	inline constexpr utf_type DefaultUtfType =
+	inline constexpr utf_type default_utf_type =
 #if _PCRE2CPP_HAS_UTF8
 	  utf_type::Utf8;
 #elif _PCRE2CPP_HAS_UTF16

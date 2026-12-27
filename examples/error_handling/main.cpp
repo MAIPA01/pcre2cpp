@@ -1,15 +1,17 @@
-// Errors: a pattern which cannot be compiled and the error code of a failed match.
+// Errors: a pattern of a user which cannot be compiled and the error code of a failed match.
 // Output:
-// wrong pattern: error at 3 missing closing parenthesis
+// the pattern "a(b" is wrong
 // no match: no match
 // partial match: partial match
 #include <pcre2cpp/pcre2cpp.hpp>
 
 #include <iostream>
+#include <string_view>
 
 int main() {
-	const pcre2cpp::regex wrong("a(b");
-		if (!wrong.is_valid()) { std::cout << "wrong pattern: " << wrong.get_error_message() << '\n'; }
+	// a constructor is for patterns written in the program (a wrong one fails an assert)
+	const std::string_view user_pattern = "a(b";
+		if (!pcre2cpp::regex::try_compile(user_pattern)) { std::cout << "the pattern \"" << user_pattern << "\" is wrong\n"; }
 
 	const pcre2cpp::regex expression("abc");
 	pcre2cpp::match_result result;

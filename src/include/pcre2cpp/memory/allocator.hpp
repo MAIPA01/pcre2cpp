@@ -48,9 +48,11 @@ namespace pcre2cpp {
 		  std::void_t<typename Allocator::value_type,
 			decltype(std::allocator_traits<Allocator>::allocate(std::declval<Allocator&>(), size_t()))>> : std::true_type {};
 
-		/// @brief True for an allocator with std::allocator_traits (value_type and allocate).
+		/// @brief True for an allocator with std::allocator_traits (value_type and allocate). Only a class is checked: the
+		/// traits of a reference are an error in MSVC, not a substitution failure.
 		template<class Allocator>
-		inline constexpr bool is_standard_allocator_v = is_standard_allocator<Allocator>::value;
+		inline constexpr bool is_standard_allocator_v =
+		  std::conjunction_v<std::is_class<Allocator>, is_standard_allocator<Allocator>>;
 
 		/// @brief True for a standard allocator without state (every default constructed object is equal).
 		template<class Allocator>

@@ -64,6 +64,6 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(utils::widen_ascii<char>("abc"), "abc");
 		EXPECT_EQ(utils::widen_ascii<char16_t>("abc 123"), u"abc 123");
 		EXPECT_EQ(utils::widen_ascii<char32_t>(""), U"");
-		EXPECT_EQ(str<DefaultUtfType>("x").size(), 1u);
+		EXPECT_EQ(str<default_utf_type>("x").size(), 1u);
 	}
 } // namespace pcre2cpp::test

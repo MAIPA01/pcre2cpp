@@ -60,9 +60,10 @@ namespace pcre2cpp::test {
 
 #if _PCRE2CPP_HAS_ASSERTS
 	// regression: an invalid pattern crashed in pcre2_match_data_create_from_pattern (null code)
-	TYPED_TEST(regex_tests, invalid_pattern_never_matches) {
+	TYPED_TEST(regex_tests, invalid_pattern_is_reported_and_never_matches) {
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_DATA_ERROR(expression.emplace(TestFixture::make("(a")), std::exception);
+		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("(a")), std::exception,
+		  "Failed to compile pattern \"(a\": error at 2 missing closing parenthesis");
 		ASSERT_TRUE(expression.has_value());
 
 		EXPECT_FALSE(expression->is_valid());
@@ -87,6 +88,22 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(copy.is_valid());
 	}
 #endif
+
+	TYPED_TEST(regex_tests, try_compile_does_not_report_errors) {
+		using regex_type			  = typename TestFixture::regex_type;
+		const std::string stderr_text = capture_stderr([]() -> void {
+			EXPECT_FALSE(regex_type::try_compile(TestFixture::s("(a")).has_value());
+			EXPECT_FALSE(regex_type::try_compile(TestFixture::s("ab"), compile_options_bits::None,
+			  compile_context().set_max_pattern_length(1))
+				.has_value());
+		});
+		EXPECT_EQ(stderr_text, "");
+
+		const auto expression = regex_type::try_compile(TestFixture::s("A(?<x>b)"), compile_options_bits::Caseless);
+		ASSERT_TRUE(expression.has_value());
+		EXPECT_EQ(*expression, regex_type(TestFixture::s("A(?<x>b)"), compile_options_bits::Caseless));
+		EXPECT_TRUE(expression->match(text<TestFixture::utf>("ab")));
+	}
 
 	TYPED_TEST(regex_tests, is_pattern_valid_checks_patterns) {
 		EXPECT_TRUE(is_pattern_valid<TestFixture::utf>(TestFixture::s("(?<number>\\d+)")));

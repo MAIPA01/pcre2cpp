@@ -56,7 +56,7 @@ namespace pcre2cpp {
 	 * @endcode
 	 * @tparam Utf UTF type of the patterns
 	 */
-	template<utf_type Utf = DefaultUtfType>
+	template<utf_type Utf = default_utf_type>
 	class basic_regex_cache {
 	public:
 		/// @brief Regex of the cache.
@@ -162,26 +162,41 @@ namespace pcre2cpp {
 
 		/**
 		 * @brief Returns the regex of a pattern: a copy of the cached one or a newly compiled one (then kept).
-		 * @param pattern pattern
+		 * @param pattern pattern written in the program (try_get: a pattern from outside of it)
 		 * @param opts compile options
 		 * @return regex of the pattern
 		 * @throws basic_regex_exception when the pattern cannot be compiled (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
 		[[nodiscard]] regex_type get(const string_view_type pattern, const compile_options opts = compile_options_bits::None) {
+				if (auto expression = try_get(pattern, opts)) { return *std::move(expression); }
+			// the constructor reports the error
+			return _context ? regex_type(pattern, opts, *_context) : regex_type(pattern, opts);
+		}
+
+		/**
+		 * @brief Returns the regex of a pattern which can be wrong, e.g. from a user (like basic_regex::try_compile).
+		 * @param pattern pattern
+		 * @param opts compile options
+		 * @return regex of the pattern, std::nullopt when it cannot be compiled
+		 * @throws any exception thrown by the recursion guard of the compile context
+		 */
+		[[nodiscard]] std::optional<regex_type> try_get(const string_view_type pattern,
+		  const compile_options opts = compile_options_bits::None) {
 			const _key key { pattern, opts.value() };
 			{
 				const std::scoped_lock lock(_mutex);
 					if (const regex_type* const cached = _touch(key)) { return *cached; }
 			}
-			regex_type expression = _context ? regex_type(pattern, opts, *_context) : regex_type(pattern, opts);
-				if (!expression.is_valid()) { return expression; }
-			static_cast<void>(expression.jit_compile(_jit));
+			auto expression =
+			  _context ? regex_type::try_compile(pattern, opts, *_context) : regex_type::try_compile(pattern, opts);
+				if (!expression) { return std::nullopt; }
+			static_cast<void>(expression->jit_compile(_jit));
 			const std::scoped_lock lock(_mutex);
 				// another thread could compile the same pattern in the meantime
 				if (const regex_type* const cached = _touch(key)) { return *cached; }
 				if (_capacity == 0) { return expression; }
-			_entries.push_front(_entry { _string_type(pattern), key.options, expression });
+			_entries.push_front(_entry { _string_type(pattern), key.options, *expression });
 			_index.emplace(_key { _entries.front().pattern, key.options }, _entries.begin());
 			_trim();
 			return expression;

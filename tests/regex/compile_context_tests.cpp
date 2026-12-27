@@ -175,7 +175,7 @@ namespace pcre2cpp::test {
 		compile_context context;
 		context.set_max_pattern_length(1);
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_DATA_ERROR(expression.emplace(TestFixture::make("ab", context)), std::exception);
+		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("ab", context)), std::exception, "pattern string is longer");
 		ASSERT_TRUE(expression.has_value());
 		EXPECT_FALSE(expression->is_valid());
 		EXPECT_EQ(expression->get_error_code(), PCRE2_ERROR_PATTERN_STRING_TOO_LONG);

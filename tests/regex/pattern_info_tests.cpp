@@ -109,7 +109,7 @@ namespace pcre2cpp::test {
 #if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(pattern_info_tests, invalid_regex_has_default_values) {
 		std::optional<typename TestFixture::regex_type> expression;
-		expression.emplace(TestFixture::make("("));
+		static_cast<void>(capture_stderr([&]() -> void { expression.emplace(TestFixture::make("(")); }));
 		ASSERT_TRUE(expression.has_value());
 		EXPECT_EQ(expression->get_compile_options().value(), 0u);
 		EXPECT_EQ(expression->get_size(), 0u);

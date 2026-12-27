@@ -156,7 +156,7 @@ namespace pcre2cpp::test {
 	} while (false)
 #endif
 
-/// @brief Expects that wrong external data (e.g. a pattern) throw EXCEPTION only in the exceptions mode and are never
+/// @brief Expects that wrong external data (e.g. serialized patterns) throw EXCEPTION only in the exceptions mode and are never
 /// reported with an assert (the error is in the result).
 #if _PCRE2CPP_HAS_EXCEPTIONS
 #define PCRE2CPP_EXPECT_DATA_ERROR(statement, exception) EXPECT_THROW(statement, exception)

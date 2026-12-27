@@ -38,9 +38,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 	// the highest bit of the first byte enables caseless matching
 	const pcre2cpp::compile_options options =
 	  (data[0] & 0x80u) != 0 ? pcre2cpp::compile_options_bits::Caseless : pcre2cpp::compile_options_bits::None;
-		if (!pcre2cpp::is_pattern_valid(pattern, options)) { return 0; }
-	pcre2cpp::regex expression(pattern, options);
-	require(expression.is_valid());
+	auto compiled = pcre2cpp::regex::try_compile(pattern, options);
+	require(compiled.has_value() == pcre2cpp::is_pattern_valid(pattern, options));
+		if (!compiled.has_value()) { return 0; }
+	pcre2cpp::regex& expression = *compiled;
 	// limits keep slow patterns fast (also for the DFA algorithm)
 	pcre2cpp::match_context context;
 	context.set_match_limit(100'000).set_depth_limit(10'000);

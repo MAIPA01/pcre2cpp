@@ -217,7 +217,7 @@
 	_PCRE2CPP_UTF8_ALIAS(basic_type, name)      \
 	_PCRE2CPP_UTF16_ALIAS(basic_type, name)     \
 	_PCRE2CPP_UTF32_ALIAS(basic_type, name)     \
-	using name = basic_type<DefaultUtfType>
+	using name = basic_type<default_utf_type>
 
 // pcre2.h declares the functions of every code unit width (pcre2_compile_8, pcre2_compile_16, ...) with 0
 #ifndef PCRE2_CODE_UNIT_WIDTH

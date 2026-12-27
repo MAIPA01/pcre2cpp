@@ -99,12 +99,14 @@ namespace pcre2cpp::utils {
 		};
 
 	private:
+		using _code_ptr = std::unique_ptr<code_type, _code_deleter>;
+
 		/// @brief Text and settings of the pattern (std::nullopt for a deserialized pattern).
 		std::optional<source_type> _source;
 		/// @brief Character tables used by the code (kept alive while the code exists).
 		character_tables _character_tables;
 		/// @brief Compiled code (nullptr when the pattern has an error).
-		std::unique_ptr<code_type, _code_deleter> _code;
+		_code_ptr _code;
 		/// @brief Names of the named groups, sorted like the name table of PCRE2 (duplicated names are next to each other
 		/// in the order of their groups); the views refer to the name table of the compiled code.
 		std::vector<string_view_type> _named_sub_names;
@@ -221,6 +223,25 @@ namespace pcre2cpp::utils {
 			return context;
 		}
 
+		/// @brief Compiles a pattern (settings: nullptr for the defaults of PCRE2), returns nullptr and sets the error when
+		/// it cannot be compiled.
+		[[nodiscard]] static _code_ptr _compile(const string_view_type pattern, const uint32_t options,
+		  const compile_context* const settings, int& error_code, size_t& error_offset) {
+			_recursion_guard_data guard_data;
+			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context;
+				if (settings != nullptr) {
+					context = _create_compile_context(*settings, guard_data);
+						if (context == nullptr) {
+							error_code = PCRE2_ERROR_HEAP_FAILED;
+							return nullptr;
+						}
+				}
+			_code_ptr code(pcre2_data_type::compile(text_ptr<Utf>(pattern), pattern.size(), options, &error_code, &error_offset,
+			  context.get()));
+				if (guard_data.exception != nullptr) { std::rethrow_exception(guard_data.exception); }
+			return code;
+		}
+
 		/// @brief Reads the data of the compiled code (options, newline and named groups).
 		void _read_code_data() {
 			uint32_t all_options = 0;
@@ -244,8 +265,6 @@ namespace pcre2cpp::utils {
 		 */
 		basic_pattern_data(const string_view_type pattern, const uint32_t options,
 		  const compile_context* const settings = nullptr) {
-			_recursion_guard_data guard_data;
-			std::unique_ptr<typename pcre2_data_type::compile_ctx_type, _compile_context_deleter> context;
 			_source.emplace();
 			_source->text	 = string_type(pattern);
 			_source->options = options;
@@ -256,16 +275,9 @@ namespace pcre2cpp::utils {
 					_source->newline	   = settings->get_newline() ? static_cast<uint32_t>(*settings->get_newline()) : 0u;
 					_source->bsr		   = settings->get_bsr() ? static_cast<uint32_t>(*settings->get_bsr()) : 0u;
 					_source->tables		   = _character_tables.is_default() ? nullptr : _character_tables.data();
-					context				   = _create_compile_context(*settings, guard_data);
-						if (context == nullptr) {
-							_error_code = PCRE2_ERROR_HEAP_FAILED;
-							return;
-						}
 				}
 
-			_code.reset(pcre2_data_type::compile(text_ptr<Utf>(pattern), pattern.size(), options, &_error_code, &_error_offset,
-			  context.get()));
-				if (guard_data.exception != nullptr) { std::rethrow_exception(guard_data.exception); }
+			_code = _compile(pattern, options, settings, _error_code, _error_offset);
 				if (_code == nullptr) { return; }
 			_error_code	  = 0;
 			_error_offset = 0;
@@ -295,6 +307,22 @@ namespace pcre2cpp::utils {
 		basic_pattern_data& operator=(const basic_pattern_data&) = delete;
 		basic_pattern_data& operator=(basic_pattern_data&&)		 = delete;
 		~basic_pattern_data()									 = default;
+
+		/**
+		 * @brief Checks if a pattern can be compiled: only compiles it, without its data (text, names of groups) and without
+		 * the optimizations of PCRE2 for matching.
+		 * @param pattern pattern
+		 * @param options PCRE2 compile options
+		 * @param settings compile context (nullptr: the defaults of PCRE2)
+		 * @return true when the pattern can be compiled
+		 * @throws any exception thrown by the recursion guard of the compile context
+		 */
+		[[nodiscard]] static bool can_compile(const string_view_type pattern, const uint32_t options,
+		  const compile_context* const settings = nullptr) {
+			int error_code		= 0;
+			size_t error_offset = 0;
+			return _compile(pattern, options | PCRE2_NO_START_OPTIMIZE, settings, error_code, error_offset) != nullptr;
+		}
 
 		/// @brief Returns true when the pattern was compiled.
 		[[nodiscard]] bool is_valid() const noexcept { return _code != nullptr; }

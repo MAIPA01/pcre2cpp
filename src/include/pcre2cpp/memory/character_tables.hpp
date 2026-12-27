@@ -55,13 +55,13 @@ namespace pcre2cpp {
 		 * @return tables (the default tables when they could not be allocated, see is_default())
 		 */
 		[[nodiscard]] static character_tables from_current_locale(const general_context& context = general_context()) {
-			using pcre2_data_t = utils::pcre2_data<DefaultUtfType>;
+			using pcre2_data_t = utils::pcre2_data<default_utf_type>;
 			character_tables tables;
-			const uint8_t* const data = pcre2_data_t::maketables(context.get_native<DefaultUtfType>());
+			const uint8_t* const data = pcre2_data_t::maketables(context.get_native<default_utf_type>());
 				if (data != nullptr) {
 					// the deleter keeps the allocator alive
 					tables._tables = std::shared_ptr<const uint8_t>(data, [context](const uint8_t* const pointer) -> void {
-						pcre2_data_t::maketables_free(context.get_native<DefaultUtfType>(), pointer);
+						pcre2_data_t::maketables_free(context.get_native<default_utf_type>(), pointer);
 					});
 				}
 			return tables;

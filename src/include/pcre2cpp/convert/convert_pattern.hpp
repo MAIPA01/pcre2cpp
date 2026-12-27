@@ -214,7 +214,7 @@ namespace pcre2cpp {
 	 * @param context escape and separator characters of globs and the allocator
 	 * @return the PCRE2 pattern or the error
 	 */
-	template<utf_type Utf = DefaultUtfType>
+	template<utf_type Utf = default_utf_type>
 	[[nodiscard]] basic_convert_result<Utf> convert_pattern(const typename utils::pcre2_data<Utf>::string_view_type pattern,
 	  const convert_options opts, const convert_context& context = convert_context()) {
 		using pcre2_data_t = utils::pcre2_data<Utf>;

@@ -25,9 +25,10 @@
  * @ingroup pcre2cpp_utils
  * @brief Checks of wrong use of pcre2cpp (<pcre2cpp/utils/assert.hpp>).
  * @details A failed assert writes a message to stderr and stops debug builds (_DEBUG in MSVC, without NDEBUG in other
- * compilers), in release builds the program continues and the function returns an empty value. Asserts never check data
- * from outside of the program (e.g. a pattern): functions return their errors. With PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS the same checks throw
- * exceptions (<pcre2cpp/exceptions/exceptions.hpp>).
+ * compilers), in release builds the program continues and the function returns an empty value. Functions for data from
+ * outside of the program (basic_regex::try_compile, basic_utf_safe_string_view::try_create) return the error without an
+ * assert. With PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS the same checks throw exceptions
+ * (<pcre2cpp/exceptions/exceptions.hpp>).
  * @{
  */
 // pcre2cpp_assert is the only lower case macro of the library: it is used like a function (like assert and mstd_assert).

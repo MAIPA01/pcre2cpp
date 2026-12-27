@@ -95,7 +95,7 @@ namespace pcre2cpp::test {
 	TEST(general_context, default_uses_the_allocator_of_pcre2) {
 		const general_context context;
 		EXPECT_TRUE(context.is_default());
-		EXPECT_EQ(context.get_native<DefaultUtfType>(), nullptr);
+		EXPECT_EQ(context.get_native<default_utf_type>(), nullptr);
 		EXPECT_EQ(context, general_context());
 	}
 
@@ -104,7 +104,7 @@ namespace pcre2cpp::test {
 		const general_context context = allocator.make_context();
 		const general_context copy	  = context; // NOLINT(performance-unnecessary-copy-initialization): the copy is tested
 		EXPECT_FALSE(context.is_default());
-		EXPECT_NE(context.get_native<DefaultUtfType>(), nullptr);
+		EXPECT_NE(context.get_native<default_utf_type>(), nullptr);
 		EXPECT_EQ(copy, context);
 		EXPECT_NE(copy, allocator.make_context());
 	}

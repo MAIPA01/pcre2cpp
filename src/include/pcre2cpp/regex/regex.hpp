@@ -74,9 +74,11 @@
 namespace pcre2cpp {
 	/**
 	 * @brief Compiled PCRE2 pattern.
-	 * @details A pattern which cannot be compiled gives an invalid regex: is_valid() is false, get_error_message() has the
-	 * error and it never matches (with PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS the constructor throws basic_regex_exception).
-	 * A pattern can come from outside of the program, so it is not checked with an assert. The compiled pattern is immutable and shared by the copies of the regex and by match results. A regex has no state of matching:
+	 * @details A pattern which cannot be compiled is reported with pcre2cpp_assert (the regex is then invalid, see
+	 * is_valid(), and never matches) or with basic_regex_exception (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS): the constructors
+	 * are for patterns written in the program. A pattern from outside of the program (a user, a file) is compiled with
+	 * try_compile. The compiled pattern is immutable and shared by the copies of the regex and by match results. A regex
+	 * has no state of matching:
 	 * every function of it is const and one regex can be used by many threads at the same time (except with a JIT stack
 	 * in the match context, which PCRE2 allows in one thread at a time). The match data of a search is the match data of
 	 * the thread (see the match functions) or of the result. Offsets and sizes are in code units of the UTF type. An
@@ -417,7 +419,7 @@ namespace pcre2cpp {
 
 	public:
 		/**
-		 * @brief Compiles a pattern.
+		 * @brief Compiles a pattern written in the program (try_compile: a pattern from outside of it).
 		 * @param pattern pattern
 		 * @param opts compile options
 		 * @throws basic_regex_exception when the pattern cannot be compiled (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
@@ -442,10 +444,46 @@ namespace pcre2cpp {
 			: _pattern(std::make_shared<const _pattern_data_t>(pattern, opts.value(), context)) {
 #if _PCRE2CPP_HAS_EXCEPTIONS
 				if (!_pattern->is_valid()) { throw _regex_exception(_pattern->get_error_code(), _pattern->get_error_offset()); }
+#else
+			pcre2cpp_assert(_pattern->is_valid(), "Failed to compile pattern \"{}\": {}", utils::to_utf8(pattern),
+			  utils::to_utf8(string_view_type(get_error_message())));
 #endif
 		}
 
+		/// @brief Compiles a pattern with an optional compile context, std::nullopt when it cannot be compiled.
+		[[nodiscard]] static std::optional<basic_regex> _try_compile(const string_view_type pattern, const compile_options opts,
+		  const compile_context* const context) {
+			auto compiled = std::make_shared<const _pattern_data_t>(pattern, opts.value(), context);
+				if (!compiled->is_valid()) { return std::nullopt; }
+			return basic_regex(std::move(compiled));
+		}
+
 	public:
+		/**
+		 * @brief Compiles a pattern which can be wrong, e.g. from a user or a file (never an assert or basic_regex_exception).
+		 * It compiles once: is_pattern_valid before a constructor compiles twice.
+		 * @param pattern pattern
+		 * @param opts compile options
+		 * @return regex, std::nullopt when the pattern cannot be compiled
+		 */
+		[[nodiscard]] static std::optional<basic_regex> try_compile(const string_view_type pattern,
+		  const compile_options opts = compile_options_bits::None) {
+			return _try_compile(pattern, opts, nullptr);
+		}
+
+		/**
+		 * @brief Compiles a pattern which can be wrong with a compile context (never an assert or basic_regex_exception).
+		 * @param pattern pattern
+		 * @param opts compile options
+		 * @param context compile context
+		 * @return regex, std::nullopt when the pattern cannot be compiled
+		 * @throws any exception thrown by the recursion guard of the compile context
+		 */
+		[[nodiscard]] static std::optional<basic_regex> try_compile(const string_view_type pattern, const compile_options opts,
+		  const compile_context& context) {
+			return _try_compile(pattern, opts, &context);
+		}
+
 		/**
 		 * @brief Copy of a regex: shares the compiled pattern and the settings of the match context, has its own PCRE2
 		 * match context.
@@ -1175,16 +1213,16 @@ namespace pcre2cpp {
 	_PCRE2CPP_UTF_ALIASES(basic_regex, regex);
 
 	/**
-	 * @brief Checks if a pattern can be compiled.
+	 * @brief Checks if a pattern can be compiled (faster than compiling it, basic_regex::try_compile also gives the regex).
 	 * @tparam Utf UTF type of the pattern
 	 * @param pattern pattern
 	 * @param opts compile options
 	 * @return true when the pattern can be compiled
 	 */
-	template<utf_type Utf = DefaultUtfType>
+	template<utf_type Utf = default_utf_type>
 	[[nodiscard]] bool is_pattern_valid(const typename utils::pcre2_data<Utf>::string_view_type pattern,
 	  const compile_options opts = compile_options_bits::None) {
-		return utils::basic_pattern_data<Utf>(pattern, opts.value()).is_valid();
+		return utils::basic_pattern_data<Utf>::can_compile(pattern, opts.value());
 	}
 
 	/**
@@ -1195,10 +1233,10 @@ namespace pcre2cpp {
 	 * @param context compile context
 	 * @return true when the pattern can be compiled
 	 */
-	template<utf_type Utf = DefaultUtfType>
+	template<utf_type Utf = default_utf_type>
 	[[nodiscard]] bool is_pattern_valid(const typename utils::pcre2_data<Utf>::string_view_type pattern,
 	  const compile_options opts, const compile_context& context) {
-		return utils::basic_pattern_data<Utf>(pattern, opts.value(), &context).is_valid();
+		return utils::basic_pattern_data<Utf>::can_compile(pattern, opts.value(), &context);
 	}
 
 	/**
@@ -1206,7 +1244,7 @@ namespace pcre2cpp {
 	 * @return true when basic_regex::jit_compile can succeed
 	 */
 	[[nodiscard]] inline bool is_jit_available() noexcept {
-		using pcre2_data_t = utils::pcre2_data<DefaultUtfType>;
+		using pcre2_data_t = utils::pcre2_data<default_utf_type>;
 		uint32_t jit	   = 0;
 			if (pcre2_data_t::config(PCRE2_CONFIG_JIT, &jit) < 0 || jit == 0) { return false; }
 		return pcre2_data_t::jit_compile(nullptr, PCRE2_JIT_TEST_ALLOC) == 0;
@@ -1217,7 +1255,7 @@ namespace pcre2cpp {
 	 * @param context allocator of the memory of JIT (the default: the allocator of PCRE2)
 	 */
 	inline void jit_free_unused_memory(const general_context& context = general_context()) noexcept {
-		utils::pcre2_data<DefaultUtfType>::jit_free_unused_memory(context.get_native<DefaultUtfType>());
+		utils::pcre2_data<default_utf_type>::jit_free_unused_memory(context.get_native<default_utf_type>());
 	}
 } // namespace pcre2cpp
 

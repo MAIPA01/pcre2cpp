@@ -24,8 +24,6 @@ major version was increased (the installed package is compatible only with the s
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
 - mstd 3.0.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
   (`bool any = options;` needs `static_cast<bool>(options)`), a failed assert stops debug builds also with GCC and Clang.
-- A pattern which cannot be compiled is not a failed assert (it can come from outside of the program): the regex is invalid
-  (`is_valid()`, `get_error_message()`). `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` throws the exception like before.
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
   were removed. C++17 is still the minimum, older standards fail with `#error`.
 - Repository layout: headers are in `src/include/pcre2cpp`, the C++20 module in `src/module`. The headers
@@ -51,8 +49,8 @@ major version was increased (the installed package is compatible only with the s
   the first group with the name).
 - Messages of failed asserts are written to stderr (they were not written anywhere). With
   `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE` asserts are disabled only in release builds (`NDEBUG`).
-- Renamed: `utf_type::UTF_8`, `UTF_16` and `UTF_32` to `utf_type::Utf8`, `Utf16` and `Utf32`, `default_utf_type` to
-  `DefaultUtfType` (the old names were removed).
+- Renamed: `utf_type::UTF_8`, `UTF_16` and `UTF_32` to `utf_type::Utf8`, `Utf16` and `Utf32` (the old names were
+  removed).
 
 ### Added
 
@@ -103,6 +101,8 @@ major version was increased (the installed package is compatible only with the s
 - Every option of PCRE2 10.50: `compile_options_bits::ExtendedMore` and `AltExtendedClass` were missing; every runtime
   error code in `match_error_codes` (DFA, JIT, substitution, serialization errors), including `PartialSubs` (PCRE2
   10.48), `BadOffsetLimitValue` and `FreshMatchData` (PCRE2 10.50) when `pcre2.h` defines them.
+- `basic_regex::try_compile()`: `std::optional<regex>` of a pattern which can be wrong (from a user, a file), without an
+  assert or `regex_exception`, also `regex_cache::try_get()`.
 - `basic_regex::is_valid()`, `get_error_code()`, `get_error_offset()`, `get_error_message()` (compile errors in the
   assert mode) and `get_sub_expressions_count()`.
 - `match_at` and `match_all` take match options.

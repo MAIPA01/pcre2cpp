@@ -43,13 +43,13 @@ namespace pcre2cpp {
 		template<class T>
 		[[nodiscard]] T pcre2_config_value(const uint32_t what) noexcept {
 			T value = 0;
-			static_cast<void>(pcre2_data<DefaultUtfType>::config(what, &value));
+			static_cast<void>(pcre2_data<default_utf_type>::config(what, &value));
 			return value;
 		}
 
 		/// @brief Returns a string configuration value of PCRE2 (ASCII).
 		[[nodiscard]] inline std::string pcre2_config_string(const uint32_t what) {
-			using pcre2_data_t = pcre2_data<DefaultUtfType>;
+			using pcre2_data_t = pcre2_data<default_utf_type>;
 			// the length (with the terminating zero) in code units
 			const int length   = pcre2_data_t::config(what, nullptr);
 				if (length <= 0) { return {}; }
