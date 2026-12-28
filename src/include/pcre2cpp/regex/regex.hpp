@@ -18,12 +18,12 @@
 
 #include <pcre2cpp/config.hpp>
 
-
-#include <pcre2cpp/exceptions/exceptions.hpp>
+#include <pcre2cpp/errors/error.hpp>
+#include <pcre2cpp/errors/error_codes.hpp>
+#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/match/callout.hpp>
 #include <pcre2cpp/match/dfa_match_result.hpp>
 #include <pcre2cpp/match/match_context.hpp>
-#include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/match/match_options.hpp>
 #include <pcre2cpp/match/match_result.hpp>
 #include <pcre2cpp/memory/character_tables.hpp>
@@ -35,16 +35,14 @@
 #include <pcre2cpp/substitute/substitute_result.hpp>
 #include <pcre2cpp/text/utf_safe_string_view.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/assert.hpp>
+#include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/match_context_data.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
-#if _PCRE2CPP_HAS_ASSERTS
-#include <pcre2cpp/utils/assert.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
-#endif
 
-#include <mstd/config.hpp>
 #include <mstd/hash.hpp>
 
 #include <pcre2.h>
@@ -74,15 +72,13 @@
 namespace pcre2cpp {
 	/**
 	 * @brief Compiled PCRE2 pattern.
-	 * @details A pattern which cannot be compiled is reported with pcre2cpp_assert (the regex is then invalid, see
-	 * is_valid(), and never matches) or with basic_regex_exception (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS): the constructors
-	 * are for patterns written in the program. A pattern from outside of the program (a user, a file) is compiled with
-	 * try_compile. The compiled pattern is immutable and shared by the copies of the regex and by match results. A regex
-	 * has no state of matching:
-	 * every function of it is const and one regex can be used by many threads at the same time (except with a JIT stack
-	 * in the match context, which PCRE2 allows in one thread at a time). The match data of a search is the match data of
-	 * the thread (see the match functions) or of the result. Offsets and sizes are in code units of the UTF type. An
-	 * exception thrown by a callout function of the match context is rethrown by the matching function after PCRE2
+	 * @details The constructors are for patterns written in the program: a pattern which cannot be compiled is
+	 * reported with pcre2cpp_assert (the regex is then invalid, see is_valid(), and never matches). A pattern from
+	 * outside of the program (a user, a file) is compiled with try_compile. The compiled pattern is immutable and
+	 * shared by the copies of the regex and by match results. A regex has no state of matching: every function of it
+	 * is const and one regex can be used by many threads at the same time. The match data of a search is the match
+	 * data of the thread (see the match functions) or of the result. Offsets and sizes are in code units of the UTF
+	 * type. An exception thrown by a callout function of the match context or by an allocator is rethrown after PCRE2
 	 * returns. Every searched text can be a basic_utf_safe_string_view: its UTF is not checked again.
 	 * @tparam Utf UTF type
 	 */
@@ -97,8 +93,10 @@ namespace pcre2cpp {
 		using match_result_type		 = basic_match_result<Utf>;
 		/// @brief Result of a DFA match.
 		using dfa_match_result_type	 = basic_dfa_match_result<Utf>;
-		/// @brief Result of a substitution.
-		using substitute_result_type = basic_substitute_result<Utf>;
+		/// @brief Error with its offset.
+		using error_type			 = basic_error<Utf>;
+		/// @brief Result of a substitution: the new text with the number of replacements or the error.
+		using substitute_result_type = expected<basic_substitute_result<Utf>, error_type>;
 		/// @brief Settings of matching.
 		using match_context_type	 = basic_match_context<Utf>;
 		/// @brief A callout of the pattern.
@@ -127,9 +125,13 @@ namespace pcre2cpp {
 		using _kept_subject_type = utils::basic_kept_subject<Utf>;
 		using _offsets_ptr		 = std::shared_ptr<_offsets_type>;
 		using _general_type		 = typename _pcre2_data_t::general_ctx_type;
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		using _regex_exception = basic_regex_exception<Utf>;
-#endif
+		using _code_ptr			 = typename _pattern_data_t::code_ptr;
+
+		/// @brief Deleter of serialized codes.
+		struct _serialized_deleter {
+			/// @brief Frees the serialized codes.
+			void operator()(uint8_t* const bytes) const noexcept { _pcre2_data_t::serialize_free(bytes); }
+		};
 
 		/// @brief Maximum number of matches of a DFA match.
 		static constexpr uint32_t _dfa_max_pairs		 = 65'536;
@@ -140,18 +142,6 @@ namespace pcre2cpp {
 		/// @brief Match options accepted by pcre2_jit_match (the JIT fast path).
 		static constexpr uint32_t _jit_fast_path_options = PCRE2_NOTBOL | PCRE2_NOTEOL | PCRE2_NOTEMPTY | PCRE2_NOTEMPTY_ATSTART |
 														   PCRE2_NO_UTF_CHECK | PCRE2_PARTIAL_HARD | PCRE2_PARTIAL_SOFT;
-
-		/// @brief Deleter of a compiled code.
-		struct _code_deleter {
-			/// @brief Frees the compiled code.
-			void operator()(_code_type* const code) const noexcept { _pcre2_data_t::code_free(code); }
-		};
-
-		/// @brief Deleter of serialized codes.
-		struct _serialized_deleter {
-			/// @brief Frees the serialized codes.
-			void operator()(uint8_t* const bytes) const noexcept { _pcre2_data_t::serialize_free(bytes); }
-		};
 
 		friend class basic_match_range<Utf>;
 
@@ -180,21 +170,19 @@ namespace pcre2cpp {
 			return _context != nullptr ? _context->get() : nullptr;
 		}
 
-		/// @brief Rethrows an exception thrown by a callout function during the last call of PCRE2 in this thread.
-		void _rethrow_callout_exception() const {
-				if (_context != nullptr) { _context->rethrow_exception(); }
+		/// @brief Rethrows an exception of a callout function or of the allocator after a call of PCRE2 (only they can throw).
+		void _rethrow_exception() const {
+				if (_context != nullptr || !_pattern->get_general_context().is_default()) { utils::rethrow_pending_exception(); }
 		}
 
-		/// @brief Reports a wrong use (assert or exception), with the message of the PCRE2 error code when it is not 0.
-		static void _report_misuse([[maybe_unused]] const char* const message, [[maybe_unused]] const int error_code) {
-#if _PCRE2CPP_HAS_EXCEPTIONS
-				if (error_code != 0) { throw _regex_exception(error_code); }
-			using char_type = typename string_type::value_type;
-			throw _regex_exception(string_view_type(utils::widen_ascii<char_type>(message)));
-#else
-			pcre2cpp_assert(false, "{}{}{}", message, error_code != 0 ? ": " : "",
-			  error_code != 0 ? utils::to_utf8(string_view_type(generate_error_message<Utf>(error_code))) : std::string());
-#endif
+		/// @brief Returns true when the match data and the match context (when it is used) were allocated.
+		[[nodiscard]] bool _is_allocated(const _match_data_type* const match_data) const noexcept {
+			return match_data != nullptr && (_context == nullptr || _context->get() != nullptr);
+		}
+
+		/// @brief Returns the error of a function (its offset only for an error with a position).
+		[[nodiscard]] static unexpected<error_type> _error(const error_codes code, const size_t offset = error_type::bad_offset) {
+			return unexpected<error_type>(error_type { code, offset });
 		}
 
 		/**
@@ -226,7 +214,7 @@ namespace pcre2cpp {
 		/// @brief Runs pcre2_match (pcre2_jit_match when it is safe), returns the number of groups + 1 or an error code.
 		[[nodiscard]] int _match(const string_view_type text, const size_t offset, const uint32_t options,
 		  _match_data_type* const match_data) const noexcept {
-				if (match_data == nullptr) { return PCRE2_ERROR_NOMEMORY; }
+				if (!_is_allocated(match_data)) { return PCRE2_ERROR_NOMEMORY; }
 			const typename _context_data_t::call_guard guard(_context != nullptr && _context->has_jit_stack());
 				if (_can_use_jit_match(text, offset, options)) {
 					return _pcre2_data_t::jit_match(_pattern->get_code(), utils::text_ptr<Utf>(text), text.size(), offset,
@@ -271,7 +259,7 @@ namespace pcre2cpp {
 			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
 			const uint32_t search_options = options | subject.options;
 			const int match_code		  = _match(subject.text, offset, search_options, scratch.get());
-			_rethrow_callout_exception();
+			_rethrow_exception();
 				if (match_code >= 0) {
 					_offsets_ptr offsets = _take_offsets(result, subject.text, offset);
 					offsets->append(scratch.get(), offset, search_options);
@@ -297,7 +285,7 @@ namespace pcre2cpp {
 					options |= PCRE2_NO_UTF_CHECK;
 						if (!_next(ovector, match_data, offset, next_options)) { break; }
 				}
-			_rethrow_callout_exception();
+			_rethrow_exception();
 		}
 
 		/**
@@ -309,7 +297,7 @@ namespace pcre2cpp {
 			const _offsets_type& block				 = *match._offsets;
 			const std::pair<size_t, uint32_t> search = block.get_search(match._index);
 			const int match_code					 = _match(block.text, search.first, search.second, match_data);
-			_rethrow_callout_exception();
+			_rethrow_exception();
 				if (match_code < 0) { return std::nullopt; }
 			const size_t* const ovector = _pcre2_data_t::get_ovector_ptr(match_data);
 			const size_t* const offsets = block.get(match._index);
@@ -323,7 +311,7 @@ namespace pcre2cpp {
 		 */
 		[[nodiscard]] int _dfa_match(const _subject_type text, const size_t offset, const uint32_t options,
 		  _match_data_type* const match_data, std::vector<int>& workspace) const {
-				if (match_data == nullptr) { return PCRE2_ERROR_NOMEMORY; }
+				if (!_is_allocated(match_data)) { return PCRE2_ERROR_NOMEMORY; }
 				for (;;) {
 					const int match_code =
 					  _pcre2_data_t::dfa_match(_pattern->get_code(), utils::text_ptr<Utf>(text.text), text.text.size(), offset,
@@ -339,13 +327,13 @@ namespace pcre2cpp {
 		/**
 		 * @brief Runs pcre2_substitute until the output is large enough.
 		 * @param prepare called with the match data, the offset and the options before every call of PCRE2 (it can change
-		 * them; false stops with match_error_codes::NoMatch)
+		 * them; false stops with error_codes::NoMatch)
 		 */
 		template<class Prepare>
 		[[nodiscard]] substitute_result_type _substitute(const string_view_type text, const string_view_type replacement,
 		  const size_t start_offset, const uint32_t start_options, const Prepare& prepare) const {
 			const _scratch_type scratch(*_pattern, _pattern->get_pairs());
-				if (scratch.get() == nullptr) { return substitute_result_type(match_error_codes::NoMemory); }
+				if (!_is_allocated(scratch.get())) { return _error(error_codes::NoMemory); }
 			bool has_callouts = false;
 				if (_context != nullptr) {
 					_context->set_subject_length(text.size());
@@ -363,23 +351,21 @@ namespace pcre2cpp {
 				for (;;) {
 					size_t offset	 = start_offset;
 					uint32_t options = start_options;
-						if (!prepare(scratch.get(), offset, options)) {
-							return substitute_result_type(match_error_codes::NoMatch);
-						}
+						if (!prepare(scratch.get(), offset, options)) { return _error(error_codes::NoMatch); }
 					size_t length = output.size();
 					const typename _context_data_t::call_guard guard(_context != nullptr && _context->has_jit_stack());
 					const int match_code = _pcre2_data_t::substitute(_pattern->get_code(), utils::text_ptr<Utf>(text),
 					  text.size(), offset, options | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH, scratch.get(), _match_context(),
 					  utils::text_ptr<Utf>(replacement), replacement.size(), reinterpret_cast<_uchar_type*>(output.data()),
 					  &length);
-					_rethrow_callout_exception();
+					_rethrow_exception();
 						if (match_code == PCRE2_ERROR_NOMEMORY && length != PCRE2_UNSET && length > output.size()) {
 							output.resize(length);
 							continue;
 						}
-						if (match_code < 0) { return substitute_result_type(static_cast<match_error_codes>(match_code), length); }
+						if (match_code < 0) { return _error(static_cast<error_codes>(match_code), length); }
 					output.resize(length);
-					return substitute_result_type(std::move(output), static_cast<size_t>(match_code));
+					return basic_substitute_result<Utf> { std::move(output), static_cast<size_t>(match_code) };
 				}
 		}
 
@@ -387,7 +373,7 @@ namespace pcre2cpp {
 		static int _enumerate_callout(typename _pcre2_data_t::callout_enumerate_block_type* const block,
 		  void* const data) noexcept {
 			auto* const callouts = static_cast<std::vector<callout_info_type>*>(data);
-			const auto add		 = [&]() -> void {
+			const auto add		 = [&]() -> int {
 				string_type callout_string;
 					if (block->callout_string != nullptr) {
 						callout_string.assign(reinterpret_cast<const _char_type*>(block->callout_string),
@@ -395,26 +381,23 @@ namespace pcre2cpp {
 					}
 				callouts->push_back(callout_info_type { block->callout_number, std::move(callout_string),
 					block->callout_string_offset, block->pattern_position, block->next_item_length });
+				return 0;
 			};
-			_MSTD_TRY { add(); }
-			_MSTD_CATCH_ALL { return PCRE2_ERROR_NOMEMORY; }
-			return 0;
+			return utils::run_callback(add, PCRE2_ERROR_CALLOUT);
 		}
 
-		/// @brief Serializes compiled codes (an empty vector for an error).
-		[[nodiscard]] static std::vector<uint8_t> _serialize(std::vector<const _code_type*>& codes,
+		/// @brief Serializes compiled codes.
+		static expected<std::vector<uint8_t>, error_type> _serialize(std::vector<const _code_type*>& codes,
 		  _general_type* const general) {
 				if (codes.empty()) { return {}; }
 			uint8_t* bytes = nullptr;
 			size_t size	   = 0;
 			const int32_t code =
 			  _pcre2_data_t::serialize_encode(codes.data(), static_cast<int32_t>(codes.size()), &bytes, &size, general);
-				if (code < 0) {
-					_report_misuse("Failed to serialize patterns", code);
-					return {};
-				}
 			const std::unique_ptr<uint8_t, _serialized_deleter> owner(bytes);
-			return { bytes, bytes + size };
+			utils::rethrow_pending_exception();
+				if (code < 0) { return _error(static_cast<error_codes>(code)); }
+			return std::vector<uint8_t>(bytes, bytes + size);
 		}
 
 	public:
@@ -422,7 +405,6 @@ namespace pcre2cpp {
 		 * @brief Compiles a pattern written in the program (try_compile: a pattern from outside of it).
 		 * @param pattern pattern
 		 * @param opts compile options
-		 * @throws basic_regex_exception when the pattern cannot be compiled (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 */
 		explicit basic_regex(const string_view_type pattern, const compile_options opts = compile_options_bits::None)
 			: basic_regex(pattern, opts, nullptr) {}
@@ -432,7 +414,6 @@ namespace pcre2cpp {
 		 * @param pattern pattern
 		 * @param opts compile options
 		 * @param context compile context
-		 * @throws basic_regex_exception when the pattern cannot be compiled (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
 		basic_regex(const string_view_type pattern, const compile_options opts, const compile_context& context)
@@ -442,44 +423,40 @@ namespace pcre2cpp {
 		/// @brief Compiles a pattern with an optional compile context.
 		basic_regex(const string_view_type pattern, const compile_options opts, const compile_context* const context)
 			: _pattern(std::make_shared<const _pattern_data_t>(pattern, opts.value(), context)) {
-#if _PCRE2CPP_HAS_EXCEPTIONS
-				if (!_pattern->is_valid()) { throw _regex_exception(_pattern->get_error_code(), _pattern->get_error_offset()); }
-#else
 			pcre2cpp_assert(_pattern->is_valid(), "Failed to compile pattern \"{}\": {}", utils::to_utf8(pattern),
-			  utils::to_utf8(string_view_type(get_error_message())));
-#endif
+			  utils::to_utf8(string_view_type(get_error().get_message())));
 		}
 
-		/// @brief Compiles a pattern with an optional compile context, std::nullopt when it cannot be compiled.
-		[[nodiscard]] static std::optional<basic_regex> _try_compile(const string_view_type pattern, const compile_options opts,
+		/// @brief Compiles a pattern with an optional compile context or returns the error.
+		static expected<basic_regex, error_type> _try_compile(const string_view_type pattern, const compile_options opts,
 		  const compile_context* const context) {
 			auto compiled = std::make_shared<const _pattern_data_t>(pattern, opts.value(), context);
-				if (!compiled->is_valid()) { return std::nullopt; }
+				if (!compiled->is_valid()) { return unexpected(compiled->get_error()); }
 			return basic_regex(std::move(compiled));
 		}
 
 	public:
 		/**
-		 * @brief Compiles a pattern which can be wrong, e.g. from a user or a file (never an assert or basic_regex_exception).
+		 * @brief Compiles a pattern which can be wrong, e.g. from a user or a file (never an assert).
 		 * It compiles once: is_pattern_valid before a constructor compiles twice.
 		 * @param pattern pattern
 		 * @param opts compile options
-		 * @return regex, std::nullopt when the pattern cannot be compiled
+		 * @return regex or the error with its offset in the pattern
 		 */
-		[[nodiscard]] static std::optional<basic_regex> try_compile(const string_view_type pattern,
+		static expected<basic_regex, error_type> try_compile(const string_view_type pattern,
 		  const compile_options opts = compile_options_bits::None) {
 			return _try_compile(pattern, opts, nullptr);
 		}
 
 		/**
-		 * @brief Compiles a pattern which can be wrong with a compile context (never an assert or basic_regex_exception).
+		 * @brief Compiles a pattern which can be wrong with a compile context (never an assert).
 		 * @param pattern pattern
 		 * @param opts compile options
 		 * @param context compile context
-		 * @return regex, std::nullopt when the pattern cannot be compiled
+		 * @return regex or the error with its offset in the pattern
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
-		[[nodiscard]] static std::optional<basic_regex> try_compile(const string_view_type pattern, const compile_options opts,
+		static expected<basic_regex, error_type> try_compile(const string_view_type pattern, const compile_options opts,
 		  const compile_context& context) {
 			return _try_compile(pattern, opts, &context);
 		}
@@ -532,17 +509,8 @@ namespace pcre2cpp {
 		/// @brief Returns true when the pattern was compiled (an invalid regex never matches).
 		[[nodiscard]] bool is_valid() const noexcept { return _pattern != nullptr && _pattern->is_valid(); }
 
-		/// @brief Returns the PCRE2 compile error code (0 for a valid regex).
-		[[nodiscard]] int get_error_code() const noexcept { return _pattern != nullptr ? _pattern->get_error_code() : 0; }
-
-		/// @brief Returns the offset of the compile error in the pattern (0 for a valid regex).
-		[[nodiscard]] size_t get_error_offset() const noexcept { return _pattern != nullptr ? _pattern->get_error_offset() : 0; }
-
-		/// @brief Returns the message of the compile error with its offset (empty for a valid regex).
-		[[nodiscard]] string_type get_error_message() const {
-				if (get_error_code() == 0) { return string_type(); }
-			return generate_error_message<Utf>(get_error_code(), get_error_offset());
-		}
+		/// @brief Returns the compile error with its offset in the pattern (error_codes::None for a valid regex).
+		[[nodiscard]] error_type get_error() const noexcept { return _pattern != nullptr ? _pattern->get_error() : error_type(); }
 
 		/**
 		 * @brief Returns the text of the pattern (empty for a deserialized pattern: PCRE2 does not keep it).
@@ -720,7 +688,10 @@ namespace pcre2cpp {
 		/// @brief Returns the callouts of the pattern in the order of the pattern (empty for an invalid regex).
 		[[nodiscard]] std::vector<callout_info_type> get_callouts() const {
 			std::vector<callout_info_type> callouts;
-				if (is_valid()) { _pcre2_data_t::callout_enumerate(_pattern->get_code(), &_enumerate_callout, &callouts); }
+				if (is_valid()) {
+					_pcre2_data_t::callout_enumerate(_pattern->get_code(), &_enumerate_callout, &callouts);
+					utils::rethrow_pending_exception();
+				}
 			return callouts;
 		}
 
@@ -740,8 +711,10 @@ namespace pcre2cpp {
 		bool jit_compile(const jit_options opts = jit_options_bits::Complete) {
 				if (!is_valid() || opts.value() == 0) { return false; }
 			// the copy uses the allocator and the character tables of the pattern
-			auto pattern = std::make_shared<_pattern_data_t>(_pcre2_data_t::code_copy(_pattern->get_code()),
-			  _pattern->get_general_context(), _pattern->get_character_tables(), _pattern->get_source());
+			_code_ptr code(_pcre2_data_t::code_copy(_pattern->get_code()));
+			utils::rethrow_pending_exception();
+			auto pattern = std::make_shared<_pattern_data_t>(std::move(code), _pattern->get_general_context(),
+			  _pattern->get_character_tables(), _pattern->get_source());
 				if (!pattern->is_valid() || pattern->jit_compile(opts.value()) != 0) { return false; }
 			_pattern = std::move(pattern);
 			return true;
@@ -794,7 +767,7 @@ namespace pcre2cpp {
 				if (!is_valid()) { return false; }
 			const _scratch_type scratch(*_pattern, 1);
 			const int match_code = _match(text.text, offset, opts.value() | text.options, scratch.get());
-			_rethrow_callout_exception();
+			_rethrow_exception();
 			return match_code >= 0;
 		}
 
@@ -803,7 +776,7 @@ namespace pcre2cpp {
 		 * @details The offsets of the match are copied to the result (a few numbers, see basic_match_result); a result
 		 * which is used again (a match in a loop) does not allocate.
 		 * @param text searched text (it has to outlive the result)
-		 * @param result result: the match or the error code (match_error_codes::NoMatch when there is no match)
+		 * @param result result: the match or the error code (error_codes::NoMatch when there is no match)
 		 * @param offset offset where the search starts
 		 * @param opts match options
 		 * @return true when a match was found
@@ -811,11 +784,11 @@ namespace pcre2cpp {
 		bool match(const _kept_subject_type text, match_result_type& result, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (!is_valid()) {
-					result = match_result_type(match_error_codes::Null);
+					result = match_result_type(error_codes::Null);
 					return false;
 				}
 			const int match_code = _match_once(text, result, offset, opts.value());
-				if (match_code < 0) { result = match_result_type(static_cast<match_error_codes>(match_code)); }
+				if (match_code < 0) { result = match_result_type(static_cast<error_codes>(match_code)); }
 			return match_code >= 0;
 		}
 
@@ -842,7 +815,7 @@ namespace pcre2cpp {
 		bool match_at(const _kept_subject_type text, match_result_type& result, const size_t offset = 0,
 		  const match_options opts = match_options_bits::None) const {
 				if (match(text, result, offset, opts | match_options_bits::Anchored)) { return true; }
-				if (result.get_error_code() == match_error_codes::NoMatch) {
+				if (result.get_error_code() == error_codes::NoMatch) {
 					result = match_result_type(_take_offsets(result, text.text, offset), match_result_type::_no_index);
 				}
 			return false;
@@ -970,7 +943,7 @@ namespace pcre2cpp {
 		 * @brief Searches for a match with the DFA algorithm: finds every match at the first offset where the pattern
 		 * matches (the longest first) and stores the result.
 		 * @details The DFA algorithm does not set groups and does not support back references, \\C and \\K
-		 * (match_error_codes::DfaUItem). The workspace and the match data are kept by the result (a result used again
+		 * (error_codes::DfaUItem). The workspace and the match data are kept by the result (a result used again
 		 * does not allocate) and grow as needed, except for dfa_match_options_bits::Restart which continues the previous
 		 * partial DFA match stored in the result.
 		 * @param text searched text
@@ -982,7 +955,7 @@ namespace pcre2cpp {
 		bool dfa_match(const _kept_subject_type text, dfa_match_result_type& result, const size_t offset = 0,
 		  const dfa_match_options opts = dfa_match_options_bits::None) const {
 				if (!is_valid()) {
-					result = dfa_match_result_type(match_error_codes::Null);
+					result = dfa_match_result_type(error_codes::Null);
 					return false;
 				}
 
@@ -1005,10 +978,10 @@ namespace pcre2cpp {
 						}
 					break;
 				}
-			_rethrow_callout_exception();
+			_rethrow_exception();
 
 				if (match_code < 0) {
-					result		  = dfa_match_result_type(static_cast<match_error_codes>(match_code));
+					result		  = dfa_match_result_type(static_cast<error_codes>(match_code));
 					result._state = std::move(state);
 					return false;
 				}
@@ -1046,7 +1019,7 @@ namespace pcre2cpp {
 			std::vector<int>& workspace = scratch.get_workspace();
 				if (workspace.empty()) { workspace.resize(_dfa_state_type::initial_workspace_size); }
 			const int match_code = _dfa_match(text, offset, opts.value(), scratch.get(), workspace);
-			_rethrow_callout_exception();
+			_rethrow_exception();
 			return match_code >= 0;
 		}
 
@@ -1059,21 +1032,21 @@ namespace pcre2cpp {
 		 * @details The replacement can insert groups: $n, ${n}, $name, ${name}, $$, $& and more with
 		 * substitute_options_bits::Extended (see pcre2_substitute). Without a match the result is the unchanged text.
 		 * The match data of the thread is used (see match). substitute_options_bits::Matched needs a match: use the
-		 * overload with a match result (without it Matched is a wrong use, the result has match_error_codes::Null).
+		 * overload with a match result (without it Matched is a wrong use, the result has error_codes::Null).
 		 * @param text text
 		 * @param replacement replacement
 		 * @param offset offset where the search starts
 		 * @param sopts substitute options
 		 * @param mopts match options
-		 * @return the new text and the number of replacements, or the error code
+		 * @return the new text and the number of replacements or the error (the offset of a syntax error in the replacement)
 		 */
 		[[nodiscard]] substitute_result_type substitute(const _subject_type text, const string_view_type replacement,
 		  const size_t offset = 0, const substitute_options sopts = substitute_options_bits::None,
 		  const match_options mopts = match_options_bits::None) const {
-				if (!is_valid()) { return substitute_result_type(match_error_codes::Null); }
+				if (!is_valid()) { return _error(error_codes::Null); }
 				if ((sopts.value() & PCRE2_SUBSTITUTE_MATCHED) != 0) {
-					_report_misuse("substitute_options_bits::Matched needs a match: use substitute(match, replacement)", 0);
-					return substitute_result_type(match_error_codes::Null);
+					pcre2cpp_assert(false, "substitute_options_bits::Matched needs a match: use substitute(match, replacement)");
+					return _error(error_codes::Null);
 				}
 			return _substitute(text.text, replacement, offset, sopts.value() | mopts.value() | text.options,
 			  [](_match_data_type* /*match_data*/, size_t& /*offset*/, uint32_t& /*options*/) -> bool { return true; });
@@ -1086,22 +1059,20 @@ namespace pcre2cpp {
 		 * @details PCRE2 needs the match in its match data (which a global substitution overwrites), so the match is
 		 * searched again with the same offset and options into the match data of the thread (one search, every result
 		 * keeps them). The match has to be of the same pattern (see operator==), otherwise the result has
-		 * match_error_codes::DiffSubsPattern.
+		 * error_codes::DiffSubsPattern.
 		 * @param match result of a match (its text has to exist)
 		 * @param replacement replacement
 		 * @param sopts substitute options (substitute_options_bits::Matched is added)
-		 * @return the new text and the number of replacements, or the error code (of the match when it has no value)
+		 * @return the new text and the number of replacements or the error (of the match when it has no value)
 		 */
 		[[nodiscard]] substitute_result_type substitute(const match_result_type& match, const string_view_type replacement,
 		  const substitute_options sopts = substitute_options_bits::None) const {
-				if (!is_valid()) { return substitute_result_type(match_error_codes::Null); }
-				if (!match.has_value()) {
-					return substitute_result_type(match.has_error() ? match.get_error_code() : match_error_codes::NoMatch);
-				}
+				if (!is_valid()) { return _error(error_codes::Null); }
+				if (!match.has_value()) { return _error(match.has_error() ? match.get_error_code() : error_codes::NoMatch); }
 			const _offsets_type& block = *match._offsets;
 				if (block.pattern != _pattern &&
 					!(block.pattern->get_source().has_value() && block.pattern->get_source() == _pattern->get_source())) {
-					return substitute_result_type(match_error_codes::DiffSubsPattern);
+					return _error(error_codes::DiffSubsPattern);
 				}
 			// the match is searched again before every call of PCRE2 (a global substitution overwrites it)
 			return _substitute(block.text, replacement, 0, sopts.value() | PCRE2_SUBSTITUTE_MATCHED,
@@ -1122,35 +1093,30 @@ namespace pcre2cpp {
 		 * @brief Serializes the compiled pattern (to save it and load it with deserialize without compiling).
 		 * @details The data can be loaded only by the same version and configuration of PCRE2 (code unit width,
 		 * endianness), JIT code is not serialized.
-		 * @return serialized pattern (empty and assert for an invalid regex)
-		 * @throws basic_regex_exception for an invalid regex (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+		 * @return serialized pattern or the error (assert and error_codes::Null for an invalid regex)
 		 */
-		[[nodiscard]] std::vector<uint8_t> serialize() const {
-				if (!is_valid()) {
-					_report_misuse("Cannot serialize an invalid regex", 0);
-					return {};
-				}
+		expected<std::vector<uint8_t>, error_type> serialize() const {
+			pcre2cpp_assert(is_valid(), "Cannot serialize an invalid regex");
+				if (!is_valid()) { return _error(error_codes::Null); }
 			std::vector<const _code_type*> codes { _pattern->get_code() };
 			return _serialize(codes, _general(_pattern.get()));
 		}
 
 		/**
 		 * @brief Serializes compiled patterns together (they share one copy of the character tables, so they have to use
-		 * the same tables, otherwise match_error_codes::MixedTables is reported).
+		 * the same tables, otherwise the error is error_codes::MixedTables).
 		 * @param regexes regexes to serialize
 		 * @param context allocator of the temporary memory of the serialization
-		 * @return serialized patterns (empty for an empty vector, empty and assert when a regex is invalid)
-		 * @throws basic_regex_exception when a regex is invalid (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+		 * @return serialized patterns (empty for an empty vector) or the error (assert and error_codes::Null when a regex is
+		 * invalid)
 		 */
-		[[nodiscard]] static std::vector<uint8_t> serialize(const std::vector<basic_regex>& regexes,
+		static expected<std::vector<uint8_t>, error_type> serialize(const std::vector<basic_regex>& regexes,
 		  const general_context& context = general_context()) {
 			std::vector<const _code_type*> codes;
 			codes.reserve(regexes.size());
 				for (const basic_regex& expression : regexes) {
-						if (!expression.is_valid()) {
-							_report_misuse("Cannot serialize an invalid regex", 0);
-							return {};
-						}
+					pcre2cpp_assert(expression.is_valid(), "Cannot serialize an invalid regex");
+						if (!expression.is_valid()) { return _error(error_codes::Null); }
 					codes.push_back(expression._pattern->get_code());
 				}
 			return _serialize(codes, context.template get_native<Utf>());
@@ -1159,12 +1125,13 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the number of patterns of serialized data.
 		 * @param bytes serialized patterns
-		 * @return number of patterns or a negative PCRE2 error code (match_error_codes::BadSerializedData, BadMagic,
-		 * BadMode)
+		 * @return number of patterns or the error (error_codes::BadSerializedData, BadMagic, BadMode)
 		 */
-		[[nodiscard]] static int32_t get_serialized_patterns_count(const bytes_view_type& bytes) noexcept {
-				if (bytes.size() < _serialized_header_size) { return PCRE2_ERROR_BADSERIALIZEDDATA; }
-			return _pcre2_data_t::serialize_get_number_of_codes(bytes.data());
+		static expected<size_t, error_type> get_serialized_patterns_count(const bytes_view_type& bytes) noexcept {
+				if (bytes.size() < _serialized_header_size) { return _error(error_codes::BadSerializedData); }
+			const int32_t count = _pcre2_data_t::serialize_get_number_of_codes(bytes.data());
+				if (count <= 0) { return _error(count == 0 ? error_codes::BadSerializedData : static_cast<error_codes>(count)); }
+			return static_cast<size_t>(count);
 		}
 
 		/**
@@ -1172,36 +1139,26 @@ namespace pcre2cpp {
 		 * @details PCRE2 checks the header of the data, not the whole data, so only trusted data can be loaded.
 		 * @param bytes serialized patterns
 		 * @param context allocator of the patterns (and of the memory of the regexes)
-		 * @return regexes in the order of serialization (empty for invalid data, get_serialized_patterns_count has the reason)
-		 * @throws basic_regex_exception for invalid data (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+		 * @return regexes in the order of serialization or the error
 		 */
-		[[nodiscard]] static std::vector<basic_regex> deserialize(const bytes_view_type& bytes,
+		static expected<std::vector<basic_regex>, error_type> deserialize(const bytes_view_type& bytes,
 		  const general_context& context = general_context()) {
-			const int32_t count = get_serialized_patterns_count(bytes);
-			std::vector<_code_type*> codes(static_cast<size_t>(std::max(count, 0)), nullptr);
-			const int32_t decoded = codes.empty() ? std::min(count, PCRE2_ERROR_BADSERIALIZEDDATA) :
-													_pcre2_data_t::serialize_decode(codes.data(), count, bytes.data(),
-													  context.template get_native<Utf>());
-				if (decoded < 0) {
-#if _PCRE2CPP_HAS_EXCEPTIONS
-					throw _regex_exception(decoded);
-#else
-					return {};
-#endif
-				}
-
-			// owned before anything can throw
-			std::vector<std::unique_ptr<_code_type, _code_deleter>> owned;
-			owned.reserve(codes.size());
-				for (_code_type* const code : codes) { owned.emplace_back(code); }
+			const auto count = get_serialized_patterns_count(bytes);
+				if (!count) { return unexpected(count.error()); }
+			std::vector<_code_type*> codes(*count, nullptr);
+			std::vector<_code_ptr> owned(*count);
+			const int32_t decoded = _pcre2_data_t::serialize_decode(codes.data(), static_cast<int32_t>(*count), bytes.data(),
+			  context.template get_native<Utf>());
+				for (size_t i = 0; i != codes.size() && decoded > 0; ++i) { owned[i].reset(codes[i]); }
+			utils::rethrow_pending_exception();
+				if (decoded < 0) { return _error(static_cast<error_codes>(decoded)); }
 
 			std::vector<basic_regex> regexes;
 			regexes.reserve(owned.size());
-				for (auto& code : owned) {
+				for (_code_ptr& code : owned) {
 					// the decoded patterns own their character tables
-					auto pattern = std::make_shared<const _pattern_data_t>(code.get(), context, character_tables());
-					static_cast<void>(code.release());
-					regexes.push_back(basic_regex(std::move(pattern)));
+					regexes.push_back(basic_regex(std::make_shared<const _pattern_data_t>(std::move(code), context,
+					  character_tables())));
 				}
 			return regexes;
 		}

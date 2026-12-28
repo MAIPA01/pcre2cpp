@@ -12,15 +12,19 @@
 int main() {
 	// the bytes can be saved to a file and loaded by the same version and configuration of PCRE2
 	const std::vector<uint8_t> bytes =
-	  pcre2cpp::regex::serialize({ pcre2cpp::regex("(?<number>\\d+)"), pcre2cpp::regex("(?<word>[a-z]+)") });
-	std::cout << "patterns: " << pcre2cpp::regex::get_serialized_patterns_count(bytes) << '\n';
+	  pcre2cpp::regex::serialize({ pcre2cpp::regex("(?<number>\\d+)"), pcre2cpp::regex("(?<word>[a-z]+)") }).value();
 
-	const std::vector<pcre2cpp::regex> regexes = pcre2cpp::regex::deserialize(bytes);
+	const auto regexes = pcre2cpp::regex::deserialize(bytes);
+		if (!regexes) {
+			std::cout << "wrong data: " << regexes.error().get_message() << '\n';
+			return 1;
+		}
+	std::cout << "patterns: " << regexes->size() << '\n';
 	pcre2cpp::match_result result;
-		if (regexes[0].match("the answer is 42", result)) {
+		if ((*regexes)[0].match("the answer is 42", result)) {
 			std::cout << "number: " << result.get_sub_result_value("number") << '\n';
 		}
-		if (regexes[1].match("the answer is 42", result, 4)) {
+		if ((*regexes)[1].match("the answer is 42", result, 4)) {
 			std::cout << "word: " << result.get_sub_result_value("word") << '\n';
 		}
 	return 0;

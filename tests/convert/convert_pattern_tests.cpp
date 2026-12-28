@@ -10,7 +10,6 @@ namespace pcre2cpp::test {
 	protected:
 		static constexpr utf_type utf = T::value;
 		using regex_type			  = basic_regex<utf>;
-		using result_type			  = basic_convert_result<utf>;
 		using string_type			  = string_t<utf>;
 
 		[[nodiscard]] static string_type s(const std::string_view ascii) { return str<utf>(ascii); }
@@ -18,9 +17,7 @@ namespace pcre2cpp::test {
 		/// @brief Converts the pattern and compiles it.
 		[[nodiscard]] static regex_type compile(const std::string_view pattern, const convert_options opts,
 		  const convert_context& context = convert_context()) {
-			const result_type result = convert_pattern<utf>(s(pattern), opts, context);
-			EXPECT_FALSE(result.has_error()) << utf8(result.get_error_message());
-			return regex_type(result.get_pattern());
+			return regex_type(convert_pattern<utf>(s(pattern), opts, context).value());
 		}
 	};
 
@@ -78,14 +75,13 @@ namespace pcre2cpp::test {
 
 		context.set_glob_escape('!');
 		const auto result = convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::Glob, context);
-		EXPECT_TRUE(result.has_error());
-		EXPECT_FALSE(result.has_result());
-		EXPECT_EQ(result.get_error_code(), PCRE2_ERROR_BADDATA);
+		ASSERT_FALSE(result.has_value());
+		EXPECT_EQ(result.error().code, error_codes::BadData);
 
 		convert_context separator;
 		separator.set_glob_separator('x');
-		EXPECT_EQ(convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::Glob, separator).get_error_code(),
-		  PCRE2_ERROR_BADDATA);
+		EXPECT_EQ(convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::Glob, separator).error().code,
+		  error_codes::BadData);
 	}
 
 	TYPED_TEST(convert_pattern_tests, posix) {
@@ -101,18 +97,11 @@ namespace pcre2cpp::test {
 
 	TYPED_TEST(convert_pattern_tests, errors) {
 		const auto result = convert_pattern<TestFixture::utf>(TestFixture::s("[a"), convert_options_bits::Glob);
-		EXPECT_TRUE(result.has_error());
-		EXPECT_NE(result.get_error_offset(), TestFixture::result_type::bad_offset);
-		EXPECT_FALSE(result.get_error_message().empty());
-		EXPECT_TRUE(result.get_pattern().empty());
+		ASSERT_FALSE(result.has_value());
+		EXPECT_EQ(result.error().code, error_codes::MissingSquareBracket);
+		EXPECT_EQ(result.error().offset, 2u);
 
-		const auto no_type = convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::None);
-		EXPECT_TRUE(no_type.has_error());
-
-		const typename TestFixture::result_type empty;
-		EXPECT_FALSE(empty.has_error());
-		EXPECT_EQ(empty.get_error_offset(), TestFixture::result_type::bad_offset);
-		EXPECT_TRUE(empty.get_error_message().empty());
+		EXPECT_FALSE(convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::None).has_value());
 	}
 
 	TYPED_TEST(convert_pattern_tests, allocator_and_empty_pattern) {
@@ -122,15 +111,7 @@ namespace pcre2cpp::test {
 		context.set_general_context(general_context(pcre2cpp::allocator(counting)));
 		const auto result = convert_pattern<TestFixture::utf>(typename TestFixture::regex_type::string_view_type(),
 		  convert_options_bits::Glob, context);
-		EXPECT_FALSE(result.has_error()) << utf8(result.get_error_message());
+		EXPECT_TRUE(result.has_value());
 		EXPECT_GT(counters.allocations, native_contexts) << "the conversion uses the allocator";
 	}
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-	TYPED_TEST(convert_pattern_tests, throw_error) {
-		const auto result = convert_pattern<TestFixture::utf>(TestFixture::s("[a"), convert_options_bits::Glob);
-		EXPECT_THROW(result.throw_error(), basic_regex_exception<TestFixture::utf>);
-		EXPECT_NO_THROW(convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::Glob).throw_error());
-	}
-#endif
 } // namespace pcre2cpp::test

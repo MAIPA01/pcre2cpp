@@ -47,13 +47,13 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(opts.contains(match_options_bits::NotEOL));
 	}
 
-	TEST(match_error_codes, have_values_of_pcre2) {
-		EXPECT_EQ(static_cast<int>(match_error_codes::None), 1);
-		EXPECT_EQ(static_cast<int>(match_error_codes::NoMatch), PCRE2_ERROR_NOMATCH);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Partial), PCRE2_ERROR_PARTIAL);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadOffset), PCRE2_ERROR_BADOFFSET);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Null), PCRE2_ERROR_NULL);
-		EXPECT_EQ(static_cast<int>(match_error_codes::RecurseLoop), PCRE2_ERROR_RECURSELOOP);
+	TEST(error_codes, have_values_of_pcre2) {
+		EXPECT_EQ(static_cast<int>(error_codes::None), 0);
+		EXPECT_EQ(static_cast<int>(error_codes::NoMatch), PCRE2_ERROR_NOMATCH);
+		EXPECT_EQ(static_cast<int>(error_codes::Partial), PCRE2_ERROR_PARTIAL);
+		EXPECT_EQ(static_cast<int>(error_codes::BadOffset), PCRE2_ERROR_BADOFFSET);
+		EXPECT_EQ(static_cast<int>(error_codes::Null), PCRE2_ERROR_NULL);
+		EXPECT_EQ(static_cast<int>(error_codes::RecurseLoop), PCRE2_ERROR_RECURSELOOP);
 	}
 
 	// every option of PCRE2 has a value (PCRE2_SUBSTITUTE_OVERFLOW_LENGTH is always used by pcre2cpp, the obsolete
@@ -212,62 +212,62 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(static_cast<uint32_t>(callout_flags_bits::None), 0u);
 	}
 
-	TEST(match_error_codes, every_runtime_error_of_pcre2) {
-		EXPECT_EQ(static_cast<int>(match_error_codes::NoMatch), PCRE2_ERROR_NOMATCH);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Partial), PCRE2_ERROR_PARTIAL);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadData), PCRE2_ERROR_BADDATA);
-		EXPECT_EQ(static_cast<int>(match_error_codes::MixedTables), PCRE2_ERROR_MIXEDTABLES);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadMagic), PCRE2_ERROR_BADMAGIC);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadMode), PCRE2_ERROR_BADMODE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadOffset), PCRE2_ERROR_BADOFFSET);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadOption), PCRE2_ERROR_BADOPTION);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadReplacement), PCRE2_ERROR_BADREPLACEMENT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadUTFOffset), PCRE2_ERROR_BADUTFOFFSET);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Callout), PCRE2_ERROR_CALLOUT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaBadRestart), PCRE2_ERROR_DFA_BADRESTART);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaRecurse), PCRE2_ERROR_DFA_RECURSE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaUCond), PCRE2_ERROR_DFA_UCOND);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaUFunc), PCRE2_ERROR_DFA_UFUNC);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaUItem), PCRE2_ERROR_DFA_UITEM);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaWorkspaceSize), PCRE2_ERROR_DFA_WSSIZE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Internal), PCRE2_ERROR_INTERNAL);
-		EXPECT_EQ(static_cast<int>(match_error_codes::JITBadOption), PCRE2_ERROR_JIT_BADOPTION);
-		EXPECT_EQ(static_cast<int>(match_error_codes::JITStackLimit), PCRE2_ERROR_JIT_STACKLIMIT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::MatchLimit), PCRE2_ERROR_MATCHLIMIT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::NoMemory), PCRE2_ERROR_NOMEMORY);
-		EXPECT_EQ(static_cast<int>(match_error_codes::NoSubstring), PCRE2_ERROR_NOSUBSTRING);
-		EXPECT_EQ(static_cast<int>(match_error_codes::NoUniqueSubstring), PCRE2_ERROR_NOUNIQUESUBSTRING);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Null), PCRE2_ERROR_NULL);
-		EXPECT_EQ(static_cast<int>(match_error_codes::RecurseLoop), PCRE2_ERROR_RECURSELOOP);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DepthLimit), PCRE2_ERROR_DEPTHLIMIT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Unavailable), PCRE2_ERROR_UNAVAILABLE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::Unset), PCRE2_ERROR_UNSET);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadOffsetLimit), PCRE2_ERROR_BADOFFSETLIMIT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadRepEscape), PCRE2_ERROR_BADREPESCAPE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::RepMissingBrace), PCRE2_ERROR_REPMISSINGBRACE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadSubstitution), PCRE2_ERROR_BADSUBSTITUTION);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadSubsPattern), PCRE2_ERROR_BADSUBSPATTERN);
-		EXPECT_EQ(static_cast<int>(match_error_codes::TooManyReplace), PCRE2_ERROR_TOOMANYREPLACE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadSerializedData), PCRE2_ERROR_BADSERIALIZEDDATA);
-		EXPECT_EQ(static_cast<int>(match_error_codes::HeapLimit), PCRE2_ERROR_HEAPLIMIT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DfaUInvalidUTF), PCRE2_ERROR_DFA_UINVALID_UTF);
-		EXPECT_EQ(static_cast<int>(match_error_codes::InvalidOffset), PCRE2_ERROR_INVALIDOFFSET);
-		EXPECT_EQ(static_cast<int>(match_error_codes::JITUnsupported), PCRE2_ERROR_JIT_UNSUPPORTED);
-		EXPECT_EQ(static_cast<int>(match_error_codes::ReplaceCase), PCRE2_ERROR_REPLACECASE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::TooLargeReplace), PCRE2_ERROR_TOOLARGEREPLACE);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DiffSubsPattern), PCRE2_ERROR_DIFFSUBSPATTERN);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DiffSubsSubject), PCRE2_ERROR_DIFFSUBSSUBJECT);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DiffSubsOffset), PCRE2_ERROR_DIFFSUBSOFFSET);
-		EXPECT_EQ(static_cast<int>(match_error_codes::DiffSubsOptions), PCRE2_ERROR_DIFFSUBSOPTIONS);
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadBackslashK), PCRE2_ERROR_BAD_BACKSLASH_K);
+	TEST(error_codes, every_runtime_error_of_pcre2) {
+		EXPECT_EQ(static_cast<int>(error_codes::NoMatch), PCRE2_ERROR_NOMATCH);
+		EXPECT_EQ(static_cast<int>(error_codes::Partial), PCRE2_ERROR_PARTIAL);
+		EXPECT_EQ(static_cast<int>(error_codes::BadData), PCRE2_ERROR_BADDATA);
+		EXPECT_EQ(static_cast<int>(error_codes::MixedTables), PCRE2_ERROR_MIXEDTABLES);
+		EXPECT_EQ(static_cast<int>(error_codes::BadMagic), PCRE2_ERROR_BADMAGIC);
+		EXPECT_EQ(static_cast<int>(error_codes::BadMode), PCRE2_ERROR_BADMODE);
+		EXPECT_EQ(static_cast<int>(error_codes::BadOffset), PCRE2_ERROR_BADOFFSET);
+		EXPECT_EQ(static_cast<int>(error_codes::BadOption), PCRE2_ERROR_BADOPTION);
+		EXPECT_EQ(static_cast<int>(error_codes::BadReplacement), PCRE2_ERROR_BADREPLACEMENT);
+		EXPECT_EQ(static_cast<int>(error_codes::BadUTFOffset), PCRE2_ERROR_BADUTFOFFSET);
+		EXPECT_EQ(static_cast<int>(error_codes::Callout), PCRE2_ERROR_CALLOUT);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaBadRestart), PCRE2_ERROR_DFA_BADRESTART);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaRecurse), PCRE2_ERROR_DFA_RECURSE);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaUCond), PCRE2_ERROR_DFA_UCOND);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaUFunc), PCRE2_ERROR_DFA_UFUNC);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaUItem), PCRE2_ERROR_DFA_UITEM);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaWorkspaceSize), PCRE2_ERROR_DFA_WSSIZE);
+		EXPECT_EQ(static_cast<int>(error_codes::Internal), PCRE2_ERROR_INTERNAL);
+		EXPECT_EQ(static_cast<int>(error_codes::JITBadOption), PCRE2_ERROR_JIT_BADOPTION);
+		EXPECT_EQ(static_cast<int>(error_codes::JITStackLimit), PCRE2_ERROR_JIT_STACKLIMIT);
+		EXPECT_EQ(static_cast<int>(error_codes::MatchLimit), PCRE2_ERROR_MATCHLIMIT);
+		EXPECT_EQ(static_cast<int>(error_codes::NoMemory), PCRE2_ERROR_NOMEMORY);
+		EXPECT_EQ(static_cast<int>(error_codes::NoSubstring), PCRE2_ERROR_NOSUBSTRING);
+		EXPECT_EQ(static_cast<int>(error_codes::NoUniqueSubstring), PCRE2_ERROR_NOUNIQUESUBSTRING);
+		EXPECT_EQ(static_cast<int>(error_codes::Null), PCRE2_ERROR_NULL);
+		EXPECT_EQ(static_cast<int>(error_codes::RecurseLoop), PCRE2_ERROR_RECURSELOOP);
+		EXPECT_EQ(static_cast<int>(error_codes::DepthLimit), PCRE2_ERROR_DEPTHLIMIT);
+		EXPECT_EQ(static_cast<int>(error_codes::Unavailable), PCRE2_ERROR_UNAVAILABLE);
+		EXPECT_EQ(static_cast<int>(error_codes::Unset), PCRE2_ERROR_UNSET);
+		EXPECT_EQ(static_cast<int>(error_codes::BadOffsetLimit), PCRE2_ERROR_BADOFFSETLIMIT);
+		EXPECT_EQ(static_cast<int>(error_codes::BadRepEscape), PCRE2_ERROR_BADREPESCAPE);
+		EXPECT_EQ(static_cast<int>(error_codes::RepMissingBrace), PCRE2_ERROR_REPMISSINGBRACE);
+		EXPECT_EQ(static_cast<int>(error_codes::BadSubstitution), PCRE2_ERROR_BADSUBSTITUTION);
+		EXPECT_EQ(static_cast<int>(error_codes::BadSubsPattern), PCRE2_ERROR_BADSUBSPATTERN);
+		EXPECT_EQ(static_cast<int>(error_codes::TooManyReplace), PCRE2_ERROR_TOOMANYREPLACE);
+		EXPECT_EQ(static_cast<int>(error_codes::BadSerializedData), PCRE2_ERROR_BADSERIALIZEDDATA);
+		EXPECT_EQ(static_cast<int>(error_codes::HeapLimit), PCRE2_ERROR_HEAPLIMIT);
+		EXPECT_EQ(static_cast<int>(error_codes::DfaUInvalidUTF), PCRE2_ERROR_DFA_UINVALID_UTF);
+		EXPECT_EQ(static_cast<int>(error_codes::InvalidOffset), PCRE2_ERROR_INVALIDOFFSET);
+		EXPECT_EQ(static_cast<int>(error_codes::JITUnsupported), PCRE2_ERROR_JIT_UNSUPPORTED);
+		EXPECT_EQ(static_cast<int>(error_codes::ReplaceCase), PCRE2_ERROR_REPLACECASE);
+		EXPECT_EQ(static_cast<int>(error_codes::TooLargeReplace), PCRE2_ERROR_TOOLARGEREPLACE);
+		EXPECT_EQ(static_cast<int>(error_codes::DiffSubsPattern), PCRE2_ERROR_DIFFSUBSPATTERN);
+		EXPECT_EQ(static_cast<int>(error_codes::DiffSubsSubject), PCRE2_ERROR_DIFFSUBSSUBJECT);
+		EXPECT_EQ(static_cast<int>(error_codes::DiffSubsOffset), PCRE2_ERROR_DIFFSUBSOFFSET);
+		EXPECT_EQ(static_cast<int>(error_codes::DiffSubsOptions), PCRE2_ERROR_DIFFSUBSOPTIONS);
+		EXPECT_EQ(static_cast<int>(error_codes::BadBackslashK), PCRE2_ERROR_BAD_BACKSLASH_K);
 #ifdef PCRE2_ERROR_PARTIALSUBS
-		EXPECT_EQ(static_cast<int>(match_error_codes::PartialSubs), PCRE2_ERROR_PARTIALSUBS);
+		EXPECT_EQ(static_cast<int>(error_codes::PartialSubs), PCRE2_ERROR_PARTIALSUBS);
 #endif
 #ifdef PCRE2_ERROR_BADOFFSETLIMITVALUE
-		EXPECT_EQ(static_cast<int>(match_error_codes::BadOffsetLimitValue), PCRE2_ERROR_BADOFFSETLIMITVALUE);
+		EXPECT_EQ(static_cast<int>(error_codes::BadOffsetLimitValue), PCRE2_ERROR_BADOFFSETLIMITVALUE);
 #endif
 #ifdef PCRE2_ERROR_FRESHMATCHDATA
-		EXPECT_EQ(static_cast<int>(match_error_codes::FreshMatchData), PCRE2_ERROR_FRESHMATCHDATA);
+		EXPECT_EQ(static_cast<int>(error_codes::FreshMatchData), PCRE2_ERROR_FRESHMATCHDATA);
 #endif
 	}
 } // namespace pcre2cpp::test

@@ -53,7 +53,7 @@ int main() {
 		if (pair.match(text, last, 3) && last == "bb=22") {
 			std::cout << fmt::format("formatted: [{:key:>4}|{:2}]", last, last) << '\n';
 			// a match found before replaced (like PCRE2_SUBSTITUTE_MATCHED)
-			std::cout << "substituted: " << pair.substitute(last, "$1=<$2>").get_result_value() << '\n';
+			std::cout << "substituted: " << pair.substitute(last, "$1=<$2>")->value << '\n';
 		}
 	return 0;
 }

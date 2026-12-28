@@ -93,7 +93,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(dfa_match_tests, no_match_and_errors) {
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(TestFixture::make("z").dfa_match(text<TestFixture::utf>("abc"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
+		EXPECT_EQ(result.get_error_code(), error_codes::NoMatch);
 		EXPECT_FALSE(result.has_value());
 		EXPECT_FALSE(result.has_result());
 		EXPECT_EQ(result.get_matches_count(), 0u);
@@ -106,7 +106,7 @@ namespace pcre2cpp::test {
 
 		// back references are not supported by the DFA algorithm
 		EXPECT_FALSE(TestFixture::make("(a)\\1").dfa_match(text<TestFixture::utf>("aa"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::DfaUItem);
+		EXPECT_EQ(result.get_error_code(), error_codes::DfaUItem);
 		EXPECT_FALSE(TestFixture::make("a").dfa_match(text<TestFixture::utf>("a"), 5));
 	}
 
@@ -114,7 +114,7 @@ namespace pcre2cpp::test {
 		const auto expression = TestFixture::make("abc");
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.dfa_match(text<TestFixture::utf>("xab"), result, 0, dfa_match_options_bits::PartialHard));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
+		EXPECT_EQ(result.get_error_code(), error_codes::Partial);
 		ASSERT_TRUE(expression.dfa_match(
 		  text<TestFixture::utf>("c"), result, 0, dfa_match_options_bits::PartialHard | dfa_match_options_bits::Restart
 		)) << utf8(result.get_error_message());
@@ -124,13 +124,13 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression.dfa_match(text<TestFixture::utf>("xab"), result, 0, dfa_match_options_bits::PartialHard));
 		EXPECT_FALSE(TestFixture::make("abd").dfa_match(text<TestFixture::utf>("c"), result, 0,
 		  dfa_match_options_bits::PartialHard | dfa_match_options_bits::Restart));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::DfaBadRestart);
+		EXPECT_EQ(result.get_error_code(), error_codes::DfaBadRestart);
 	}
 
 	TYPED_TEST(dfa_match_tests, restart_without_partial_match) {
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(TestFixture::make("abc").dfa_match(text<TestFixture::utf>("c"), result, 0, dfa_match_options_bits::Restart));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::DfaBadRestart);
+		EXPECT_EQ(result.get_error_code(), error_codes::DfaBadRestart);
 		EXPECT_FALSE(TestFixture::make("abc").dfa_match(text<TestFixture::utf>("c"), 0, dfa_match_options_bits::Restart));
 	}
 
@@ -148,18 +148,8 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(result.has_error());
 		EXPECT_TRUE(result.has_result());
 		EXPECT_FALSE(result.has_value());
-		EXPECT_EQ(result.get_error_code(), match_error_codes::None);
-		const typename TestFixture::result_type error(match_error_codes::Null);
+		EXPECT_EQ(result.get_error_code(), error_codes::None);
+		const typename TestFixture::result_type error(error_codes::Null);
 		EXPECT_TRUE(error.has_error());
 	}
-
-#if _PCRE2CPP_HAS_EXCEPTIONS
-	TYPED_TEST(dfa_match_tests, throw_error) {
-		typename TestFixture::result_type result;
-		EXPECT_FALSE(TestFixture::make("z").dfa_match(text<TestFixture::utf>("a"), result));
-		EXPECT_THROW(result.throw_error(), basic_match_result_exception<TestFixture::utf>);
-		ASSERT_TRUE(TestFixture::make("a").dfa_match(text<TestFixture::utf>("a"), result));
-		EXPECT_NO_THROW(result.throw_error());
-	}
-#endif
 } // namespace pcre2cpp::test

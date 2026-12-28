@@ -85,17 +85,14 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(to_struct<entry>(result).has_value()) << "the whole text has to be a number";
 	}
 
-#if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(to_struct_tests, a_member_without_a_group_is_a_wrong_use) {
 		const auto text = TestFixture::s("a");
 		typename TestFixture::result_type result;
 		ASSERT_TRUE(typename TestFixture::regex_type(TestFixture::s("a")).match(text, result));
 		std::optional<unknown> read;
-		PCRE2CPP_EXPECT_MISUSE(read = to_struct<unknown>(result), std::exception,
-		  "Subexpression with provided name 'missing' not found");
+		PCRE2CPP_EXPECT_MISUSE(read = to_struct<unknown>(result), "Subexpression with provided name 'missing' not found");
 		ASSERT_TRUE(read.has_value());
 		EXPECT_EQ(read->missing, 3);
 	}
-#endif
 } // namespace pcre2cpp::test
 #endif

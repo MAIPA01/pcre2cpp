@@ -27,7 +27,7 @@ int main() {
 		}
 	std::cout << "words: " << words << '\n';
 
-	const pcre2cpp::utf_check_result result = pcre2cpp::utf_safe_string_view::check("ab\xC3");
-		if (!result.is_valid()) { std::cout << "invalid at offset " << result.error_offset << '\n'; }
+	const auto wrong = pcre2cpp::utf_safe_string_view::try_create("ab\xC3");
+		if (!wrong) { std::cout << "invalid at offset " << wrong.error().offset << '\n'; }
 	return 0;
 }

@@ -22,16 +22,14 @@
 #include <pcre2cpp/match/match_context.hpp>
 #include <pcre2cpp/substitute/substitute_options.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
-
-#include <mstd/config.hpp>
 
 #include <pcre2.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -47,7 +45,7 @@ namespace pcre2cpp::utils {
 	/**
 	 * @brief PCRE2 match context and JIT stack of one regex object, the callouts call the functions of the settings.
 	 * @details The object is the data of the callouts, so it is not copyable nor movable (a regex keeps it in a
-	 * std::unique_ptr). An exception thrown by a callout function is kept and rethrown by rethrow_exception().
+	 * std::unique_ptr). An exception thrown by a callout function is kept (run_callback).
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -130,39 +128,26 @@ namespace pcre2cpp::utils {
 			  nullptr));
 				if (stack == nullptr) { return nullptr; }
 			_jit_stack_type* const result = stack.get();
-			_MSTD_TRY { stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) }); }
-			_MSTD_CATCH_ALL { return nullptr; }
-			return result;
+			return run_callback(
+			  [&]() -> _jit_stack_type* {
+				  stacks.stacks.push_back({ start_size, max_size, stacks.depth, std::move(stack) });
+				  return result;
+			  },
+			  static_cast<_jit_stack_type*>(nullptr)
+			);
 		}
 
-		/// @brief State of the current call of PCRE2 in a thread (a regex can be used by many threads at the same time).
-		struct _call_state {
-			/// @brief Length of the text of the current substitution (the callout block has only a pointer to it).
-			size_t subject_length = 0;
-			/// @brief Exception thrown by a callout function.
-			std::exception_ptr exception;
-		};
-
-		/// @brief Returns the state of the current call in this thread.
-		[[nodiscard]] static _call_state& _thread_state() noexcept {
-			thread_local _call_state state;
-			return state;
-		}
-
-		/// @brief Runs a callout function, an exception is kept and error_value is returned.
-		template<class Result, class Func>
-		[[nodiscard]] static Result _call(const Func& func, const Result error_value) noexcept {
-			_MSTD_TRY { return func(); }
-			_MSTD_CATCH_ALL {
-				_thread_state().exception = std::current_exception();
-				return error_value;
-			}
+		/// @brief Returns the length of the text of the current substitution in this thread (the callout block has only a
+		/// pointer to it).
+		[[nodiscard]] static size_t& _subject_length() noexcept {
+			thread_local size_t length = 0;
+			return length;
 		}
 
 		/// @brief Callout of a match (pcre2_set_callout).
 		static int _callout(typename _pcre2_data_t::callout_block_type* const block, void* const data) noexcept {
 			auto* const self = static_cast<basic_match_context_data*>(data);
-			return _call([&]() -> int { return self->_settings->get_callout()(basic_callout_block<Utf>(*block)); },
+			return run_callback([&]() -> int { return self->_settings->get_callout()(basic_callout_block<Utf>(*block)); },
 			  PCRE2_ERROR_CALLOUT);
 		}
 
@@ -170,10 +155,10 @@ namespace pcre2cpp::utils {
 		static int _substitute_callout(typename _pcre2_data_t::substitute_callout_block_type* const block,
 		  void* const data) noexcept {
 			auto* const self = static_cast<basic_match_context_data*>(data);
-			return _call(
+			return run_callback(
 			  [&]() -> int {
 				  return self->_settings->get_substitute_callout()(basic_substitute_callout_block<Utf>(*block,
-					_thread_state().subject_length));
+					_subject_length()));
 			  },
 			  -1
 			);
@@ -183,7 +168,7 @@ namespace pcre2cpp::utils {
 		static size_t _substitute_case_callout(const _sptr_type input, const size_t input_length, _uchar_type* const output,
 		  const size_t output_capacity, const int operation, void* const data) noexcept {
 			auto* const self = static_cast<basic_match_context_data*>(data);
-			return _call(
+			return run_callback(
 			  [&]() -> size_t {
 				  // the input and the output can overlap: the transformed text is created before writing
 				  const std::optional<typename settings_type::string_type> result =
@@ -209,6 +194,7 @@ namespace pcre2cpp::utils {
 		basic_match_context_data(std::shared_ptr<const settings_type> settings,
 		  typename _pcre2_data_t::general_ctx_type* const general)
 			: _settings(std::move(settings)), _context(_pcre2_data_t::match_context_create(general)) {
+			rethrow_pending_exception();
 				if (_context == nullptr) { return; }
 			_match_ctx_type* const context = _context.get();
 				if (const auto limit = _settings->get_match_limit()) { _pcre2_data_t::set_match_limit(context, *limit); }
@@ -284,13 +270,7 @@ namespace pcre2cpp::utils {
 		 * @brief Sets the length of the text of the next substitution (for the substitution callout).
 		 * @param length length of the text
 		 */
-		static void set_subject_length(const size_t length) noexcept { _thread_state().subject_length = length; }
-
-		/// @brief Rethrows the exception thrown by a callout function since the last call (does nothing without it).
-		static void rethrow_exception() {
-			std::exception_ptr& exception = _thread_state().exception;
-				if (exception != nullptr) { std::rethrow_exception(std::exchange(exception, nullptr)); }
-		}
+		static void set_subject_length(const size_t length) noexcept { _subject_length() = length; }
 	};
 } // namespace pcre2cpp::utils
 

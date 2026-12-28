@@ -38,9 +38,8 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_tests, valid_pattern_is_valid) {
 		const auto expression = TestFixture::make("(\\d+)(?<letters>[a-z]+)");
 		EXPECT_TRUE(expression.is_valid());
-		EXPECT_EQ(expression.get_error_code(), 0);
-		EXPECT_EQ(expression.get_error_offset(), 0u);
-		EXPECT_TRUE(expression.get_error_message().empty());
+		EXPECT_EQ(expression.get_error(), basic_error<TestFixture::utf>());
+		EXPECT_TRUE(expression.get_error().get_message().empty());
 		EXPECT_EQ(expression.get_sub_expressions_count(), 2u);
 	}
 
@@ -58,28 +57,27 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_result_global_offset(), 0u);
 	}
 
-#if _PCRE2CPP_HAS_ASSERTS
 	// regression: an invalid pattern crashed in pcre2_match_data_create_from_pattern (null code)
 	TYPED_TEST(regex_tests, invalid_pattern_is_reported_and_never_matches) {
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("(a")), std::exception,
+		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("(a")),
 		  "Failed to compile pattern \"(a\": error at 2 missing closing parenthesis");
 		ASSERT_TRUE(expression.has_value());
 
 		EXPECT_FALSE(expression->is_valid());
-		EXPECT_EQ(expression->get_error_code(), PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS);
-		EXPECT_EQ(expression->get_error_offset(), 2u);
-		EXPECT_EQ(utf8(expression->get_error_message()), "error at 2 missing closing parenthesis");
+		EXPECT_EQ(expression->get_error().code, error_codes::MissingClosingParenthesis);
+		EXPECT_EQ(expression->get_error().offset, 2u);
+		EXPECT_EQ(utf8(expression->get_error().get_message()), "error at 2 missing closing parenthesis");
 		EXPECT_EQ(expression->get_sub_expressions_count(), 0u);
 
 		typename TestFixture::result_type result;
 		std::vector<typename TestFixture::result_type> results;
 		EXPECT_FALSE(expression->match(text<TestFixture::utf>("a")));
 		EXPECT_FALSE(expression->match(text<TestFixture::utf>("a"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::Null);
+		EXPECT_EQ(result.get_error_code(), error_codes::Null);
 		EXPECT_FALSE(expression->match_at(text<TestFixture::utf>("a")));
 		EXPECT_FALSE(expression->match_at(text<TestFixture::utf>("a"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::Null);
+		EXPECT_EQ(result.get_error_code(), error_codes::Null);
 		EXPECT_FALSE(expression->match_all(text<TestFixture::utf>("a"), results));
 		EXPECT_TRUE(results.empty());
 
@@ -87,15 +85,18 @@ namespace pcre2cpp::test {
 		const auto copy = *expression;
 		EXPECT_FALSE(copy.is_valid());
 	}
-#endif
 
 	TYPED_TEST(regex_tests, try_compile_does_not_report_errors) {
 		using regex_type			  = typename TestFixture::regex_type;
 		const std::string stderr_text = capture_stderr([]() -> void {
-			EXPECT_FALSE(regex_type::try_compile(TestFixture::s("(a")).has_value());
-			EXPECT_FALSE(regex_type::try_compile(TestFixture::s("ab"), compile_options_bits::None,
-			  compile_context().set_max_pattern_length(1))
-				.has_value());
+			const auto wrong = regex_type::try_compile(TestFixture::s("(a"));
+			ASSERT_FALSE(wrong.has_value());
+			EXPECT_EQ(wrong.error().code, error_codes::MissingClosingParenthesis);
+			EXPECT_EQ(utf8(wrong.error().get_message()), "error at 2 missing closing parenthesis");
+			const auto too_long = regex_type::try_compile(TestFixture::s("ab"), compile_options_bits::None,
+			  compile_context().set_max_pattern_length(1));
+			ASSERT_FALSE(too_long.has_value());
+			EXPECT_EQ(too_long.error().code, error_codes::PatternStringTooLong);
 		});
 		EXPECT_EQ(stderr_text, "");
 
@@ -157,8 +158,7 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(moved.match(text<TestFixture::utf>("a")));
 		EXPECT_FALSE(original.is_valid());
 		EXPECT_FALSE(original.match(text<TestFixture::utf>("a")));
-		EXPECT_EQ(original.get_error_code(), 0);
-		EXPECT_TRUE(original.get_error_message().empty());
+		EXPECT_EQ(original.get_error().code, error_codes::None);
 		const auto copy = original;
 		EXPECT_FALSE(copy.is_valid());
 	}
@@ -185,7 +185,7 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>("aa"), 3));
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>("aa"), result, 3));
 		EXPECT_TRUE(result.has_error());
-		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffset);
+		EXPECT_EQ(result.get_error_code(), error_codes::BadOffset);
 	}
 
 	TYPED_TEST(regex_tests, match_with_result_stores_value_and_offsets) {
@@ -213,7 +213,7 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>("abc"), result));
 		EXPECT_TRUE(result.has_error());
 		EXPECT_FALSE(result.has_result());
-		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
+		EXPECT_EQ(result.get_error_code(), error_codes::NoMatch);
 		EXPECT_EQ(result.get_error_message(), TestFixture::s("no match"));
 	}
 
@@ -281,7 +281,7 @@ namespace pcre2cpp::test {
 		const auto expression = TestFixture::make("abc");
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>("xab"), result, 0, match_options_bits::PartialHard));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
+		EXPECT_EQ(result.get_error_code(), error_codes::Partial);
 	}
 
 	// regression: compile options were converted to bool before they were passed to PCRE2
@@ -335,7 +335,7 @@ namespace pcre2cpp::test {
 
 		// other errors are kept
 		EXPECT_FALSE(expression.match_at(text<TestFixture::utf>("aa2"), result, 10));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffset);
+		EXPECT_EQ(result.get_error_code(), error_codes::BadOffset);
 	}
 
 	TYPED_TEST(regex_tests, match_at_keeps_named_groups_without_value) {
@@ -432,8 +432,8 @@ namespace pcre2cpp::test {
 				std::vector<typename TestFixture::result_type> results;
 				EXPECT_TRUE(expression.match_all(subject, results)) << pattern;
 				const auto replaced = expression.substitute(subject, TestFixture::s("<$0>"), 0, substitute_options_bits::Global);
-				ASSERT_FALSE(replaced.has_error()) << pattern;
-				EXPECT_EQ(results.size(), replaced.get_substitutions_count()) << pattern;
+				ASSERT_TRUE(replaced.has_value()) << pattern;
+				EXPECT_EQ(results.size(), replaced->substitutions_count) << pattern;
 			}
 
 		// an empty match between CR and LF and then the LF

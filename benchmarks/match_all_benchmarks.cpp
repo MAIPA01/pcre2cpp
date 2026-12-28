@@ -216,8 +216,7 @@ namespace {
 		const pcre2cpp::regex expression = make_regex(state, jit);
 		const std::string_view text		 = long_text();
 			for (auto _ : state) {
-				pcre2cpp::substitute_result result =
-				  expression.substitute(text, "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
+				auto result = expression.substitute(text, "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
 				benchmark::DoNotOptimize(result);
 			}
 	}

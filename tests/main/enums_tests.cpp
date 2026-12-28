@@ -16,8 +16,8 @@
 namespace pcre2cpp::test {
 	// a constant expression in every standard
 	static_assert(to_string(compile_options_bits::Caseless) == "Caseless");
-	static_assert(to_string(match_error_codes::NoMatch) == "NoMatch");
-	static_assert(to_string(match_error_codes::None) == "None");
+	static_assert(to_string(error_codes::NoMatch) == "NoMatch");
+	static_assert(to_string(error_codes::None) == "None");
 	static_assert(to_string(default_utf_type) != "UNKNOWN");
 
 	/// @brief True when the value has a name.
@@ -61,8 +61,7 @@ namespace pcre2cpp::test {
 	template<class Enum>
 	class enumeration_tests : public ::testing::Test {};
 
-	using enumerations =
-	  ::testing::Types<bsr_type, match_error_codes, newline_type, optimize_directive, substitute_case, utf_type>;
+	using enumerations = ::testing::Types<bsr_type, error_codes, newline_type, optimize_directive, substitute_case, utf_type>;
 	TYPED_TEST_SUITE(enumeration_tests, enumerations, ::testing::internal::DefaultNameGenerator);
 
 	TYPED_TEST(enumeration_tests, min_and_max_are_the_first_and_the_last_value_with_a_name) {
@@ -85,16 +84,12 @@ namespace pcre2cpp::test {
 	}
 
 	TEST(enums, every_error_code_of_pcre2_has_a_name) {
-		// a new version of PCRE2 with a new error code fails here: the code has to be added to match_error_codes
-		int code = PCRE2_ERROR_NOMATCH;
-			for (; !generate_error_message<default_utf_type>(code).empty(); --code) {
-				// the errors of the UTF check, of convert_pattern and the internal errors have no names
-				const bool utf_error = code <= PCRE2_ERROR_UTF8_ERR1 && code >= PCRE2_ERROR_UTF32_ERR2;
-				const bool unnamed	 = utf_error || code == PCRE2_ERROR_CONVERT_SYNTAX || code == PCRE2_ERROR_INTERNAL_DUPMATCH;
-				EXPECT_NE(has_name<match_error_codes>(code), unnamed) << code;
+			// a new version of PCRE2 with a new error code fails here: the code has to be added to error_codes
+			for (int code = -200; code != 400; ++code) {
+				// PCRE2 has a message for 0 (no error) and for 100 (the start of the compile errors)
+				const bool known = !generate_error_message<default_utf_type>(code).empty() && code != 100;
+				EXPECT_EQ(has_name<error_codes>(code), known) << code;
 			}
-		EXPECT_LE(code, PCRE2_ERROR_BAD_BACKSLASH_K);
-		EXPECT_FALSE(has_name<match_error_codes>(code));
 	}
 
 	TEST(enums, number_of_the_values) {
@@ -119,8 +114,8 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(to_string(newline_type::MaxNum), "Nul");
 		EXPECT_EQ(to_string(optimize_directive::StartOptimizeOff), "StartOptimizeOff");
 		// NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange): values out of range are tested here
-		EXPECT_EQ(to_string(static_cast<match_error_codes>(PCRE2_ERROR_UTF8_ERR1)), "UNKNOWN");
-		EXPECT_EQ(to_string(static_cast<match_error_codes>(0)), "UNKNOWN");
+		EXPECT_EQ(to_string(static_cast<error_codes>(-12'345)), "UNKNOWN");
+		EXPECT_EQ(to_string(static_cast<error_codes>(1)), "UNKNOWN");
 		EXPECT_EQ(to_string(static_cast<optimize_directive>(2)), "UNKNOWN");
 		EXPECT_EQ(to_string(static_cast<utf_type>(7)), "UNKNOWN");
 		// NOLINTEND(clang-analyzer-optin.core.EnumCastOutOfRange)
@@ -144,7 +139,7 @@ namespace pcre2cpp::test {
 	inline constexpr bool names_are_identifiers_v = (names_are_identifiers<Enums>() && ...);
 
 	static_assert(names_are_identifiers_v<bsr_type, callout_flags_bits, compile_options_bits, convert_options_bits,
-	  dfa_match_options_bits, extra_compile_options_bits, jit_options_bits, match_error_codes, match_options_bits, newline_type,
+	  dfa_match_options_bits, extra_compile_options_bits, jit_options_bits, error_codes, match_options_bits, newline_type,
 	  optimize_directive, split_options_bits, substitute_case, substitute_options_bits, utf_type>);
 
 	/// @brief Number of the enums of namespace pcre2cpp.

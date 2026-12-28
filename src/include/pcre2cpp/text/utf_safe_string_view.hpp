@@ -13,28 +13,25 @@
  */
 
 #pragma once
-#pragma once
 #ifndef _PCRE2CPP_UTF_SAFE_STRING_VIEW_HPP_
 #define _PCRE2CPP_UTF_SAFE_STRING_VIEW_HPP_
 
 #include <pcre2cpp/config.hpp>
 
-#include <pcre2cpp/exceptions/exceptions.hpp>
+#include <pcre2cpp/errors/error.hpp>
+#include <pcre2cpp/errors/error_codes.hpp>
+#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/assert.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
-#if _PCRE2CPP_HAS_ASSERTS
-#include <pcre2cpp/utils/assert.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
-#endif
 
 #include <pcre2.h>
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string>
 #include <string_view>
 #include <type_traits>
 
@@ -52,20 +49,6 @@
  */
 
 namespace pcre2cpp {
-	/**
-	 * @brief Result of a UTF check: 0 for a valid text or the PCRE2 UTF error code with the offset of the invalid
-	 * character.
-	 */
-	struct utf_check_result {
-		/// @brief PCRE2 UTF error code (0: valid text).
-		int error_code		= 0;
-		/// @brief Offset of the invalid character (in code units).
-		size_t error_offset = 0;
-
-		/// @brief Returns true when the text is valid.
-		[[nodiscard]] constexpr bool is_valid() const noexcept { return error_code == 0; }
-	};
-
 	/**
 	 * @brief View of a text whose UTF was checked once: the functions of basic_regex do not check it again
 	 * (match_options_bits::NoUTFCheck is added).
@@ -87,28 +70,35 @@ namespace pcre2cpp {
 		/// @brief Checked text.
 		string_view_type _text;
 
+		/// @brief Checks the UTF of a text with PCRE2 (the same check as before a search), error_codes::None for a valid text.
+		[[nodiscard]] static basic_error<Utf> _check(const string_view_type text) {
+			using pcre2_data_t = utils::pcre2_data<Utf>;
+			// an empty pattern in UTF mode: PCRE2 checks the whole text from the offset 0 and matches at once
+			static const utils::basic_pattern_data<Utf> empty_pattern(string_view_type(), PCRE2_UTF);
+				if (!empty_pattern.is_valid()) { return empty_pattern.get_error(); }
+			const utils::basic_match_scratch<Utf> scratch(empty_pattern, 1);
+				if (scratch.get() == nullptr) { return { error_codes::NoMemory }; }
+			const int code = pcre2_data_t::match(empty_pattern.get_code(), utils::text_ptr<Utf>(text), text.size(), 0, 0,
+			  scratch.get(), nullptr);
+				if (code >= 0) { return {}; }
+			// for a UTF error the offset of the invalid character is the start character
+			return { static_cast<error_codes>(code), pcre2_data_t::get_startchar(scratch.get()) };
+		}
+
 	public:
 		/// @brief Empty text.
 		constexpr basic_utf_safe_string_view() noexcept = default;
 
 		/**
 		 * @brief Checks the UTF of a text which has to be valid (try_create: a text which can be invalid, e.g. from a file).
+		 * An invalid text is reported with pcre2cpp_assert and the view is empty.
 		 * @param text text
-		 * @throws basic_pcre2cpp_exception with the UTF error and its offset (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS);
-		 * with asserts an invalid text is reported and the view is empty
 		 */
 		explicit basic_utf_safe_string_view(const string_view_type text) {
-			const utf_check_result result = check(text);
-				if (result.is_valid()) {
-					_text = text;
-					return;
-				}
-#if _PCRE2CPP_HAS_EXCEPTIONS
-			throw basic_pcre2cpp_exception<Utf>(result.error_code, result.error_offset);
-#else
-			pcre2cpp_assert(false, "Invalid UTF at offset {}: {}", result.error_offset,
-			  utils::to_utf8(string_view_type(generate_error_message<Utf>(result.error_code))));
-#endif
+			const basic_error<Utf> error = _check(text);
+			pcre2cpp_assert(error.code == error_codes::None, "Invalid UTF: {}",
+			  utils::to_utf8(string_view_type(error.get_message())));
+				if (error.code == error_codes::None) { _text = text; }
 		}
 
 		/// @brief Deleted: the view would refer to a destroyed temporary string.
@@ -117,32 +107,12 @@ namespace pcre2cpp {
 		);
 
 		/**
-		 * @brief Checks the UTF of a text with PCRE2 (the same check as before a search).
+		 * @brief Returns a view of a valid text or the UTF error with the offset of the invalid character (never an assert).
 		 * @param text text
-		 * @return 0 or the PCRE2 UTF error code (match_error_codes::Utf8Err1 and similar) with the offset of the invalid
-		 * character
+		 * @return view of the text or the error (error_codes::Utf8Err1 and similar)
 		 */
-		[[nodiscard]] static utf_check_result check(const string_view_type text) noexcept {
-			using pcre2_data_t = utils::pcre2_data<Utf>;
-			// an empty pattern in UTF mode: PCRE2 checks the whole text from the offset 0 and matches at once
-			static const utils::basic_pattern_data<Utf> empty_pattern(string_view_type(), PCRE2_UTF);
-				if (!empty_pattern.is_valid()) { return { PCRE2_ERROR_NOMEMORY, 0 }; }
-			const utils::basic_match_scratch<Utf> scratch(empty_pattern, 1);
-				if (scratch.get() == nullptr) { return { PCRE2_ERROR_NOMEMORY, 0 }; }
-			const int code = pcre2_data_t::match(empty_pattern.get_code(), utils::text_ptr<Utf>(text), text.size(), 0, 0,
-			  scratch.get(), nullptr);
-				if (code >= 0) { return {}; }
-			// for a UTF error the offset of the invalid character is the start character
-			return { code, pcre2_data_t::get_startchar(scratch.get()) };
-		}
-
-		/**
-		 * @brief Returns a view of a valid text, std::nullopt for invalid UTF (no assert or exception).
-		 * @param text text
-		 * @return view of the text or std::nullopt
-		 */
-		[[nodiscard]] static std::optional<basic_utf_safe_string_view> try_create(const string_view_type text) noexcept {
-				if (!check(text).is_valid()) { return std::nullopt; }
+		static expected<basic_utf_safe_string_view, basic_error<Utf>> try_create(const string_view_type text) {
+				if (const basic_error<Utf> error = _check(text); error.code != error_codes::None) { return unexpected(error); }
 			basic_utf_safe_string_view view;
 			view._text = text;
 			return view;

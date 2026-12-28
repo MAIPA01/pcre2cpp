@@ -56,7 +56,7 @@ namespace pcre2cpp::test {
 	TYPED_TEST(regex_equality_tests, deserialized_and_moved) {
 		using regex_type = typename TestFixture::regex_type;
 		const regex_type expression(TestFixture::s("a+"));
-		const auto loaded = regex_type::deserialize(expression.serialize());
+		const auto loaded = regex_type::deserialize(expression.serialize().value()).value();
 		ASSERT_EQ(loaded.size(), 1u);
 		EXPECT_TRUE(loaded[0].get_pattern().empty()) << "PCRE2 does not keep the text";
 		EXPECT_NE(loaded[0], expression);

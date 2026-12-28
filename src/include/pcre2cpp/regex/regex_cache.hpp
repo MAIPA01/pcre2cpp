@@ -18,8 +18,8 @@
 
 #include <pcre2cpp/config.hpp>
 
-#include <mstd/hash.hpp>
-
+#include <pcre2cpp/errors/error.hpp>
+#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/regex/compile_context.hpp>
 #include <pcre2cpp/regex/compile_options.hpp>
 #include <pcre2cpp/regex/jit_options.hpp>
@@ -27,8 +27,9 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
+#include <mstd/hash.hpp>
+
 #include <cstddef>
-#include <cstdint>
 #include <list>
 #include <mutex>
 #include <optional>
@@ -75,7 +76,7 @@ namespace pcre2cpp {
 			/// @brief Pattern (a view of the pattern of the entry).
 			string_view_type pattern;
 			/// @brief Compile options.
-			uint32_t options;
+			compile_options options;
 
 			/// @brief Returns true for the same pattern and options.
 			[[nodiscard]] friend bool operator==(const _key& left, const _key& right) noexcept {
@@ -96,7 +97,7 @@ namespace pcre2cpp {
 			/// @brief Pattern.
 			_string_type pattern;
 			/// @brief Compile options.
-			uint32_t options;
+			compile_options options;
 			/// @brief Compiled regex.
 			regex_type regex;
 		};
@@ -165,7 +166,6 @@ namespace pcre2cpp {
 		 * @param pattern pattern written in the program (try_get: a pattern from outside of it)
 		 * @param opts compile options
 		 * @return regex of the pattern
-		 * @throws basic_regex_exception when the pattern cannot be compiled (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
 		[[nodiscard]] regex_type get(const string_view_type pattern, const compile_options opts = compile_options_bits::None) {
@@ -178,19 +178,19 @@ namespace pcre2cpp {
 		 * @brief Returns the regex of a pattern which can be wrong, e.g. from a user (like basic_regex::try_compile).
 		 * @param pattern pattern
 		 * @param opts compile options
-		 * @return regex of the pattern, std::nullopt when it cannot be compiled
+		 * @return regex of the pattern or the error with its offset in the pattern
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
-		[[nodiscard]] std::optional<regex_type> try_get(const string_view_type pattern,
+		expected<regex_type, basic_error<Utf>> try_get(const string_view_type pattern,
 		  const compile_options opts = compile_options_bits::None) {
-			const _key key { pattern, opts.value() };
+			const _key key { pattern, opts };
 			{
 				const std::scoped_lock lock(_mutex);
 					if (const regex_type* const cached = _touch(key)) { return *cached; }
 			}
 			auto expression =
 			  _context ? regex_type::try_compile(pattern, opts, *_context) : regex_type::try_compile(pattern, opts);
-				if (!expression) { return std::nullopt; }
+				if (!expression) { return expression; }
 			static_cast<void>(expression->jit_compile(_jit));
 			const std::scoped_lock lock(_mutex);
 				// another thread could compile the same pattern in the meantime

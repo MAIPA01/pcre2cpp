@@ -121,7 +121,7 @@ namespace pcre2cpp::test {
 		const std::vector<typename TestFixture::string_type> expected { TestFixture::s("1"), TestFixture::s("2"),
 			TestFixture::s("3") };
 		EXPECT_EQ(values, expected);
-		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
+		EXPECT_EQ(result.get_error_code(), error_codes::NoMatch);
 
 		// a copy keeps its offsets when the result gets a new match
 		ASSERT_TRUE(expression.match(subject, result));

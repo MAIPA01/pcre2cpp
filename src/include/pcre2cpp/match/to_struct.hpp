@@ -99,7 +99,6 @@ namespace pcre2cpp {
 	 * @param result result of a match
 	 * @return struct, std::nullopt for a result without value and when a text is not a number of the type of its member
 	 * (assert for a member without a group)
-	 * @throws basic_match_result_exception for a member without a group (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 	 */
 	template<class T, utf_type Utf>
 	[[nodiscard]] std::optional<T> to_struct(const basic_match_result<Utf>& result) {

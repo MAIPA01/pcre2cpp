@@ -37,10 +37,9 @@ endif()
 # region PCRE2CPP_TARGET
 # components of the installed package give the same definitions as the variants below
 if(PCRE2CPP_INSTALL_TEST)
-	find_package(pcre2cpp ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS exceptions no_assert_on_release no_utf8 no_utf32)
+	find_package(pcre2cpp ${PROJECT_VERSION_MAJOR} REQUIRED COMPONENTS no_assert_on_release no_utf8 no_utf32)
 	add_library(pcre2cpp_tested INTERFACE)
 	target_link_libraries(pcre2cpp_tested INTERFACE pcre2cpp::pcre2cpp)
-	set(PCRE2CPP_VARIANT_exceptions_COMPONENTS pcre2cpp::exceptions)
 	set(PCRE2CPP_VARIANT_no_asserts_COMPONENTS pcre2cpp::no_assert_on_release)
 	set(PCRE2CPP_VARIANT_utf16_only_COMPONENTS pcre2cpp::no_utf8 pcre2cpp::no_utf32)
 else()
@@ -56,13 +55,12 @@ if(PCRE2CPP_BUILD_TESTS OR PCRE2CPP_BUILD_COVERAGE)
 endif()
 
 # The same tests are built for every variant of the compile definitions of pcre2cpp (every one is a separate program,
-# because the definitions change the headers): asserts (default), exceptions, disabled asserts and only UTF-16.
+# because the definitions change the headers): asserts (default), disabled asserts and only UTF-16.
 file(GLOB_RECURSE PCRE2CPP_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp)
 list(FILTER PCRE2CPP_TEST_SOURCES EXCLUDE REGEX "/(modules|fuzz)/")
 list(APPEND PCRE2CPP_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test_environment.cpp)
 
-set(PCRE2CPP_TEST_VARIANTS default exceptions no_asserts utf16_only)
-set(PCRE2CPP_VARIANT_exceptions_DEFINITIONS PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+set(PCRE2CPP_TEST_VARIANTS default no_asserts utf16_only)
 set(PCRE2CPP_VARIANT_no_asserts_DEFINITIONS PCRE2CPP_DISABLE_ASSERT_ON_RELEASE)
 set(PCRE2CPP_VARIANT_utf16_only_DEFINITIONS PCRE2CPP_DISABLE_UTF8 PCRE2CPP_DISABLE_UTF32)
 
@@ -77,7 +75,7 @@ foreach(PCRE2CPP_VARIANT ${PCRE2CPP_TEST_VARIANTS})
 		string(REPLACE "_" "-" PCRE2CPP_VARIANT_NAME ${PCRE2CPP_VARIANT})
 		set(PCRE2CPP_TEST_TARGET pcre2cpp-${PCRE2CPP_VARIANT_NAME}-tests)
 		# the pcre2cpp target of the project already has some of these definitions (PCRE2CPP_* options)
-		if(NOT PCRE2CPP_INSTALL_TEST AND (PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS OR PCRE2CPP_DISABLE_UTF8 OR
+		if(NOT PCRE2CPP_INSTALL_TEST AND (PCRE2CPP_DISABLE_UTF8 OR
 			PCRE2CPP_DISABLE_UTF16 OR PCRE2CPP_DISABLE_UTF32 OR PCRE2CPP_DISABLE_ASSERT_ON_RELEASE))
 			continue()
 		endif()
@@ -116,7 +114,7 @@ endforeach()
 
 # region NO_EXCEPTIONS_TEST
 # pcre2cpp compiles and works without exceptions (GoogleTest needs them, so it is a program without it)
-if(PCRE2CPP_GTEST_TESTS AND NOT MSVC AND NOT PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
+if(PCRE2CPP_GTEST_TESTS AND NOT MSVC)
 	add_executable(pcre2cpp-no-exceptions-test ${CMAKE_CURRENT_SOURCE_DIR}/no_exceptions/no_exceptions.cpp)
 	target_link_libraries(pcre2cpp-no-exceptions-test PRIVATE pcre2cpp_tested pcre2cpp_warnings)
 	target_compile_options(pcre2cpp-no-exceptions-test PRIVATE -fno-exceptions)

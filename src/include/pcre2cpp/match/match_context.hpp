@@ -62,7 +62,7 @@ namespace pcre2cpp {
 		using substitute_callout_function	= std::function<int(const substitute_callout_block_type&)>;
 		/**
 		 * @brief Case transformation of a substitution with substitute_options_bits::Extended (\\U, \\L, \\u, \\l): returns
-		 * the transformed text (std::nullopt is an error: match_error_codes::ReplaceCase).
+		 * the transformed text (std::nullopt is an error: error_codes::ReplaceCase).
 		 */
 		using substitute_case_function =
 		  std::function<std::optional<string_type>(string_view_type input, substitute_case operation)>;
@@ -89,7 +89,7 @@ namespace pcre2cpp {
 
 	public:
 		/**
-		 * @brief Sets the maximum number of calls of the internal match function (match_error_codes::MatchLimit).
+		 * @brief Sets the maximum number of calls of the internal match function (error_codes::MatchLimit).
 		 * @param value limit (the default of PCRE2 is 10000000)
 		 * @return this context
 		 */
@@ -102,7 +102,7 @@ namespace pcre2cpp {
 		[[nodiscard]] std::optional<uint32_t> get_match_limit() const noexcept { return _match_limit; }
 
 		/**
-		 * @brief Sets the maximum depth of nested backtracking (match_error_codes::DepthLimit).
+		 * @brief Sets the maximum depth of nested backtracking (error_codes::DepthLimit).
 		 * @param value limit (the default of PCRE2 is 10000000)
 		 * @return this context
 		 */
@@ -115,7 +115,7 @@ namespace pcre2cpp {
 		[[nodiscard]] std::optional<uint32_t> get_depth_limit() const noexcept { return _depth_limit; }
 
 		/**
-		 * @brief Sets the maximum heap memory used by a match (match_error_codes::HeapLimit).
+		 * @brief Sets the maximum heap memory used by a match (error_codes::HeapLimit).
 		 * @param value limit in KiB (the default of PCRE2 is 20000000)
 		 * @return this context
 		 */
@@ -129,7 +129,7 @@ namespace pcre2cpp {
 
 		/**
 		 * @brief Sets the maximum offset where an unanchored match can start (requires compile_options_bits::UseOffsetLimit,
-		 * otherwise matches fail with match_error_codes::BadOffsetLimit).
+		 * otherwise matches fail with error_codes::BadOffsetLimit).
 		 * @param value limit (from the beginning of the text)
 		 * @return this context
 		 */
@@ -144,7 +144,7 @@ namespace pcre2cpp {
 		/**
 		 * @brief Sets the size of the JIT stack of the regex (only for patterns compiled with basic_regex::jit_compile).
 		 * @details Without it PCRE2 uses 32 KiB on the machine stack, too small for some patterns
-		 * (match_error_codes::JITStackLimit). 0 for both sizes removes the stack.
+		 * (error_codes::JITStackLimit). 0 for both sizes removes the stack.
 		 * @param start_size initial size in bytes
 		 * @param max_size maximum size in bytes (at least start_size)
 		 * @return this context

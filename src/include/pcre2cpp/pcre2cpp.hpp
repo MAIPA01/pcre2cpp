@@ -27,12 +27,13 @@
 #include <pcre2cpp/types.hpp>
 
 #include <pcre2cpp/convert/convert_pattern.hpp>
-#include <pcre2cpp/exceptions/exceptions.hpp>
+#include <pcre2cpp/errors/error.hpp>
+#include <pcre2cpp/errors/error_codes.hpp>
+#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/info/pcre2_config.hpp>
 #include <pcre2cpp/match/callout.hpp>
 #include <pcre2cpp/match/dfa_match_result.hpp>
 #include <pcre2cpp/match/match_context.hpp>
-#include <pcre2cpp/match/match_error_codes.hpp>
 #include <pcre2cpp/match/match_options.hpp>
 #include <pcre2cpp/match/match_range.hpp>
 #include <pcre2cpp/match/match_result.hpp>
@@ -47,14 +48,13 @@
 #include <pcre2cpp/substitute/substitute_options.hpp>
 #include <pcre2cpp/substitute/substitute_result.hpp>
 #include <pcre2cpp/text/utf_safe_string_view.hpp>
+#include <pcre2cpp/utils/assert.hpp>
+#include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/match_context_data.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 #include <pcre2cpp/utils/ranges.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
-#if _PCRE2CPP_HAS_ASSERTS
-#include <pcre2cpp/utils/assert.hpp>
-#endif
 
 #endif // _PCRE2CPP_PCRE2CPP_HPP_

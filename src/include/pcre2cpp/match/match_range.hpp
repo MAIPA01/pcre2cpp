@@ -13,13 +13,12 @@
  */
 
 #pragma once
-#pragma once
 #ifndef _PCRE2CPP_MATCH_RANGE_HPP_
 #define _PCRE2CPP_MATCH_RANGE_HPP_
 
 #include <pcre2cpp/config.hpp>
 
-#include <pcre2cpp/match/match_error_codes.hpp>
+#include <pcre2cpp/errors/error_codes.hpp>
 #include <pcre2cpp/match/match_options.hpp>
 #include <pcre2cpp/match/match_result.hpp>
 #include <pcre2cpp/regex/regex.hpp>
@@ -161,21 +160,21 @@ namespace pcre2cpp {
 		/// @brief Searched text.
 		string_view_type _text;
 		/// @brief Offset where the search started.
-		size_t _search_offset	 = 0;
+		size_t _search_offset  = 0;
 		/// @brief Offset of the next search.
-		size_t _offset			 = 0;
+		size_t _offset		   = 0;
 		/// @brief Match options.
-		uint32_t _options		 = 0;
+		uint32_t _options	   = 0;
 		/// @brief Options of the next search (pcre2_next_match).
-		uint32_t _next_options	 = 0;
+		uint32_t _next_options = 0;
 		/// @brief Error which ended the search (None: no more matches).
-		match_error_codes _error = match_error_codes::None;
+		error_codes _error	   = error_codes::None;
 		/// @brief False when the groups are not needed (one pair of offsets: PCRE2 does not copy the groups).
-		bool _groups			 = true;
+		bool _groups		   = true;
 		/// @brief True after the first search.
-		bool _started			 = false;
+		bool _started		   = false;
 		/// @brief True at the end.
-		bool _done				 = false;
+		bool _done			   = false;
 		/// @brief Current match.
 		match_result_type _current;
 
@@ -185,7 +184,7 @@ namespace pcre2cpp {
 			: _regex(&regex), _text(text), _search_offset(offset), _offset(offset), _options(options), _groups(groups) {}
 
 		/// @brief Ends the search with an error (None: no more matches).
-		void _finish(const match_error_codes error) noexcept {
+		void _finish(const error_codes error) noexcept {
 			_done  = true;
 			_error = error;
 		}
@@ -196,7 +195,7 @@ namespace pcre2cpp {
 			_offsets_type* block = _current._offsets.get();
 				if (_started) {
 						if (!regex_type::_next(block->ovector, block->match_data.get(), _offset, _next_options)) {
-							_finish(match_error_codes::None);
+							_finish(error_codes::None);
 							return;
 						}
 					// the next matches need not check the UTF again (it also allows the JIT fast path)
@@ -209,7 +208,7 @@ namespace pcre2cpp {
 					offsets->reset(_regex->_pattern, _text, _search_offset);
 						if (!_groups) { offsets->pairs = 1; }
 						if (!offsets->make_live()) {
-							_finish(match_error_codes::NoMemory);
+							_finish(error_codes::NoMemory);
 							return;
 						}
 					block	 = offsets.get();
@@ -220,12 +219,11 @@ namespace pcre2cpp {
 			block->live_options	 = _options | _next_options;
 			const int match_code = _regex->_match(_text, _offset, block->live_options, block->match_data.get());
 				if (match_code < 0) {
-					_finish(match_code == PCRE2_ERROR_NOMATCH ? match_error_codes::None :
-																static_cast<match_error_codes>(match_code));
+					_finish(match_code == PCRE2_ERROR_NOMATCH ? error_codes::None : static_cast<error_codes>(match_code));
 				}
 				// \K in a lookahead can set the start after the end: such a match has no value
-				else if (block->ovector[1] < block->ovector[0]) { _finish(match_error_codes::None); }
-			_regex->_rethrow_callout_exception();
+				else if (block->ovector[1] < block->ovector[0]) { _finish(error_codes::None); }
+			_regex->_rethrow_exception();
 		}
 
 	public:
@@ -235,7 +233,7 @@ namespace pcre2cpp {
 		/// @brief Searches the first match and returns the iterator of the matches (the range is iterated once).
 		[[nodiscard]] iterator begin() {
 				if (!_started) {
-						if (_regex == nullptr || !_regex->is_valid()) { _finish(match_error_codes::Null); }
+						if (_regex == nullptr || !_regex->is_valid()) { _finish(error_codes::Null); }
 						else { _advance(); }
 				}
 			return iterator(this);
@@ -244,8 +242,8 @@ namespace pcre2cpp {
 		/// @brief Returns the end of the matches.
 		[[nodiscard]] sentinel end() const noexcept { return {}; }
 
-		/// @brief Returns the error which ended the search (match_error_codes::None: there are no more matches).
-		[[nodiscard]] match_error_codes get_error_code() const noexcept { return _error; }
+		/// @brief Returns the error which ended the search (error_codes::None: there are no more matches).
+		[[nodiscard]] error_codes get_error_code() const noexcept { return _error; }
 	};
 
 	/**
@@ -315,7 +313,7 @@ namespace pcre2cpp {
 					_started = true;
 					_match	 = _matches.begin();
 						// no parts without a regex
-						if (_matches.get_error_code() == match_error_codes::Null) {
+						if (_matches.get_error_code() == error_codes::Null) {
 							_done = true;
 							return;
 						}
@@ -362,8 +360,8 @@ namespace pcre2cpp {
 		/// @brief Returns the end of the parts.
 		[[nodiscard]] sentinel end() const noexcept { return {}; }
 
-		/// @brief Returns the error which ended the search of the separator (match_error_codes::None without error).
-		[[nodiscard]] match_error_codes get_error_code() const noexcept { return _matches.get_error_code(); }
+		/// @brief Returns the error which ended the search of the separator (error_codes::None without error).
+		[[nodiscard]] error_codes get_error_code() const noexcept { return _matches.get_error_code(); }
 	};
 
 	/// @brief basic_match_range for the default UTF type (also u8match_range, u16match_range and u32match_range).

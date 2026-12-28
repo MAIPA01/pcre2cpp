@@ -1,7 +1,9 @@
 // general_context: custom allocation of every memory block of PCRE2 used by a regex, its lifetime and failures.
 #include <pch.hpp>
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <memory_resource>
@@ -9,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <type_traits>
 #include <vector>
 
@@ -184,15 +187,97 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("a"), compile_options_bits::None, compile));
 	}
 
-	TYPED_TEST(general_context_tests, exception_of_allocator_is_a_failed_allocation) {
+	TYPED_TEST(general_context_tests, exception_of_allocator_is_rethrown) {
 		// the first allocations (the contexts of PCRE2) succeed, the next ones throw
 		limited_allocator allocator { native_contexts, 0, true };
 		{
 			compile_context compile;
 			compile.set_general_context(general_context(allocator.functions()));
-			EXPECT_FALSE(is_pattern_valid<TestFixture::utf>(TestFixture::s("a"), compile_options_bits::None, compile));
+			using regex_type = typename TestFixture::regex_type;
+			const auto none	 = compile_options_bits::None;
+			EXPECT_THROW(static_cast<void>(is_pattern_valid<TestFixture::utf>(TestFixture::s("a"), none, compile)),
+			  std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(regex_type(TestFixture::s("a"), none, compile)), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(regex_type::try_compile(TestFixture::s("a"), none, compile)), std::bad_alloc);
+
+			// every other function which allocates, the regex and the results stay valid
+			allocator.remaining = 1000;
+			regex_type expression(TestFixture::s("(a)"), none, compile);
+			const auto subject = text<TestFixture::utf>("baa");
+			basic_dfa_match_result<TestFixture::utf> dfa;
+			typename TestFixture::result_type result;
+			ASSERT_TRUE(expression.match(subject, result));
+			const std::vector<uint8_t> bytes = expression.serialize().value();
+			std::vector<typename TestFixture::result_type> all;
+			allocator.remaining = 0;
+			EXPECT_THROW(static_cast<void>(expression.match(subject)), std::bad_alloc);
+			EXPECT_THROW(expression.match(subject, result), std::bad_alloc);
+			EXPECT_THROW(expression.match_all(subject, all), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(expression.matches(subject).begin()), std::bad_alloc);
+			EXPECT_THROW(expression.dfa_match(subject, dfa), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(expression.substitute(subject, TestFixture::s("b"))), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(expression.jit_compile()), std::bad_alloc);
+			EXPECT_THROW(expression.set_match_context(basic_match_context<TestFixture::utf>()), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(expression.serialize()), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(regex_type::deserialize(bytes, compile.get_general_context())), std::bad_alloc);
+			EXPECT_THROW(static_cast<void>(character_tables::from_current_locale(compile.get_general_context())), std::bad_alloc);
+			convert_context convert;
+			convert.set_general_context(compile.get_general_context());
+			EXPECT_THROW(static_cast<void>(convert_pattern<TestFixture::utf>(TestFixture::s("*"), convert_options_bits::Glob,
+						   convert)),
+			  std::bad_alloc);
+			allocator.remaining = 1; // the context of the conversion, then the converted pattern fails
+			EXPECT_THROW(static_cast<void>(convert_pattern<TestFixture::utf>(TestFixture::s("*"), convert_options_bits::Glob,
+						   convert)),
+			  std::bad_alloc);
+
+			// the exception is not kept after it was rethrown
+			EXPECT_EQ(result.get_result_value(), TestFixture::s("a"));
+			allocator.remaining = 1000;
+			EXPECT_TRUE(expression.match(subject));
+			EXPECT_TRUE(expression.match_all(subject, all));
+			EXPECT_EQ(all.size(), 2u);
 		}
 		EXPECT_EQ(allocator.live, 0u);
+	}
+
+	// an exception is kept for the thread which threw it, a nested call rethrows its own one
+	TYPED_TEST(general_context_tests, exceptions_of_threads_and_nested_calls) {
+		const auto subject = text<TestFixture::utf>("ab");
+		std::atomic<size_t> failures { 0 };
+		const auto search = [&](const size_t number) -> void {
+			typename TestFixture::regex_type expression(TestFixture::s("a(?C1)b"));
+			const typename TestFixture::regex_type inner(TestFixture::s("b"));
+			basic_match_context<TestFixture::utf> context;
+			context.set_callout([&](const auto&) -> int {
+				limited_allocator allocator { native_contexts, 0, true };
+				compile_context compile;
+				compile.set_general_context(general_context(allocator.functions()));
+					try {
+						static_cast<void>(inner.match(subject));
+						static_cast<void>(is_pattern_valid<TestFixture::utf>(TestFixture::s("a"), compile_options_bits::None,
+						  compile));
+					}
+					catch (const std::bad_alloc&) {
+						throw std::runtime_error(std::to_string(number));
+					}
+				return 0;
+			});
+			expression.set_match_context(context);
+				for (size_t i = 0; i != 100; ++i) {
+						try {
+							static_cast<void>(expression.match(subject));
+							++failures;
+						}
+						catch (const std::runtime_error& exception) {
+								if (exception.what() != std::to_string(number)) { ++failures; }
+						}
+				}
+		};
+		std::vector<std::thread> threads;
+			for (size_t thread = 0; thread != 4; ++thread) { threads.emplace_back(search, thread); }
+			for (std::thread& thread : threads) { thread.join(); }
+		EXPECT_EQ(failures.load(), 0u);
 	}
 
 	TEST(general_context, allocator_which_cannot_allocate_the_contexts) {
@@ -269,11 +354,11 @@ namespace pcre2cpp::test {
 			const std::vector<typename TestFixture::regex_type> regexes {
 				typename TestFixture::regex_type(TestFixture::s("(?<d>\\d)"))
 			};
-			const auto bytes = TestFixture::regex_type::serialize(regexes, context);
+			const auto bytes = TestFixture::regex_type::serialize(regexes, context).value();
 			ASSERT_FALSE(bytes.empty());
 			const size_t after_serialize = allocator.allocations;
 			EXPECT_GT(after_serialize, 0u);
-			const auto loaded = TestFixture::regex_type::deserialize(bytes, context);
+			const auto loaded = TestFixture::regex_type::deserialize(bytes, context).value();
 			ASSERT_EQ(loaded.size(), 1u);
 			EXPECT_GT(allocator.allocations, after_serialize);
 			EXPECT_TRUE(loaded[0].match(TestFixture::s("7")));
@@ -290,7 +375,7 @@ namespace pcre2cpp::test {
 } // namespace pcre2cpp::test
 
 namespace pcre2cpp::test {
-	// with a custom allocator every search allocates its match data: a failed allocation is match_error_codes::NoMemory
+	// with a custom allocator every search allocates its match data: a failed allocation is error_codes::NoMemory
 	TYPED_TEST(general_context_tests, failed_allocation_of_a_search) {
 		counting_allocator allocator;
 		compile_context compile;
@@ -302,23 +387,28 @@ namespace pcre2cpp::test {
 
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.match(subject, result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMemory);
+		EXPECT_EQ(result.get_error_code(), error_codes::NoMemory);
 		EXPECT_FALSE(expression.match(subject));
 		std::vector<typename TestFixture::result_type> all;
 		EXPECT_FALSE(expression.match_all(subject, all));
 		auto range = expression.matches(subject);
 		EXPECT_EQ(range.begin(), range.end());
-		EXPECT_EQ(range.get_error_code(), match_error_codes::NoMemory);
+		EXPECT_EQ(range.get_error_code(), error_codes::NoMemory);
 		basic_dfa_match_result<TestFixture::utf> dfa;
 		EXPECT_FALSE(expression.dfa_match(subject, dfa));
-		EXPECT_EQ(dfa.get_error_code(), match_error_codes::NoMemory);
-		EXPECT_TRUE(expression.substitute(subject, TestFixture::s("b")).has_error());
+		EXPECT_EQ(dfa.get_error_code(), error_codes::NoMemory);
+		EXPECT_EQ(expression.substitute(subject, TestFixture::s("b")).error().code, error_codes::NoMemory);
 
-		// a match context which cannot be allocated: the defaults of PCRE2
+		// a match context which cannot be allocated: its limits are never ignored
 		basic_match_context<TestFixture::utf> context;
 		context.set_match_limit(10).set_jit_stack(32 * 1024, 64 * 1024);
 		expression.set_match_context(context);
 		allocator.fail = false;
+		EXPECT_FALSE(expression.match(subject, result));
+		EXPECT_EQ(result.get_error_code(), error_codes::NoMemory);
+		EXPECT_FALSE(expression.dfa_match(subject));
+		EXPECT_EQ(expression.substitute(subject, TestFixture::s("b")).error().code, error_codes::NoMemory);
+		expression.set_match_context(context);
 		EXPECT_TRUE(expression.match(subject));
 	}
 } // namespace pcre2cpp::test

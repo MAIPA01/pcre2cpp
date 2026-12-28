@@ -13,19 +13,18 @@ int main() {
 	using pcre2cpp::substitute_options_bits;
 
 	const pcre2cpp::regex numbers("\\d+");
-	std::cout << "first: " << numbers.substitute("1 and 22", "<$0>").get_result_value() << '\n';
+	std::cout << "first: " << numbers.substitute("1 and 22", "<$0>")->value << '\n';
 
-	const pcre2cpp::substitute_result all = numbers.substitute("1 and 22", "<$0>", 0, substitute_options_bits::Global);
-	std::cout << "all: " << all.get_result_value() << " (" << all.get_substitutions_count() << " replacements)\n";
+	const auto all = numbers.substitute("1 and 22", "<$0>", 0, substitute_options_bits::Global);
+	std::cout << "all: " << all->value << " (" << all->substitutions_count << " replacements)\n";
 
 	const pcre2cpp::regex email("(?<user>\\w+)@(?<host>\\w+)");
-	std::cout << "swapped: " << email.substitute("user@host", "${host}@${user}").get_result_value() << '\n';
+	std::cout << "swapped: " << email.substitute("user@host", "${host}@${user}")->value << '\n';
 
 	const pcre2cpp::regex word("\\w+");
-	std::cout << "upper: " << word.substitute("hello world", "\\U$0", 0, substitute_options_bits::Extended).get_result_value()
-			  << '\n';
+	std::cout << "upper: " << word.substitute("hello world", "\\U$0", 0, substitute_options_bits::Extended)->value << '\n';
 
-	const pcre2cpp::substitute_result error = word.substitute("hello", "ab${1");
-		if (error.has_error()) { std::cout << "error: " << error.get_error_message() << '\n'; }
+	const auto wrong = word.substitute("hello", "ab${1");
+		if (!wrong) { std::cout << "error: " << wrong.error().get_message() << '\n'; }
 	return 0;
 }

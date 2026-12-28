@@ -43,7 +43,7 @@ information about patterns and the library and every option of PCRE2, in UTF-8, 
   warnings.
 - **Dependencies**: [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50 (an installed PCRE2: 10.47 or newer) and
   [mstd](https://github.com/MAIPA01/mstd)
-  3.0.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
+  3.1.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
   and `PCRE2CPP_MSTD_EXTERNAL`).
 - **CMake**: 3.23+ (3.28+ for C++ modules).
 
@@ -57,34 +57,41 @@ pcre2cpp is a header-only library, so `pcre2cpp::pcre2cpp` is an `INTERFACE` tar
 
 You can enable an option using `#define option_name` or the CMake option `set(option_name ON CACHE BOOL "")`
 
-| CMake option/C++ define name            | Description                                                         | Default |
-|:----------------------------------------|:--------------------------------------------------------------------|:-------:|
-| `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE`    | makes every assert of pcre2cpp `(void)0` in release builds (NDEBUG) |   OFF   |
-| `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` | throws exceptions instead of asserts                                |   OFF   |
-| `PCRE2CPP_DISABLE_UTF8`                 | disables UTF-8 support (8-bit PCRE2 library)                        |   OFF   |
-| `PCRE2CPP_DISABLE_UTF16`                | disables UTF-16 support (16-bit PCRE2 library)                      |   OFF   |
-| `PCRE2CPP_DISABLE_UTF32`                | disables UTF-32 support (32-bit PCRE2 library)                      |   OFF   |
+| CMake option/C++ define name         | Description                                                         | Default |
+|:-------------------------------------|:--------------------------------------------------------------------|:-------:|
+| `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE` | makes every assert of pcre2cpp `(void)0` in release builds (NDEBUG) |   OFF   |
+| `PCRE2CPP_DISABLE_UTF8`              | disables UTF-8 support (8-bit PCRE2 library)                        |   OFF   |
+| `PCRE2CPP_DISABLE_UTF16`             | disables UTF-16 support (16-bit PCRE2 library)                      |   OFF   |
+| `PCRE2CPP_DISABLE_UTF32`             | disables UTF-32 support (32-bit PCRE2 library)                      |   OFF   |
 
 Asserts (`pcre2cpp_assert`) report wrong use of pcre2cpp (a wrong pattern written in the program, a group which does not
 exist): they write a message to stderr and stop debug builds (`_DEBUG` in MSVC, without `NDEBUG` in GCC and Clang), in
-release builds the function returns an empty value. With `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` the same checks throw
-`regex_exception` and `match_result_exception`.
+release builds the function returns an empty value.
 
-Data from outside of the program can be wrong in a correct program. Use the functions which return the error without an
-assert:
+Data from outside of the program can be wrong in a correct program. The functions for it return
+`pcre2cpp::expected<value, pcre2cpp::error>` (the names of `std::expected`, in every standard) without an assert. An error
+has the code of PCRE2 (`error_codes`), the offset of the error and `get_message()`:
 
 ```cpp
-// recommended for a pattern of a user, a file, ...: std::nullopt when it cannot be compiled, compiles only once
+// recommended for a pattern of a user, a file, ...
 if (const auto expression = pcre2cpp::regex::try_compile(user_pattern)) { expression->match(text); }
+else { std::cerr << expression.error().get_message(); } // "error at 3 missing closing parenthesis"
 
 // only a check, the regex is not needed (faster than compiling it)
 const bool valid = pcre2cpp::is_pattern_valid(user_pattern);
 ```
 
-Also `regex_cache::try_get` (patterns), `utf_safe_string_view::try_create` (texts) and `regex::deserialize` (an empty vector for
-wrong data).
+If the regex will be needed later, it is better to use `try_compile` at once, because it compiles the pattern only once
+(`is_pattern_valid` and then a constructor compile it twice).
 
-pcre2cpp also works without exceptions (`-fno-exceptions`).
+The same type is returned by `regex_cache::try_get`, `utf_safe_string_view::try_create`, `convert_pattern`, `substitute`,
+`serialize`, `deserialize` and `get_serialized_patterns_count`. A match without a result is not an error: `match` returns
+`false` and the result has its code (`get_error_code()`). `value()` of an error (and
+`error()` of a value) is a wrong use: it fails an assert and stops the program (`std::abort`), check the result first.
+
+pcre2cpp has no exceptions of its own and works without them (`-fno-exceptions`). Only exceptions of the C++ standard
+library (e.g. `std::bad_alloc`) and of your functions (callouts, recursion guards, allocators) pass through it, the
+objects stay valid.
 
 ### External libraries options
 
@@ -94,7 +101,7 @@ If you want to use installed libraries instead of the ones downloaded with CPM
 |:--------------------------|:-----------------------------------------------------------------------------|:-------:|
 | `PCRE2CPP_PCRE2_EXTERNAL` | Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50) |   OFF   |
 | `PCRE2CPP_PCRE2_JIT`      | Build the downloaded PCRE2 with JIT support where the CPU supports it        |   ON    |
-| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.0.0)   |   OFF   |
+| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.1.0)   |   OFF   |
 
 The downloaded PCRE2 is the newest release tested by CI (10.50). `-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another
 release.
@@ -146,14 +153,13 @@ PCRE2, mstd and fmt downloaded with CPM are installed together with pcre2cpp. Af
 You can also include components `find_package(pcre2cpp COMPONENTS comp)`. They work the same way as
 [Compilation defines options](#compilation-defines-options), but they provide separate targets you need to link.
 
-| Component name         | Option                                  | Target name                      |
-|:-----------------------|:----------------------------------------|:---------------------------------|
-| `no_assert_on_release` | `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE`    | `pcre2cpp::no_assert_on_release` |
-| `exceptions`           | `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` | `pcre2cpp::exceptions`           |
-| `no_utf8`              | `PCRE2CPP_DISABLE_UTF8`                 | `pcre2cpp::no_utf8`              |
-| `no_utf16`             | `PCRE2CPP_DISABLE_UTF16`                | `pcre2cpp::no_utf16`             |
-| `no_utf32`             | `PCRE2CPP_DISABLE_UTF32`                | `pcre2cpp::no_utf32`             |
-| `modules`              | `PCRE2CPP_BUILD_MODULES`                | `pcre2cpp::modules`              |
+| Component name         | Option                               | Target name                      |
+|:-----------------------|:-------------------------------------|:---------------------------------|
+| `no_assert_on_release` | `PCRE2CPP_DISABLE_ASSERT_ON_RELEASE` | `pcre2cpp::no_assert_on_release` |
+| `no_utf8`              | `PCRE2CPP_DISABLE_UTF8`              | `pcre2cpp::no_utf8`              |
+| `no_utf16`             | `PCRE2CPP_DISABLE_UTF16`             | `pcre2cpp::no_utf16`             |
+| `no_utf32`             | `PCRE2CPP_DISABLE_UTF32`             | `pcre2cpp::no_utf32`             |
+| `modules`              | `PCRE2CPP_BUILD_MODULES`             | `pcre2cpp::modules`              |
 
 ## C++ modules
 
@@ -175,26 +181,27 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
 ## Features
 
 - `basic_regex<Utf>` (`regex`, `u8regex`, `u16regex`, `u32regex`): compiled pattern, `is_valid()` and the compile
-  error (`get_error_code()`, `get_error_offset()`, `get_error_message()`), number of groups, `try_compile()` for a pattern
-  which can be wrong (`std::optional`).
+  error (`get_error()`), number of groups, `try_compile()` for a pattern which can be wrong.
+- `expected<Value, Error>` with the names of `std::expected` and `basic_error<Utf>` (`error`): the code of PCRE2, the offset
+  and the message of an error.
 - `match` (anywhere after an offset), `match_at` (exactly at an offset, anchored), `match_all` (every match, like the
   `/g` modifier of Perl, also with empty matches and UTF characters), `matches` (a lazy range of every match, read
   without copies), `split` (a lazy range of the parts between the matches) and `replace` (every match replaced by the
   text of a function). `split` can limit the number of splits, keep the groups of the separators and skip empty parts.
   The ranges are `std::ranges::view`s since C++20.
 - `basic_match_result<Utf>`: matched value and groups by index and by name as views of the text (no copies), global /
-  relative / in result offsets and sizes, mark and start character, error codes (`match_error_codes`) and their
+  relative / in result offsets and sizes, mark and start character, error codes (`error_codes`) and their
   messages, `fmt::format("{:1} {:name:>6}", result)` for UTF-8. All groups at once (`get_sub_results_values()`, sizes,
   offsets) are lazy views without allocation (`to_vector()` copies them). The results of one `match_all` share one block of
   offsets. A result outlives the regex which created it, the searched text has to outlive the result (a temporary
   string is refused at compile time).
 - `utf_safe_string_view`: the UTF of a text is checked once by PCRE2, the searches do not check it again.
 - Comparisons: `regex == regex` (the text of the pattern and the settings which decide the matches, `get_pattern()`,
-  `std::hash`), `result == result` (the same match of the same text, also `std::hash`), `result == match_error_codes::NoMatch`
+  `std::hash`), `result == result` (the same match of the same text, also `std::hash`), `result == error_codes::NoMatch`
   and `result == "text"`.
 - `substitute(match, replacement)`: replaces a match found before (like `PCRE2_SUBSTITUTE_MATCHED` of the C API).
 - `substitute`: the first or every match replaced (`$1`, `${name}`, extended replacements with case forcing),
-  `basic_substitute_result` with the new text and the number of replacements.
+  `basic_substitute_result` with the new text and the number of replacements or the error.
 - JIT: `jit_compile()` (much faster matching, `pcre2_jit_match` is used when it is safe), `is_jit_available()`, JIT stack
   in the match context, `jit_free_unused_memory()`.
 - `regex_cache` (optional): a pattern used many times is compiled (and JIT compiled) once, `get(pattern)` and
@@ -206,7 +213,7 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
   custom allocator (`general_context` of `pcre2cpp::allocator`: raw functions or any standard allocator, e.g.
   `std::pmr::polymorphic_allocator`) used by every memory block of the regex.
 - `basic_match_context`: match, depth, heap and offset limits, JIT stack, callouts of matches (`(?C1)`, `(?C"text")`),
-  of substitutions and case callouts. Exceptions of callouts are rethrown.
+  of substitutions and case callouts. Exceptions of callouts are rethrown after PCRE2 returns.
 - `serialize` and `deserialize`: compiled patterns saved as bytes and loaded without compiling.
 - `convert_pattern`: globs (`*.txt`, `src/**/*.cpp`) and POSIX basic and extended patterns converted to PCRE2 patterns.
 - Information about a pattern (options, limits, first and last code units, minimum length, named groups, sizes, ...)
@@ -301,7 +308,7 @@ if (expression.match(text, result)) {
 ### Names of Enums
 
 ```cpp
-to_string(pcre2cpp::match_error_codes::NoMatch);         // "NoMatch"
+to_string(pcre2cpp::error_codes::NoMatch);               // "NoMatch"
 to_string(static_cast<pcre2cpp::newline_type>(100));     // "UNKNOWN"
 to_string(pcre2cpp::compile_options_bits::Caseless | pcre2cpp::compile_options_bits::UTF); // "Caseless | UTF"
 for (const auto newline : mstd::enum_range<pcre2cpp::newline_type>) { // <mstd/enums.hpp>
@@ -326,10 +333,10 @@ if (expression.match_all("Ala ma 23 lata i 3 koty", results)) {
 
 ```cpp
 const pcre2cpp::regex expression("(?<user>\\w+)@(?<host>\\w+)");
-expression.substitute("me@host", "${host}/${user}").get_result_value(); // "host/me"
+expression.substitute("me@host", "${host}/${user}")->value; // "host/me"
 
 const pcre2cpp::regex numbers("\\d+");
-numbers.substitute("1 and 22", "<$0>", 0, pcre2cpp::substitute_options_bits::Global).get_result_value(); // "<1> and <22>"
+numbers.substitute("1 and 22", "<$0>", 0, pcre2cpp::substitute_options_bits::Global)->value; // "<1> and <22>"
 ```
 
 ### Results Are Views of the Text
@@ -378,7 +385,7 @@ expression.set_match_context(context);
 pcre2cpp::convert_context paths;
 paths.set_glob_separator('/');
 const pcre2cpp::regex sources(
-  pcre2cpp::convert_pattern("src/**/*.cpp", pcre2cpp::convert_options_bits::Glob, paths).get_pattern());
+  pcre2cpp::convert_pattern("src/**/*.cpp", pcre2cpp::convert_options_bits::Glob, paths).value());
 sources.match("src/a/main.cpp"); // true
 ```
 
@@ -435,9 +442,8 @@ Every standard from C++17 to C++26 has its presets. `linux-gcc-reflection` build
   `build/verify/<step>.log`.
 - **Patches**: `python3 tools/patch/make_patch.py <base> <file> --message <text> --forbid <word>` commits the changes,
   writes `git format-patch` of the commits after the base and checks it with `git am` and `git apply` on a clean worktree.
-- **Tests**: every test is built in four variants of the compile definitions (asserts, exceptions, disabled asserts,
-  only UTF-16): `pcre2cpp-tests`, `pcre2cpp-exceptions-tests`, `pcre2cpp-no-asserts-tests`,
-  `pcre2cpp-utf16-only-tests`. `pcre2cpp-no-exceptions-test` is built with `-fno-exceptions`. Examples are tests too
+- **Tests**: every test is built in three variants of the compile definitions (asserts, disabled asserts, only
+  UTF-16): `pcre2cpp-tests`, `pcre2cpp-no-asserts-tests`, `pcre2cpp-utf16-only-tests`. `pcre2cpp-no-exceptions-test` is built with `-fno-exceptions`. Examples are tests too
   (`ctest -L examples`).
 - **Formatting**: `cmake --build <build> --target pcre2cpp_format` (check only: `pcre2cpp_format_check`), clang-format 23.
 - **Static analysis**: `-DPCRE2CPP_ENABLE_CLANG_TIDY=ON` (preset `linux-clang-tidy`), configuration in `.clang-tidy`

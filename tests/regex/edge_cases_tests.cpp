@@ -45,7 +45,7 @@ namespace pcre2cpp::test {
 			}
 		EXPECT_EQ(ranged, all.size());
 		// pcre2_substitute does not support such matches
-		EXPECT_TRUE(expression.substitute(subject, TestFixture::s("<$0>"), 0, substitute_options_bits::Global).has_error());
+		EXPECT_FALSE(expression.substitute(subject, TestFixture::s("<$0>"), 0, substitute_options_bits::Global).has_value());
 	}
 
 	TYPED_TEST(edge_cases_tests, k_after_the_end) {
@@ -56,7 +56,7 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression.match_all(subject, all));
 		auto range = expression.matches(subject);
 		EXPECT_EQ(range.begin(), range.end());
-		EXPECT_EQ(range.get_error_code(), match_error_codes::None);
+		EXPECT_EQ(range.get_error_code(), error_codes::None);
 		typename TestFixture::result_type result;
 		ASSERT_TRUE(expression.match(subject, result));
 		EXPECT_EQ(result.get_result_size(), 0u) << "the end is not before the start";
@@ -107,7 +107,7 @@ namespace pcre2cpp::test {
 		const auto moved = std::move(expression);
 		// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move): a moved regex is invalid
 		EXPECT_FALSE(expression.is_valid());
-		EXPECT_EQ(expression.get_error_offset(), 0u);
+		EXPECT_EQ(expression.get_error().code, error_codes::None);
 		expression.set_match_context(basic_match_context<TestFixture::utf>());
 		EXPECT_FALSE(expression.match(TestFixture::t("a")));
 		// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
@@ -138,16 +138,12 @@ namespace pcre2cpp::test {
 		static_cast<void>(expression.jit_compile(jit_options_bits::PartialSoft));
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.match(TestFixture::t("xab"), result, 0, match_options_bits::PartialSoft));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::Partial);
+		EXPECT_EQ(result.get_error_code(), error_codes::Partial);
 	}
 
 	TYPED_TEST(edge_cases_tests, invalid_serialized_data) {
 		std::vector<uint8_t> bytes(64, 0);
-		EXPECT_LT(TestFixture::regex_type::get_serialized_patterns_count(bytes), 0);
-#if _PCRE2CPP_HAS_EXCEPTIONS
-		EXPECT_THROW(static_cast<void>(TestFixture::regex_type::deserialize(bytes)), basic_regex_exception<TestFixture::utf>);
-#else
-		EXPECT_TRUE(TestFixture::regex_type::deserialize(bytes).empty());
-#endif
+		EXPECT_FALSE(TestFixture::regex_type::get_serialized_patterns_count(bytes).has_value());
+		EXPECT_FALSE(TestFixture::regex_type::deserialize(bytes).has_value());
 	}
 } // namespace pcre2cpp::test

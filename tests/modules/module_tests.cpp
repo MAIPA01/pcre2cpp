@@ -36,7 +36,7 @@ TEST(module, errors) {
 	const pcre2cpp::regex expression("abc");
 	pcre2cpp::match_result result;
 	EXPECT_FALSE(expression.match("xyz", result));
-	EXPECT_EQ(result.get_error_code(), pcre2cpp::match_error_codes::NoMatch);
+	EXPECT_EQ(result.get_error_code(), pcre2cpp::error_codes::NoMatch);
 	EXPECT_EQ(pcre2cpp::generate_error_message<pcre2cpp::utf_type::Utf8>(-1), "no match");
 }
 
@@ -61,8 +61,8 @@ TEST(module, features_of_pcre2) {
 	EXPECT_FALSE(expression.get_named_sub_expressions().empty());
 
 	// the rest of the PCRE2 API
-	const pcre2cpp::convert_result glob = pcre2cpp::convert_pattern("*.txt", pcre2cpp::convert_options_bits::Glob);
-	EXPECT_FALSE(glob.has_error());
+	const auto glob = pcre2cpp::convert_pattern("*.txt", pcre2cpp::convert_options_bits::Glob);
+	EXPECT_TRUE(glob.has_value());
 	EXPECT_FALSE(pcre2cpp::get_pcre2_version().empty());
 	pcre2cpp::compile_context tables;
 	tables.set_character_tables(pcre2cpp::character_tables::from_current_locale())
@@ -72,15 +72,14 @@ TEST(module, features_of_pcre2) {
 	EXPECT_GT(callouts, 0u);
 	EXPECT_EQ(expression.get_callouts().size(), 1u);
 
-	const pcre2cpp::substitute_result replaced =
-	  expression.substitute("1 22", "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
-	EXPECT_EQ(replaced.get_result_value(), "<1> <22>");
+	const auto replaced = expression.substitute("1 22", "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
+	EXPECT_EQ(replaced->value, "<1> <22>");
 
 	pcre2cpp::dfa_match_result dfa;
 	EXPECT_TRUE(expression.dfa_match("x 7", dfa, 0, pcre2cpp::dfa_match_options_bits::Shortest));
 	EXPECT_EQ(dfa.get_result_value(), "7");
 
-	const auto regexes = pcre2cpp::regex::deserialize(expression.serialize());
+	const auto regexes = pcre2cpp::regex::deserialize(expression.serialize().value()).value();
 	ASSERT_EQ(regexes.size(), 1u);
 	EXPECT_TRUE(regexes[0].match("5"));
 }
@@ -109,7 +108,7 @@ TEST(module, ranges_text_and_format) {
 	EXPECT_EQ(pcre2cpp::to_string(pcre2cpp::newline_type::MaxNum), "Nul");
 	const auto [number] = result.get_sub_results_values<1>();
 	EXPECT_EQ(number, "1");
-	EXPECT_EQ(expression.substitute(result, "#").get_result_value(), "a# b22");
+	EXPECT_EQ(expression.substitute(result, "#")->value, "a# b22");
 	size_t parts_count = 0;
 		for (const std::string_view part : expression.split(text, 1, pcre2cpp::split_options_bits::KeepGroups)) {
 			parts_count += part.empty() ? 0 : 1;

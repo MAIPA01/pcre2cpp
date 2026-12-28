@@ -1,7 +1,7 @@
 include_guard(GLOBAL)
 
 # versions of the dependencies (tested and compatible), also used by pcre2cppConfig.cmake
-set(PCRE2CPP_MSTD_VERSION 3.0.0)
+set(PCRE2CPP_MSTD_VERSION 3.1.0)
 # the newest PCRE2, tested by CI (-DPCRE2CPP_PCRE2_VERSION=x.y builds with another release)
 if(NOT DEFINED PCRE2CPP_PCRE2_VERSION)
 	set(PCRE2CPP_PCRE2_VERSION 10.50)

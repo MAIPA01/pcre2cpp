@@ -13,7 +13,6 @@
  */
 
 #pragma once
-#pragma once
 #ifndef _PCRE2CPP_ALLOCATOR_HPP_
 #define _PCRE2CPP_ALLOCATOR_HPP_
 

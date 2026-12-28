@@ -166,17 +166,14 @@
 #pragma endregion
 
 #pragma region ERROR_HANDLING
-// wrong use of pcre2cpp (e.g. a compile error of a pattern, a missing named group) throws exceptions with
-// PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS, otherwise it is reported by pcre2cpp_assert; _PCRE2CPP_NOEXCEPT is noexcept
-// without exceptions
-#ifdef PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS
-#define _PCRE2CPP_HAS_EXCEPTIONS 1
-#define _PCRE2CPP_HAS_ASSERTS	 0
-#define _PCRE2CPP_NOEXCEPT
+// pcre2cpp throws nothing, only exceptions of functions called by PCRE2 (callouts, allocators) are caught and rethrown after
+// PCRE2 returns; without exceptions (-fno-exceptions) the function is only called
+#ifdef __cpp_exceptions
+#define _PCRE2CPP_TRY		try
+#define _PCRE2CPP_CATCH_ALL catch (...)
 #else
-#define _PCRE2CPP_HAS_EXCEPTIONS 0
-#define _PCRE2CPP_HAS_ASSERTS	 1
-#define _PCRE2CPP_NOEXCEPT		 noexcept
+#define _PCRE2CPP_TRY		if constexpr (true)
+#define _PCRE2CPP_CATCH_ALL else
 #endif
 #pragma endregion
 

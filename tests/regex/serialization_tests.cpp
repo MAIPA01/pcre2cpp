@@ -1,6 +1,7 @@
 // basic_regex::serialize and deserialize: saving compiled patterns and loading them without compiling.
 #include <pch.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #if _PCRE2CPP_HAS_CXX20
@@ -30,11 +31,12 @@ namespace pcre2cpp::test {
 	TYPED_TEST_SUITE(serialization_tests, all_utf_types, utf_type_names);
 
 	TYPED_TEST(serialization_tests, one_pattern) {
-		const std::vector<uint8_t> bytes = TestFixture::make("(?<word>[a-z]+)", compile_options_bits::Caseless).serialize();
+		const std::vector<uint8_t> bytes =
+		  TestFixture::make("(?<word>[a-z]+)", compile_options_bits::Caseless).serialize().value();
 		ASSERT_FALSE(bytes.empty());
-		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes), 1);
+		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes).value(), 1u);
 
-		const auto regexes = TestFixture::regex_type::deserialize(bytes);
+		const auto regexes = TestFixture::regex_type::deserialize(bytes).value();
 		ASSERT_EQ(regexes.size(), 1u);
 		const auto& expression = regexes.front();
 		EXPECT_TRUE(expression.is_valid());
@@ -46,13 +48,13 @@ namespace pcre2cpp::test {
 
 #if _PCRE2CPP_HAS_CXX20
 	TYPED_TEST(serialization_tests, any_contiguous_bytes) {
-		const std::vector<uint8_t> bytes = TestFixture::make("a+").serialize();
+		const std::vector<uint8_t> bytes = TestFixture::make("a+").serialize().value();
 		// e.g. a part of a bigger buffer, without a copy
 		std::vector<uint8_t> buffer(3, 0);
 		buffer.insert(buffer.end(), bytes.begin(), bytes.end());
 		const std::span<const uint8_t> part = std::span<const uint8_t>(buffer).subspan(3);
-		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(part), 1);
-		const auto regexes = TestFixture::regex_type::deserialize(part);
+		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(part).value(), 1u);
+		const auto regexes = TestFixture::regex_type::deserialize(part).value();
 		ASSERT_EQ(regexes.size(), 1u);
 		EXPECT_TRUE(regexes[0].match(TestFixture::s("baa")));
 	}
@@ -61,9 +63,9 @@ namespace pcre2cpp::test {
 	TYPED_TEST(serialization_tests, many_patterns_in_order) {
 		const std::vector<typename TestFixture::regex_type> regexes { TestFixture::make("a"), TestFixture::make("b+"),
 			TestFixture::make("(c)(d)") };
-		const auto bytes = TestFixture::regex_type::serialize(regexes);
-		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes), 3);
-		const auto loaded = TestFixture::regex_type::deserialize(bytes);
+		const auto bytes = TestFixture::regex_type::serialize(regexes).value();
+		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes).value(), 3u);
+		const auto loaded = TestFixture::regex_type::deserialize(bytes).value();
 		ASSERT_EQ(loaded.size(), 3u);
 		EXPECT_TRUE(loaded[0].match(text<TestFixture::utf>("xa")));
 		EXPECT_FALSE(loaded[0].match(text<TestFixture::utf>("xb")));
@@ -79,49 +81,40 @@ namespace pcre2cpp::test {
 			}
 	}
 
-	TYPED_TEST(serialization_tests, empty_vector) { EXPECT_TRUE(TestFixture::regex_type::serialize({}).empty()); }
+	TYPED_TEST(serialization_tests, empty_vector) { EXPECT_TRUE(TestFixture::regex_type::serialize({})->empty()); }
 
-	TYPED_TEST(serialization_tests, count_of_invalid_data) {
-		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count({}), PCRE2_ERROR_BADSERIALIZEDDATA);
-		EXPECT_LT(TestFixture::regex_type::get_serialized_patterns_count(std::vector<uint8_t>(16, 0)), 0);
-		std::vector<uint8_t> bytes = TestFixture::make("a").serialize();
+	TYPED_TEST(serialization_tests, invalid_data) {
+		// the same error for the number of patterns and for the patterns
+		const auto expect_error = [](const std::vector<uint8_t>& bytes, const error_codes code) -> void {
+			EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes).error().code, code);
+			EXPECT_EQ(TestFixture::regex_type::deserialize(bytes).error().code, code);
+		};
+		expect_error({}, error_codes::BadSerializedData);
+		std::vector<uint8_t> bytes = TestFixture::make("a").serialize().value();
 		bytes[0] ^= 0xFFu;
-		EXPECT_EQ(TestFixture::regex_type::get_serialized_patterns_count(bytes), PCRE2_ERROR_BADMAGIC);
+		expect_error(bytes, error_codes::BadMagic);
+		// the number of patterns is after the magic number, the version and the configuration
+		bytes[0] ^= 0xFFu;
+		std::fill_n(bytes.begin() + 12, 4, uint8_t { 0 });
+		expect_error(bytes, error_codes::BadSerializedData);
 	}
 
-	TYPED_TEST(serialization_tests, invalid_data_gives_no_regexes) {
-		std::vector<typename TestFixture::regex_type> regexes;
-		std::vector<uint8_t> bytes = TestFixture::make("a").serialize();
-		bytes[0] ^= 0xFFu;
-		PCRE2CPP_EXPECT_DATA_ERROR(regexes = TestFixture::regex_type::deserialize(bytes),
-		  basic_regex_exception<TestFixture::utf>);
-		EXPECT_TRUE(regexes.empty());
-		PCRE2CPP_EXPECT_DATA_ERROR(regexes = TestFixture::regex_type::deserialize(std::vector<uint8_t>(32, 0)),
-		  basic_regex_exception<TestFixture::utf>);
-		EXPECT_TRUE(regexes.empty());
-		PCRE2CPP_EXPECT_DATA_ERROR(regexes = TestFixture::regex_type::deserialize({}), basic_regex_exception<TestFixture::utf>);
-		EXPECT_TRUE(regexes.empty());
-	}
-
-#if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(serialization_tests, invalid_regex_is_reported) {
 		std::optional<typename TestFixture::regex_type> expression;
 		static_cast<void>(capture_stderr([&]() -> void { expression.emplace(TestFixture::make("(")); }));
 		ASSERT_TRUE(expression.has_value());
-		std::vector<uint8_t> bytes { 1 };
-		PCRE2CPP_EXPECT_MISUSE(bytes = expression->serialize(), std::exception, "Cannot serialize an invalid regex");
-		EXPECT_TRUE(bytes.empty());
-		bytes = { 1 };
-		PCRE2CPP_EXPECT_MISUSE(bytes = TestFixture::regex_type::serialize({ *expression }), std::exception,
-		  "Cannot serialize an invalid regex");
-		EXPECT_TRUE(bytes.empty());
+		expected<std::vector<uint8_t>, basic_error<TestFixture::utf>> bytes;
+		PCRE2CPP_EXPECT_MISUSE(bytes = expression->serialize(), "Cannot serialize an invalid regex");
+		EXPECT_EQ(bytes.error().code, error_codes::Null);
+		bytes = {};
+		PCRE2CPP_EXPECT_MISUSE(bytes = TestFixture::regex_type::serialize({ *expression }), "Cannot serialize an invalid regex");
+		EXPECT_EQ(bytes.error().code, error_codes::Null);
 
 		// the other new functions of an invalid regex
 		EXPECT_FALSE(expression->jit_compile());
 		EXPECT_FALSE(expression->is_jit_compiled());
 		EXPECT_TRUE(expression->get_callouts().empty());
 		EXPECT_FALSE(expression->dfa_match(text<TestFixture::utf>("a")));
-		EXPECT_EQ(expression->substitute(TestFixture::s("a"), TestFixture::s("b")).get_error_code(), match_error_codes::Null);
+		EXPECT_EQ(expression->substitute(TestFixture::s("a"), TestFixture::s("b")).error().code, error_codes::Null);
 	}
-#endif
 } // namespace pcre2cpp::test

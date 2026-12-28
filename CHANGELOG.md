@@ -9,6 +9,22 @@ major version was increased (the installed package is compatible only with the s
 
 ### Breaking changes
 
+- pcre2cpp has no exceptions of its own: the `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` option and define, the component
+  `exceptions`, `basic_pcre2cpp_exception`, `basic_regex_exception`, `basic_match_result_exception`, `throw_error()` and
+  the header `<pcre2cpp/exceptions/exceptions.hpp>` were removed. A wrong use is an assert, a function whose data can be
+  wrong returns `expected` with the error (see Added). Exceptions of the C++ standard library (e.g. `std::bad_alloc`) and
+  of functions of the user (callouts, recursion guards, allocators) still pass through.
+
+  | Old                                                           | New                                                      |
+  |:--------------------------------------------------------------|:---------------------------------------------------------|
+  | `try { regex(pattern) } catch (const regex_exception& e)`     | `regex::try_compile(pattern)`, `error().get_message()`   |
+  | `catch (const match_result_exception& e)` (a group)           | `has_sub_value(group)` before reading the group          |
+  | `result.throw_error()`                                        | `result.has_error()`, `result.get_error_message()`       |
+  | `<pcre2cpp/exceptions/exceptions.hpp>`                        | `<pcre2cpp/errors/error.hpp>` (`generate_error_message`) |
+  | `match_error_codes`, `<pcre2cpp/match/match_error_codes.hpp>` | `error_codes`, `<pcre2cpp/errors/error_codes.hpp>`       |
+
+- `match_error_codes` is `error_codes`: it has every error code of PCRE2, also of the compile errors and of the UTF check
+  (`error_codes::MissingClosingParenthesis`, `error_codes::Utf8Err1`), and `None` is 0 (it was 1).
 - Match results are views: `basic_match_result` keeps a view of the searched text and the offsets of the match (shared
   by all results of one `match_all`), not copies of the values. The text has to outlive the result. `get_result_value()`,
   `get_sub_result_value()` and `get_sub_results_values()` return string views, `get_result()` and `get_sub_results()`
@@ -16,20 +32,20 @@ major version was increased (the installed package is compatible only with the s
   result do not accept a temporary string (deleted overloads: the result would refer to a destroyed string).
   `basic_dfa_match_result` values are views too.
 - A regex has no state of matching (it has no match data): `substitute_options_bits::Matched` is a wrong use (reported,
-  `match_error_codes::Null`), `dfa_match_options_bits::Restart` continues the partial DFA match kept by the result (not
+  `error_codes::Null`), `dfa_match_options_bits::Restart` continues the partial DFA match kept by the result (not
   by the regex), `get_heap_frames_size()` of the last match was replaced by the static
   `get_thread_heap_frames_size()`.
 - `general_context` is created from a `pcre2cpp::allocator` (raw functions with user data or a standard allocator), not
   from two `std::function`s.
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
-- mstd 3.0.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
+- mstd 3.1.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
   (`bool any = options;` needs `static_cast<bool>(options)`), a failed assert stops debug builds also with GCC and Clang.
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
   were removed. C++17 is still the minimum, older standards fail with `#error`.
 - Repository layout: headers are in `src/include/pcre2cpp`, the C++20 module in `src/module`. The headers
   `<pcre2cpp/libs.hpp>` and `<pcre2cpp/pch.hpp>` were removed (every header includes what it uses).
-- CMake package: components are lower case (`no_assert_on_release`, `exceptions`, `no_utf8`, `no_utf16`, `no_utf32`,
-  new `modules`), the package is installed to `<prefix>/<libdir>/cmake/pcre2cpp` and links the CMake targets of PCRE2
+- CMake package: components are lower case (`no_assert_on_release`, `no_utf8`, `no_utf16`, `no_utf32`, new
+  `modules`), the package is installed to `<prefix>/<libdir>/cmake/pcre2cpp` and links the CMake targets of PCRE2
   (`PCRE2::8BIT`, `PCRE2::16BIT`, `PCRE2::32BIT`).
 - `pcre2cpp::pcre2cpp` no longer forces compile and link options on programs that use it (`-Werror`, `/WX`, `-O3`,
   `-flto`, `/fp:fast`, `-static`, coverage flags).
@@ -43,8 +59,8 @@ major version was increased (the installed package is compatible only with the s
   can outlive the result. `named_sub_values_table` was removed.
 - `match_all` returns `true` only when this call found a match (it returned `true` for any non-empty vector).
 - `match(text)` and `match_at(text)` without a result are not `noexcept` (they rethrow exceptions of callouts), and the
-  functions which allocate (`get_error_message()`, `get_sub_results_*()`, `match` with a result, `match_all`,
-  constructors of exceptions) are not `noexcept`.
+  functions which allocate (`get_error_message()`, `get_sub_results_*()`, `match` with a result, `match_all`)
+  are not `noexcept`.
 - With `compile_options_bits::DupNames` a name refers to the first group with the name which has a value (it was always
   the first group with the name).
 - Messages of failed asserts are written to stderr (they were not written anywhere). With
@@ -54,14 +70,18 @@ major version was increased (the installed package is compatible only with the s
 
 ### Added
 
+- `expected<Value, Error>` (`<pcre2cpp/errors/expected.hpp>`): a value or an error with the names of `std::expected`
+  (`has_value()`, `value()`, `error()`, `value_or()`, `operator*`, `operator->`, `unexpected`), in every standard, and
+  `basic_error<Utf>` (`error`): the code (`error_codes`), the offset and `get_message()`. Returned by
+  `basic_regex::try_compile`, `serialize`, `deserialize`, `get_serialized_patterns_count` and `substitute`,
+  `regex_cache::try_get`, `utf_safe_string_view::try_create` and `convert_pattern`.
 - JIT: `basic_regex::jit_compile(jit_options)` (modes `Complete`, `PartialSoft`, `PartialHard`), `is_jit_compiled()`,
   `get_jit_options()`, `is_jit_available()` and `jit_free_unused_memory()`. The regex gets a new compiled pattern, so
   copies used by other threads are not affected. Matches use `pcre2_jit_match` (the JIT fast path) when every check of
   `pcre2_match` would pass. The downloaded PCRE2 is built with JIT where SLJIT supports the CPU (`PCRE2CPP_PCRE2_JIT`,
   default `ON`).
 - Substitution: `basic_regex::substitute(text, replacement, offset, substitute_options, match_options)` returning
-  `basic_substitute_result` (new text, number of replacements, error code with its offset in the replacement,
-  `throw_error()` with `basic_substitute_result_exception`). Options: `Global`, `Extended`, `UnsetEmpty`,
+  `basic_substitute_result` (new text, number of replacements) or the error with its offset in the replacement. Options: `Global`, `Extended`, `UnsetEmpty`,
   `UnknownUnset`, `Literal`, `Matched`, `ReplacementOnly` (the output grows as needed).
 - Compile context: `compile_context` (newline `newline_type`, `\R` `bsr_type`, maximum pattern length and compiled
   size, maximum variable lookbehind, parentheses nesting limit, extra options, optimization directives
@@ -73,7 +93,8 @@ major version was increased (the installed package is compatible only with the s
 - Callouts: `basic_match_context::set_callout` with `basic_callout_block` (groups, mark, positions, flags),
   substitution callouts (`set_substitute_callout`, `basic_substitute_callout_block`), case callouts of extended
   substitutions (`set_substitute_case_callout`, `substitute_case`) and `basic_regex::get_callouts()`
-  (`basic_callout_info`). Exceptions thrown by callouts and the recursion guard are rethrown after PCRE2 returns.
+  (`basic_callout_info`). Exceptions thrown by callouts, the recursion guard and
+  allocators are rethrown after PCRE2 returns.
 - DFA matching: `basic_regex::dfa_match` with `dfa_match_options` (also `Shortest` and `Restart` of partial matches)
   returning `basic_dfa_match_result` (all matches at the first matching offset, the longest first). The workspace and
   the match data grow as needed.
@@ -83,8 +104,7 @@ major version was increased (the installed package is compatible only with the s
   `compile_context::set_general_context`) and `character_tables` (`from_current_locale()`, `pcre2_maketables`, set with
   `compile_context::set_character_tables`, kept alive by the patterns).
 - Pattern conversion: `convert_pattern` (globs, POSIX basic and extended patterns to PCRE2 patterns,
-  `pcre2_pattern_convert`) with `convert_options`, `convert_context` (glob escape and separator, allocator) and
-  `basic_convert_result`.
+  `pcre2_pattern_convert`) with `convert_options` and `convert_context` (glob escape and separator, allocator).
 - Information about a pattern (`pcre2_pattern_info`): `get_compile_options()`, `get_all_compile_options()`,
   `get_extra_compile_options()`, `get_back_reference_max()`, `get_bsr()`, `get_newline()`, limits of the pattern
   (`get_match_limit()`, `get_depth_limit()`, `get_heap_limit()`), `get_first_code_unit()`,
@@ -98,23 +118,21 @@ major version was increased (the installed package is compatible only with the s
   `get_text()`. A match into the same result reuses its offsets (no allocation in a loop).
 - `tools/verify/verify.py quick|full`: the checks of CI run locally with a short summary; `tools/patch/make_patch.py`:
   commits, writes one patch of the commits after a base commit and checks that it applies.
-- Every option of PCRE2 10.50: `compile_options_bits::ExtendedMore` and `AltExtendedClass` were missing; every runtime
-  error code in `match_error_codes` (DFA, JIT, substitution, serialization errors), including `PartialSubs` (PCRE2
+- Every option of PCRE2 10.50: `compile_options_bits::ExtendedMore` and `AltExtendedClass` were missing; every error
+  code in `error_codes`, including `PartialSubs` (PCRE2
   10.48), `BadOffsetLimitValue` and `FreshMatchData` (PCRE2 10.50) when `pcre2.h` defines them.
-- `basic_regex::try_compile()`: `std::optional<regex>` of a pattern which can be wrong (from a user, a file), without an
-  assert or `regex_exception`, also `regex_cache::try_get()`.
-- `basic_regex::is_valid()`, `get_error_code()`, `get_error_offset()`, `get_error_message()` (compile errors in the
-  assert mode) and `get_sub_expressions_count()`.
+- `basic_regex::try_compile()`: the regex of a pattern which can be wrong (from a user, a file) or its error, without an
+  assert, also `regex_cache::try_get()`.
+- `basic_regex::is_valid()`, `get_error()` (the compile error) and `get_sub_expressions_count()`.
 - `match_at` and `match_all` take match options.
-- `basic_regex_exception(int error_code)`.
 - `PCRE2CPP_PCRE2_VERSION` can be set to build with another release of PCRE2.
 - Lazy ranges: `basic_regex::matches(text, offset, options)` (`basic_match_range`, every match read from the match
   data of the range without copies, the start character and the mark only when they are asked for) and
   `split(text, options)` (`basic_split_range`, the parts between the matches like `re.split` of Python); input ranges
   for range-based for loops, `std::ranges::view`s since C++20. A temporary regex or text is refused at compile time.
 - `basic_regex::replace(text, function, offset, options)`: every match replaced by the text returned by a function.
-- `basic_utf_safe_string_view` (`utf_safe_string_view`): the UTF of a text is checked once by PCRE2 (`check()`,
-  `try_create()`, `utf_check_result`), every function of a regex accepts it and does not check the text again (this
+- `basic_utf_safe_string_view` (`utf_safe_string_view`): the UTF of a text is checked once by PCRE2
+  (`try_create()` returns the error of an invalid text), every function of a regex accepts it and does not check the text again (this
   also allows the JIT fast path).
 - `fmt::formatter` of UTF-8 match results: `{}` the match, `{:1}` a group, `{:name}` a named group, a format of the
   string after a second colon (`{:name:>6}`).
@@ -126,7 +144,7 @@ major version was increased (the installed package is compatible only with the s
   compile context which decide the matches; deserialized patterns are equal only to their copies), `get_hash()` and
   `std::hash<basic_regex>`.
 - Comparisons of `basic_match_result` and `basic_dfa_match_result`: with a result (the same match of the same text or
-  the same error), with a `match_error_codes` and with a text (the value of the match).
+  the same error), with an `error_codes` and with a text (the value of the match).
 - `basic_regex::substitute(match, replacement, options)`: replaces a match found before (like
   `PCRE2_SUBSTITUTE_MATCHED`): the match is searched again with the offset and the options of its search (every result,
   also of `match_all`, keeps them: one search).
@@ -162,7 +180,7 @@ major version was increased (the installed package is compatible only with the s
 - C++20 module `import pcre2cpp;` (`PCRE2CPP_BUILD_MODULES`, `pcre2cpp::modules`, component `modules`).
 - Header `<pcre2cpp/utils/string_utils.hpp>` (UTF conversions of messages) and `<pcre2cpp/utils/pattern_data.hpp>`
   (compiled pattern shared by regex copies and results).
-- Tests of every function in four variants (asserts, exceptions, disabled asserts, only UTF-16) and every UTF type,
+- Tests of every function in three variants (asserts, disabled asserts, only UTF-16) and every UTF type,
   coverage report, libFuzzer target, sanitizers, clang-tidy, install test, benchmarks with Google Benchmark (also all
   matches of a long text, substitution, JIT and DFA), examples checked as tests (also JIT, substitution, DFA, callouts,
   contexts, serialization, pattern conversion, allocator, pattern information), CMake presets, GitHub Actions (CI,
@@ -184,18 +202,14 @@ major version was increased (the installed package is compatible only with the s
 - Hashes use `mstd::hash_combine`, `hash_append` and `hash_range`.
 - Less code without changing the API:
   - the aliases of the UTF types (`u8regex`, `u16regex`, `u32regex`, `regex`, ...) are declared with one macro;
-  - `has_result()`, `get_error_message()` and `throw_error()` of the results (match, DFA, substitute, convert) come
-    from one base (`basic_convert_result` got `has_result()`);
+  - `has_result()` and `get_error_message()` of the results (match, DFA) come from one base;
   - the groups of match results and of both callout blocks are read by one base (`basic_callout_block` got
     `get_sub_results_count()`; a group of a substitute callout which starts before the match has no value, like in a
     match result);
   - the functions of a group take its index or its name (`basic_sub_result_id`: an index, a string, a string view or a
-    pointer), so every function has one version instead of two; with `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` they are
-    not `noexcept` (an unknown name throws);
+    pointer), so every function has one version instead of two;
   - a temporary string is refused by the type of the text (`utils::basic_kept_subject`) instead of six deleted
     functions;
-  - the exceptions inherit the constructors of `basic_pcre2cpp_exception` (a message, an error code, an error code with
-    its offset);
   - `utils::for_each_utf` replaces the code repeated for UTF-8, UTF-16 and UTF-32.
 
 ### Fixed
@@ -206,12 +220,12 @@ major version was increased (the installed package is compatible only with the s
   group number in the 16-bit and 32-bit libraries, not 2); group numbers above 255 were wrong in UTF-8.
 - Compile and match options were converted to `bool` before they were passed to PCRE2 (`Caseless`, `Multiline`, ... had
   no effect).
-- A pattern which could not be compiled crashed the constructor of `basic_regex` without exceptions; the regex is
+- A pattern which could not be compiled crashed the constructor of `basic_regex` with asserts; the regex is
   invalid now and never matches.
 - `generate_error_message` returned 120 code units (the message and zeros), now only the message.
 - `has_sub_value(name)` and the getters by name crashed for a default constructed result or a result with an error;
   getters of a missing group read out of range after a failed assert.
-- `convert_any_utf_to_utf8` (messages of exceptions and asserts) cut characters outside ASCII to one byte.
+- `convert_any_utf_to_utf8` (messages of asserts) cut characters outside ASCII to one byte.
 - Copies of a regex shared one match data (a data race when they were used by different threads).
 - `match_at` searched the whole text instead of an anchored match.
 - The coverage of the headers was measured only by the examples: clang has no coverage mapping of the code of a

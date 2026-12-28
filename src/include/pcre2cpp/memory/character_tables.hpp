@@ -20,6 +20,7 @@
 
 #include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
 #include <cstdint>
@@ -58,6 +59,7 @@ namespace pcre2cpp {
 			using pcre2_data_t = utils::pcre2_data<default_utf_type>;
 			character_tables tables;
 			const uint8_t* const data = pcre2_data_t::maketables(context.get_native<default_utf_type>());
+			utils::rethrow_pending_exception();
 				if (data != nullptr) {
 					// the deleter keeps the allocator alive
 					tables._tables = std::shared_ptr<const uint8_t>(data, [context](const uint8_t* const pointer) -> void {

@@ -68,7 +68,7 @@ namespace pcre2cpp::test {
 		static_cast<void>(copy.jit_compile());
 		expression.reset();
 		EXPECT_TRUE(copy.match(TestFixture::s("a 2")));
-		const auto loaded = TestFixture::regex_type::deserialize(copy.serialize());
+		const auto loaded = TestFixture::regex_type::deserialize(copy.serialize().value()).value();
 		ASSERT_EQ(loaded.size(), 1u);
 		EXPECT_TRUE(loaded[0].match(TestFixture::s("a 3")));
 	}
@@ -78,9 +78,8 @@ namespace pcre2cpp::test {
 		context.set_character_tables(character_tables::from_current_locale());
 		const std::vector<typename TestFixture::regex_type> regexes { typename TestFixture::regex_type(TestFixture::s("a")),
 			typename TestFixture::regex_type(TestFixture::s("b"), compile_options_bits::None, context) };
-		std::vector<uint8_t> bytes;
-		PCRE2CPP_EXPECT_MISUSE(bytes = TestFixture::regex_type::serialize(regexes), basic_regex_exception<TestFixture::utf>,
-		  "Failed to serialize patterns");
-		EXPECT_TRUE(bytes.empty());
+		const auto bytes = TestFixture::regex_type::serialize(regexes);
+		ASSERT_FALSE(bytes.has_value());
+		EXPECT_EQ(bytes.error().code, error_codes::MixedTables);
 	}
 } // namespace pcre2cpp::test

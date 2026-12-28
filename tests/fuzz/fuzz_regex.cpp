@@ -111,19 +111,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 		}
 	require(idx == results.size());
 
-	const pcre2cpp::substitute_result replaced =
-	  expression.substitute(subject, "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
-		if (!replaced.has_error()) {
-			require(replaced.get_substitutions_count() == results.size());
+	const auto replaced = expression.substitute(subject, "<$0>", 0, pcre2cpp::substitute_options_bits::Global);
+		if (replaced.has_value()) {
+			require(replaced->substitutions_count == results.size());
 			// replace with a function gives the same text
 			const std::string with_function = expression.replace(subject,
 			  [](const pcre2cpp::match_result& match) { return "<" + std::string(match.get_result_value()) + ">"; });
-			require(with_function == replaced.get_result_value());
+			require(with_function == replaced->value);
 			// substitute with the first match found before gives the same text
 				if (!results.empty()) {
-					const pcre2cpp::substitute_result matched =
+					const auto matched =
 					  expression.substitute(results.front(), "<$0>", pcre2cpp::substitute_options_bits::Global);
-					require(matched.has_error() || matched.get_result_value() == replaced.get_result_value());
+					require(!matched || matched->value == replaced->value);
 				}
 		}
 
@@ -137,8 +136,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 	require(joined == subject);
 
 	// the UTF check of utf_safe_string_view is the check of PCRE2
-	const pcre2cpp::utf_check_result utf = pcre2cpp::utf_safe_string_view::check(subject);
+	const auto utf = pcre2cpp::utf_safe_string_view::try_create(subject);
 	const pcre2cpp::regex utf_expression("", pcre2cpp::compile_options_bits::UTF);
-	require(utf.is_valid() == utf_expression.match(subject));
+	require(utf.has_value() == utf_expression.match(subject));
 	return 0;
 }

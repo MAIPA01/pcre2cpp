@@ -112,7 +112,7 @@ namespace pcre2cpp::test {
 		match++;
 		EXPECT_EQ(match, range.end());
 		EXPECT_EQ(range.end(), match);
-		EXPECT_EQ(range.get_error_code(), match_error_codes::None);
+		EXPECT_EQ(range.get_error_code(), error_codes::None);
 		++match;
 		EXPECT_EQ(match, range.end()) << "advancing the end does nothing";
 	}
@@ -135,11 +135,11 @@ namespace pcre2cpp::test {
 
 		auto bad_offset = expression.matches(TestFixture::t("a"), 2);
 		EXPECT_EQ(bad_offset.begin(), bad_offset.end());
-		EXPECT_EQ(bad_offset.get_error_code(), match_error_codes::BadOffset);
+		EXPECT_EQ(bad_offset.get_error_code(), error_codes::BadOffset);
 
 		basic_match_range<TestFixture::utf> empty;
 		EXPECT_EQ(empty.begin(), empty.end());
-		EXPECT_EQ(empty.get_error_code(), match_error_codes::Null);
+		EXPECT_EQ(empty.get_error_code(), error_codes::Null);
 	}
 
 	TYPED_TEST(match_range_tests, split) {
@@ -171,14 +171,14 @@ namespace pcre2cpp::test {
 		auto part  = range.begin();
 		EXPECT_EQ(*part, TestFixture::s("a"));
 		EXPECT_EQ(part->size(), 1u);
-		EXPECT_EQ(range.get_error_code(), match_error_codes::None);
+		EXPECT_EQ(range.get_error_code(), error_codes::None);
 		EXPECT_NE(part, range.end());
 		++part;
 		EXPECT_EQ(part, range.end());
 
 		basic_split_range<TestFixture::utf> empty;
 		EXPECT_EQ(empty.begin(), empty.end()) << "no parts without a regex";
-		EXPECT_EQ(empty.get_error_code(), match_error_codes::Null);
+		EXPECT_EQ(empty.get_error_code(), error_codes::Null);
 	}
 
 	TYPED_TEST(match_range_tests, replace_with_a_function) {
@@ -213,7 +213,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(match->get_result_global_offset(), 0u);
 		EXPECT_THROW(++match, std::runtime_error);
 		EXPECT_EQ(match, range.end());
-		EXPECT_EQ(range.get_error_code(), match_error_codes::Callout);
+		EXPECT_EQ(range.get_error_code(), error_codes::Callout);
 	}
 
 	TYPED_TEST(match_range_tests, lazy_views_of_groups) {

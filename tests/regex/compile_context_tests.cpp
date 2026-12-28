@@ -170,21 +170,13 @@ namespace pcre2cpp::test {
 		  std::runtime_error);
 	}
 
-#if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(compile_context_tests, error_of_compile_context_is_reported) {
 		compile_context context;
 		context.set_max_pattern_length(1);
 		std::optional<typename TestFixture::regex_type> expression;
-		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("ab", context)), std::exception, "pattern string is longer");
+		PCRE2CPP_EXPECT_MISUSE(expression.emplace(TestFixture::make("ab", context)), "pattern string is longer");
 		ASSERT_TRUE(expression.has_value());
 		EXPECT_FALSE(expression->is_valid());
-		EXPECT_EQ(expression->get_error_code(), PCRE2_ERROR_PATTERN_STRING_TOO_LONG);
+		EXPECT_EQ(expression->get_error().code, error_codes::PatternStringTooLong);
 	}
-#else
-	TYPED_TEST(compile_context_tests, error_of_compile_context_is_reported) {
-		compile_context context;
-		context.set_max_pattern_length(1);
-		EXPECT_THROW(static_cast<void>(TestFixture::make("ab", context)), basic_regex_exception<TestFixture::utf>);
-	}
-#endif
 } // namespace pcre2cpp::test

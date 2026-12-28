@@ -26,6 +26,12 @@
 #include <string_view>
 
 /**
+ * @defgroup pcre2cpp_match match
+ * @ingroup pcre2cpp
+ * @brief Match options and match results.
+ */
+
+/**
  * @defgroup pcre2cpp_match_match_options match_options
  * @ingroup pcre2cpp_match
  * @brief Options of a match (<pcre2cpp/match/match_options.hpp>).
@@ -56,9 +62,9 @@ namespace pcre2cpp {
 		NoJIT					= PCRE2_NO_JIT,
 		/// @brief Do not check the subject for UTF validity(only relevant if compile_options::UTF was set at compile time)
 		NoUTFCheck				= PCRE2_NO_UTF_CHECK,
-		/// @brief Return match_error_codes::Partial for a partial match even if there is a full match
+		/// @brief Return error_codes::Partial for a partial match even if there is a full match
 		PartialHard				= PCRE2_PARTIAL_HARD,
-		/// @brief Return match_error_codes::Partial for a partial match if no full matches are found
+		/// @brief Return error_codes::Partial for a partial match if no full matches are found
 		PartialSoft				= PCRE2_PARTIAL_SOFT,
 		/// @brief Every value of the enum (all bits which have a name, e.g. to check or to iterate them).
 		All = Anchored | CopyMatchedSubject | DisableRecurseLoopCheck | EndAnchored | NotBOL | NotEOL | NotEmpty |
@@ -114,9 +120,9 @@ namespace pcre2cpp {
 		NotEmptyAtStart	   = PCRE2_NOTEMPTY_ATSTART,
 		/// @brief Do not check the subject for UTF validity (only relevant if compile_options_bits::UTF was set)
 		NoUTFCheck		   = PCRE2_NO_UTF_CHECK,
-		/// @brief Return match_error_codes::Partial for a partial match even if there is a full match
+		/// @brief Return error_codes::Partial for a partial match even if there is a full match
 		PartialHard		   = PCRE2_PARTIAL_HARD,
-		/// @brief Return match_error_codes::Partial for a partial match if no full matches are found
+		/// @brief Return error_codes::Partial for a partial match if no full matches are found
 		PartialSoft		   = PCRE2_PARTIAL_SOFT,
 		/// @brief Continue a partial match with more text (the workspace of the previous dfa_match kept by the result)
 		Restart			   = PCRE2_DFA_RESTART,

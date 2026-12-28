@@ -50,9 +50,9 @@ namespace pcre2cpp {
 		Global			= PCRE2_SUBSTITUTE_GLOBAL,
 		/// @brief Extended replacement: \\ escapes, ${n:-default}, ${n:+set:unset} and case forcing (\\U, \\L, \\u, \\l, \\E)
 		Extended		= PCRE2_SUBSTITUTE_EXTENDED,
-		/// @brief A group which is not set is inserted as an empty string (otherwise match_error_codes::Unset)
+		/// @brief A group which is not set is inserted as an empty string (otherwise error_codes::Unset)
 		UnsetEmpty		= PCRE2_SUBSTITUTE_UNSET_EMPTY,
-		/// @brief An unknown group is treated as an unset group (otherwise match_error_codes::NoSubstring)
+		/// @brief An unknown group is treated as an unset group (otherwise error_codes::NoSubstring)
 		UnknownUnset	= PCRE2_SUBSTITUTE_UNKNOWN_UNSET,
 		/// @brief The replacement is a literal string ($ is not special)
 		Literal			= PCRE2_SUBSTITUTE_LITERAL,

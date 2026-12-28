@@ -20,8 +20,8 @@
 
 #include <mstd/hash.hpp>
 
-#include <pcre2cpp/exceptions/exceptions.hpp>
-#include <pcre2cpp/match/match_error_codes.hpp>
+#include <pcre2cpp/errors/error.hpp>
+#include <pcre2cpp/errors/error_codes.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
@@ -55,7 +55,7 @@ namespace pcre2cpp {
 	template<utf_type Utf>
 	class basic_dfa_match_result
 		: public utils::result_comparisons<basic_dfa_match_result<Utf>, typename utils::pcre2_data<Utf>::string_view_type>,
-		  public utils::result_errors<basic_dfa_match_result<Utf>, Utf, basic_match_result_exception> {
+		  public utils::result_errors<basic_dfa_match_result<Utf>, Utf> {
 	public:
 		/// @brief Offset returned when there is no value (or an error).
 		static constexpr size_t bad_offset = std::numeric_limits<size_t>::max();
@@ -82,7 +82,7 @@ namespace pcre2cpp {
 		};
 
 		/// @brief Error code or result data.
-		std::variant<match_error_codes, _value_result_data> _data = _value_result_data();
+		std::variant<error_codes, _value_result_data> _data = _value_result_data();
 		/// @brief Match data and workspace of the match (kept for dfa_match_options_bits::Restart and used again).
 		std::shared_ptr<utils::basic_dfa_state<Utf>> _state;
 
@@ -91,7 +91,6 @@ namespace pcre2cpp {
 		  std::vector<size_t> sizes) noexcept
 			: _data(_value_result_data { search_offset, relative_offset, value, std::move(sizes) }) {}
 
-		/// @brief Returns the data of a result with value or nullptr.
 		/// @brief Returns true for the same matches of the same text (a view of the same text) or the same error.
 		[[nodiscard]] static bool _equals(const basic_dfa_match_result& left, const basic_dfa_match_result& right) noexcept {
 				if (left.get_error_code() != right.get_error_code() || left.has_value() != right.has_value()) { return false; }
@@ -101,6 +100,7 @@ namespace pcre2cpp {
 			return left_data.value.data() == right_data.value.data() && left_data.sizes == right_data.sizes;
 		}
 
+		/// @brief Returns the data of a result with value or nullptr.
 		[[nodiscard]] const _value_result_data* _value_data() const noexcept {
 			const auto* const data = std::get_if<_value_result_data>(&_data);
 			return data != nullptr && !data->sizes.empty() ? data : nullptr;
@@ -114,15 +114,15 @@ namespace pcre2cpp {
 		 * @brief Result with an error.
 		 * @param error_code error of the match
 		 */
-		explicit basic_dfa_match_result(const match_error_codes error_code) noexcept : _data(error_code) {}
+		explicit basic_dfa_match_result(const error_codes error_code) noexcept : _data(error_code) {}
 
 		/// @brief Returns true when the result holds an error.
-		[[nodiscard]] bool has_error() const noexcept { return std::holds_alternative<match_error_codes>(_data); }
+		[[nodiscard]] bool has_error() const noexcept { return std::holds_alternative<error_codes>(_data); }
 
-		/// @brief Returns the error code (match_error_codes::None without error).
-		[[nodiscard]] match_error_codes get_error_code() const noexcept {
-				if (const auto* const error = std::get_if<match_error_codes>(&_data)) { return *error; }
-			return match_error_codes::None;
+		/// @brief Returns the error code (error_codes::None without error).
+		[[nodiscard]] error_codes get_error_code() const noexcept {
+				if (const auto* const error = std::get_if<error_codes>(&_data)) { return *error; }
+			return error_codes::None;
 		}
 
 		/// @brief Returns true when the result has at least one match.

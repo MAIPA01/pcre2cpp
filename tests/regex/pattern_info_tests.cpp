@@ -106,7 +106,6 @@ namespace pcre2cpp::test {
 		EXPECT_GT(TestFixture::regex_type::get_thread_heap_frames_size(), 0u) << "kept by the match data of the thread";
 	}
 
-#if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(pattern_info_tests, invalid_regex_has_default_values) {
 		std::optional<typename TestFixture::regex_type> expression;
 		static_cast<void>(capture_stderr([&]() -> void { expression.emplace(TestFixture::make("(")); }));
@@ -119,5 +118,4 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(expression->get_named_sub_expressions().empty());
 		EXPECT_EQ(expression->get_jit_options().value(), 0u);
 	}
-#endif
 } // namespace pcre2cpp::test

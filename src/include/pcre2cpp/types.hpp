@@ -40,13 +40,7 @@ namespace pcre2cpp {
 	} // namespace utils
 
 	template<utf_type Utf>
-	class basic_pcre2cpp_exception;
-	template<utf_type Utf>
-	class basic_regex_exception;
-	template<utf_type Utf>
-	class basic_match_result_exception;
-	template<utf_type Utf>
-	class basic_substitute_result_exception;
+	struct basic_error;
 
 	template<utf_type Utf>
 	struct basic_match_value;
@@ -56,7 +50,7 @@ namespace pcre2cpp {
 	template<utf_type Utf>
 	class basic_dfa_match_result;
 	template<utf_type Utf>
-	class basic_substitute_result;
+	struct basic_substitute_result;
 	template<utf_type Utf>
 	class basic_callout_block;
 	template<utf_type Utf>

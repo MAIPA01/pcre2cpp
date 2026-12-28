@@ -13,9 +13,8 @@ endif()
 # every component is an INTERFACE target which enables one option of pcre2cpp (pcre2cpp::<component>), modules creates
 # pcre2cpp::modules from the installed module interface (compiled in the project that uses it: CMake 3.28+, Ninja or
 # Visual Studio, a compiler with C++20 modules)
-set(_pcre2cpp_components no_assert_on_release exceptions no_utf8 no_utf16 no_utf32 modules)
+set(_pcre2cpp_components no_assert_on_release no_utf8 no_utf16 no_utf32 modules)
 set(_pcre2cpp_no_assert_on_release_define PCRE2CPP_DISABLE_ASSERT_ON_RELEASE)
-set(_pcre2cpp_exceptions_define PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS)
 set(_pcre2cpp_no_utf8_define PCRE2CPP_DISABLE_UTF8)
 set(_pcre2cpp_no_utf16_define PCRE2CPP_DISABLE_UTF16)
 set(_pcre2cpp_no_utf32_define PCRE2CPP_DISABLE_UTF32)

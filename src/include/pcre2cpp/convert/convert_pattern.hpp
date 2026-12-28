@@ -18,11 +18,13 @@
 
 #include <pcre2cpp/config.hpp>
 
-#include <pcre2cpp/exceptions/exceptions.hpp>
+#include <pcre2cpp/errors/error.hpp>
+#include <pcre2cpp/errors/error_codes.hpp>
+#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
-#include <pcre2cpp/utils/result_comparisons.hpp>
 
 #include <mstd/enums.hpp>
 #include <mstd/flags.hpp>
@@ -32,7 +34,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -149,76 +150,25 @@ namespace pcre2cpp {
 	};
 
 	/**
-	 * @brief Result of convert_pattern: a PCRE2 pattern or a PCRE2 error code with its offset in the converted pattern.
-	 * @tparam Utf UTF type
-	 */
-	template<utf_type Utf>
-	class basic_convert_result : public utils::result_errors<basic_convert_result<Utf>, Utf, basic_regex_exception> {
-	public:
-		/// @brief Offset returned when there is no error.
-		static constexpr size_t bad_offset = std::numeric_limits<size_t>::max();
-
-		/// @brief String type of the UTF type.
-		using string_type				   = typename utils::pcre2_data<Utf>::string_type;
-
-	private:
-		/// @brief Converted pattern.
-		string_type _pattern;
-		/// @brief PCRE2 error code (0 without error).
-		int _error_code		 = 0;
-		/// @brief Offset of the error in the pattern.
-		size_t _error_offset = bad_offset;
-
-	public:
-		/// @brief Result without error and with an empty pattern.
-		basic_convert_result() noexcept = default;
-
-		/**
-		 * @brief Result with a pattern.
-		 * @param pattern converted pattern
-		 */
-		explicit basic_convert_result(string_type pattern) noexcept : _pattern(std::move(pattern)) {}
-
-		/**
-		 * @brief Result with an error.
-		 * @param error_code PCRE2 error code
-		 * @param error_offset offset of the error in the converted pattern
-		 */
-		basic_convert_result(const int error_code, const size_t error_offset) noexcept
-			: _error_code(error_code), _error_offset(error_offset) {}
-
-		/// @brief Returns true when the conversion failed.
-		[[nodiscard]] bool has_error() const noexcept { return _error_code != 0; }
-
-		/// @brief Returns the PCRE2 error code (0 without error).
-		[[nodiscard]] int get_error_code() const noexcept { return _error_code; }
-
-		/// @brief Returns the offset of the error in the converted pattern (bad_offset without error).
-		[[nodiscard]] size_t get_error_offset() const noexcept { return has_error() ? _error_offset : bad_offset; }
-
-		/// @brief Returns the PCRE2 pattern (empty for an error).
-		[[nodiscard]] const string_type& get_pattern() const noexcept { return _pattern; }
-	};
-
-	/// @brief basic_convert_result for the default UTF type (also u8convert_result, u16convert_result and
-	/// u32convert_result).
-	_PCRE2CPP_UTF_ALIASES(basic_convert_result, convert_result);
-
-	/**
 	 * @brief Converts a glob or a POSIX pattern to a PCRE2 pattern (pcre2_pattern_convert).
-	 * @details The result is compiled like any other pattern, e.g. basic_regex(result.get_pattern()). A glob matches the
+	 * @details The result is compiled like any other pattern, e.g. basic_regex(*result). A glob matches the
 	 * whole text (the converted pattern is anchored).
 	 * @tparam Utf UTF type of the pattern
 	 * @param pattern glob or POSIX pattern
 	 * @param opts type of the pattern (convert_options_bits::Glob, PosixBasic or PosixExtended) and options
 	 * @param context escape and separator characters of globs and the allocator
-	 * @return the PCRE2 pattern or the error
+	 * @return the PCRE2 pattern or the error (its offset is the offset in the converted pattern)
 	 */
 	template<utf_type Utf = default_utf_type>
-	[[nodiscard]] basic_convert_result<Utf> convert_pattern(const typename utils::pcre2_data<Utf>::string_view_type pattern,
-	  const convert_options opts, const convert_context& context = convert_context()) {
+	expected<typename utils::pcre2_data<Utf>::string_type, basic_error<Utf>> convert_pattern(
+	  const typename utils::pcre2_data<Utf>::string_view_type pattern, const convert_options opts,
+	  const convert_context& context = convert_context()
+	) {
 		using pcre2_data_t = utils::pcre2_data<Utf>;
 		using char_type	   = typename pcre2_data_t::string_char_type;
+		const auto error   = [](const int code, const size_t offset = basic_error<Utf>::bad_offset) -> auto {
+			return unexpected(basic_error<Utf> { static_cast<error_codes>(code), offset });
+		};
 
 		struct deleter {
 			void operator()(typename pcre2_data_t::convert_ctx_type* const ctx) const noexcept {
@@ -233,16 +183,17 @@ namespace pcre2cpp {
 		std::unique_ptr<typename pcre2_data_t::convert_ctx_type, deleter> native(
 		  pcre2_data_t::convert_context_create(context.get_general_context().template get_native<Utf>())
 		);
-			if (native == nullptr) { return basic_convert_result<Utf>(PCRE2_ERROR_NOMEMORY, 0); }
+		utils::rethrow_pending_exception();
+			if (native == nullptr) { return error(PCRE2_ERROR_NOMEMORY); }
 			if (const auto escape = context.get_glob_escape()) {
 					if (const int code = pcre2_data_t::set_glob_escape(native.get(), static_cast<uint32_t>(*escape)); code != 0) {
-						return basic_convert_result<Utf>(code, 0);
+						return error(code);
 					}
 			}
 			if (const auto separator = context.get_glob_separator()) {
 					if (const int code = pcre2_data_t::set_glob_separator(native.get(), static_cast<uint32_t>(*separator));
 					  code != 0) {
-						return basic_convert_result<Utf>(code, 0);
+						return error(code);
 					}
 			}
 
@@ -250,12 +201,10 @@ namespace pcre2cpp {
 		size_t length							  = 0;
 		const int code = pcre2_data_t::pattern_convert(utils::text_ptr<Utf>(pattern), pattern.size(), opts.value(), &buffer,
 		  &length, native.get());
-			if (code != 0) { return basic_convert_result<Utf>(code, length); }
-
 		const std::unique_ptr<typename pcre2_data_t::uchar_type, deleter> owner(buffer);
-		return basic_convert_result<Utf>(
-		  typename basic_convert_result<Utf>::string_type(reinterpret_cast<const char_type*>(buffer), length)
-		);
+		utils::rethrow_pending_exception();
+			if (code != 0) { return error(code, length); }
+		return typename pcre2_data_t::string_type(reinterpret_cast<const char_type*>(buffer), length);
 	}
 } // namespace pcre2cpp
 

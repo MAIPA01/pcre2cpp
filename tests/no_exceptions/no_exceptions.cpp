@@ -27,7 +27,7 @@ namespace {
 		require(!pcre2cpp::is_pattern_valid<Utf>(str("(((a)))"), pcre2cpp::compile_options_bits::None, compile_context));
 
 		regex_type regex(str("(\\w)(?C1)(\\d)"), pcre2cpp::compile_options_bits::None, compile_context);
-		require(regex.is_valid() && !regex_type::try_compile(str("(")).has_value());
+		require(regex.is_valid() && !regex_type::try_compile(str("(")));
 		int callouts = 0;
 		pcre2cpp::basic_match_context<Utf> match_context;
 		match_context.set_jit_stack(32 * 1024, 64 * 1024).set_callout([&callouts](const auto&) -> int {
@@ -43,8 +43,8 @@ namespace {
 		require(regex.replace(text, [](const auto& match) -> string_type {
 			return string_type(match.get_sub_result_value(1)) + char_type('-');
 		}) == str("1- 2-"));
-		require(regex_type::deserialize(regex.serialize()).size() == 1);
-		require(pcre2cpp::convert_pattern<Utf>(str("*.txt"), pcre2cpp::convert_options_bits::Glob).has_result());
+		require(regex_type::deserialize(regex.serialize().value())->size() == 1);
+		require(pcre2cpp::convert_pattern<Utf>(str("*.txt"), pcre2cpp::convert_options_bits::Glob).has_value());
 		pcre2cpp::release_thread_match_data();
 	}
 } // namespace

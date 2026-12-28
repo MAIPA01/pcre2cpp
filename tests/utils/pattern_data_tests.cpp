@@ -45,8 +45,7 @@ namespace pcre2cpp::test {
 		const auto data = TestFixture::compile("(\\d+)-(\\w+)");
 		EXPECT_TRUE(data.is_valid());
 		EXPECT_NE(data.get_code(), nullptr);
-		EXPECT_EQ(data.get_error_code(), 0);
-		EXPECT_EQ(data.get_error_offset(), 0u);
+		EXPECT_EQ(data.get_error().code, error_codes::None);
 		EXPECT_TRUE(data.get_named_sub_names().empty());
 		EXPECT_FALSE(data.is_utf_mode());
 	}
@@ -55,8 +54,8 @@ namespace pcre2cpp::test {
 		const auto data = TestFixture::compile("ab(c");
 		EXPECT_FALSE(data.is_valid());
 		EXPECT_EQ(data.get_code(), nullptr);
-		EXPECT_EQ(data.get_error_code(), PCRE2_ERROR_MISSING_CLOSING_PARENTHESIS);
-		EXPECT_EQ(data.get_error_offset(), 4u);
+		EXPECT_EQ(data.get_error().code, error_codes::MissingClosingParenthesis);
+		EXPECT_EQ(data.get_error().offset, 4u);
 		EXPECT_TRUE(data.get_named_sub_names().empty());
 	}
 

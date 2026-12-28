@@ -59,7 +59,7 @@ u16regex and u32regex work like regex with their string types. (`examples/utf16_
 
 ## Error handling {#example_error_handling}
 
-Checks a pattern and reads the error code of a failed match. (`examples/error_handling/main.cpp`)
+Compiles a pattern of a user, shows the error of a wrong one and reads the error code of a failed match. (`examples/error_handling/main.cpp`)
 
 @include{lineno} error_handling/main.cpp
 

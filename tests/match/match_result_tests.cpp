@@ -40,7 +40,7 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(result.has_error());
 		EXPECT_TRUE(result.has_result());
 		EXPECT_FALSE(result.has_value());
-		EXPECT_EQ(result.get_error_code(), match_error_codes::None);
+		EXPECT_EQ(result.get_error_code(), error_codes::None);
 		EXPECT_TRUE(result.get_error_message().empty());
 		EXPECT_EQ(result.get_search_offset(), TestFixture::Bad);
 		EXPECT_EQ(result.get_result().relative_offset, TestFixture::Bad);
@@ -62,11 +62,11 @@ namespace pcre2cpp::test {
 	}
 
 	TYPED_TEST(match_result_tests, error_result_has_only_error) {
-		const typename TestFixture::result_type result(match_error_codes::MatchLimit);
+		const typename TestFixture::result_type result(error_codes::MatchLimit);
 		EXPECT_TRUE(result.has_error());
 		EXPECT_FALSE(result.has_result());
 		EXPECT_FALSE(result.has_value());
-		EXPECT_EQ(result.get_error_code(), match_error_codes::MatchLimit);
+		EXPECT_EQ(result.get_error_code(), error_codes::MatchLimit);
 		EXPECT_EQ(utf8(result.get_error_message()), "match limit exceeded");
 		EXPECT_EQ(result.get_search_offset(), TestFixture::Bad);
 		EXPECT_TRUE(result.get_result_value().empty());
@@ -129,20 +129,17 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(result.get_sub_result(1).relative_offset, 0u);
 	}
 
-#if _PCRE2CPP_HAS_ASSERTS
 	TYPED_TEST(match_result_tests, missing_group_is_reported) {
 		const auto result = TestFixture::match("(a)|(b)", "b");
 		sub_match_value sub { 0, 0 };
-		PCRE2CPP_EXPECT_MISUSE(sub = result.get_sub_result(0), std::exception,
-		  "Subexpression index 0 out of bounds or has no value");
+		PCRE2CPP_EXPECT_MISUSE(sub = result.get_sub_result(0), "Subexpression index 0 out of bounds or has no value");
 		EXPECT_EQ(sub.relative_offset, TestFixture::Bad);
 		EXPECT_EQ(sub.size, 0u);
-		PCRE2CPP_EXPECT_MISUSE(sub = result.get_sub_result(9), std::exception,
-		  "Subexpression index 9 out of bounds or has no value");
+		PCRE2CPP_EXPECT_MISUSE(sub = result.get_sub_result(9), "Subexpression index 9 out of bounds or has no value");
 		EXPECT_EQ(sub.relative_offset, TestFixture::Bad);
 
 		const typename TestFixture::result_type empty;
-		PCRE2CPP_EXPECT_MISUSE(std::ignore = empty.get_sub_result(0), std::exception, "out of bounds");
+		PCRE2CPP_EXPECT_MISUSE(std::ignore = empty.get_sub_result(0), "out of bounds");
 	}
 
 	TYPED_TEST(match_result_tests, unknown_group_name_is_reported) {
@@ -150,22 +147,22 @@ namespace pcre2cpp::test {
 		const auto name	  = TestFixture::s("letter");
 
 		size_t offset	  = 0;
-		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_global_offset(name), std::exception,
+		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_global_offset(name),
 		  "Subexpression with provided name 'letter' not found");
 		EXPECT_EQ(offset, TestFixture::Bad);
-		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_relative_offset(name), std::exception, "'letter'");
+		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_relative_offset(name), "'letter'");
 		EXPECT_EQ(offset, TestFixture::Bad);
-		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_in_result_offset(name), std::exception, "'letter'");
+		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_in_result_offset(name), "'letter'");
 		EXPECT_EQ(offset, TestFixture::Bad);
-		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_size(name), std::exception, "'letter'");
+		PCRE2CPP_EXPECT_MISUSE(offset = result.get_sub_result_size(name), "'letter'");
 		EXPECT_EQ(offset, 0u);
 
 		string_t<TestFixture::utf> value = TestFixture::s("x");
-		PCRE2CPP_EXPECT_MISUSE(value = result.get_sub_result_value(name), std::exception, "'letter'");
+		PCRE2CPP_EXPECT_MISUSE(value = result.get_sub_result_value(name), "'letter'");
 		EXPECT_TRUE(value.empty());
 
 		sub_match_value sub { 0, 0 };
-		PCRE2CPP_EXPECT_MISUSE(sub = result.get_sub_result(name), std::exception, "'letter'");
+		PCRE2CPP_EXPECT_MISUSE(sub = result.get_sub_result(name), "'letter'");
 		EXPECT_EQ(sub.relative_offset, TestFixture::Bad);
 	}
 
@@ -177,7 +174,6 @@ namespace pcre2cpp::test {
 		});
 		EXPECT_TRUE(error.empty()) << error;
 	}
-#endif
 
 	TYPED_TEST(match_result_tests, group_by_index_or_any_text_of_its_name) {
 		const auto result					  = TestFixture::match("(?<year>\\d{4})-(?<day>x)?", "on 2024-");

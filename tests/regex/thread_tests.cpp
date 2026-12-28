@@ -34,13 +34,13 @@ namespace pcre2cpp::test {
 					for (size_t i = 0; i != 200; ++i) {
 						typename TestFixture::result_type result;
 						std::vector<typename TestFixture::result_type> all;
-						const bool ok = expression.match(subject, result, 3) &&
-										result.get_sub_result_value(1) == TestFixture::s("dd") &&
-										expression.match_all(subject, all) && all.size() == 3 &&
-										expression.match(subject, 0, match_options_bits::NoJIT) &&
-										expression.dfa_match(subject, 4) && !expression.dfa_match(subject, 18) &&
-										expression.substitute(subject, TestFixture::s("$2"), 0, substitute_options_bits::Global)
-											.get_result_value() == TestFixture::s("b, dd, fff");
+						const bool ok =
+						  expression.match(subject, result, 3) && result.get_sub_result_value(1) == TestFixture::s("dd") &&
+						  expression.match_all(subject, all) && all.size() == 3 &&
+						  expression.match(subject, 0, match_options_bits::NoJIT) && expression.dfa_match(subject, 4) &&
+						  !expression.dfa_match(subject, 18) &&
+						  expression.substitute(subject, TestFixture::s("$2"), 0, substitute_options_bits::Global)->value ==
+							TestFixture::s("b, dd, fff");
 							if (!ok) { ++failures; }
 					}
 				});

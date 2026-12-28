@@ -46,16 +46,16 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(TestFixture::s("1"), first);
 		EXPECT_NE(first, TestFixture::s("2"));
 		EXPECT_NE(TestFixture::s("2"), first);
-		EXPECT_EQ(first, match_error_codes::None);
+		EXPECT_EQ(first, error_codes::None);
 		typename TestFixture::result_type failed;
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>("x"), failed));
-		EXPECT_EQ(failed, match_error_codes::NoMatch);
-		EXPECT_EQ(match_error_codes::NoMatch, failed);
-		EXPECT_NE(failed, match_error_codes::None);
-		EXPECT_NE(match_error_codes::None, failed);
+		EXPECT_EQ(failed, error_codes::NoMatch);
+		EXPECT_EQ(error_codes::NoMatch, failed);
+		EXPECT_NE(failed, error_codes::None);
+		EXPECT_NE(error_codes::None, failed);
 		EXPECT_NE(failed, TestFixture::s("")) << "a result without a match has no value";
 		EXPECT_NE(failed, first);
-		EXPECT_EQ(failed, typename TestFixture::result_type(match_error_codes::NoMatch));
+		EXPECT_EQ(failed, typename TestFixture::result_type(error_codes::NoMatch));
 		EXPECT_EQ(typename TestFixture::result_type(), typename TestFixture::result_type());
 
 		// equal results have equal hashes
@@ -63,7 +63,7 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(hash(first), hash(again));
 		EXPECT_EQ(hash(first), first.get_hash());
 		EXPECT_NE(hash(first), hash(all[1]));
-		EXPECT_EQ(hash(failed), hash(typename TestFixture::result_type(match_error_codes::NoMatch)));
+		EXPECT_EQ(hash(failed), hash(typename TestFixture::result_type(error_codes::NoMatch)));
 		const std::unordered_set<typename TestFixture::result_type> unique { first, again, all[0], all[1] };
 		EXPECT_EQ(unique.size(), 2u);
 	}
@@ -77,13 +77,13 @@ namespace pcre2cpp::test {
 		ASSERT_TRUE(expression.dfa_match(subject, again, 1));
 		EXPECT_EQ(first, again);
 		EXPECT_EQ(first, TestFixture::s("aa"));
-		EXPECT_EQ(first, match_error_codes::None);
+		EXPECT_EQ(first, error_codes::None);
 		typename TestFixture::dfa_result_type later;
 		ASSERT_TRUE(expression.dfa_match(subject, later, 2));
 		EXPECT_NE(later, first) << "a match at another offset";
 		typename TestFixture::dfa_result_type failed;
 		EXPECT_FALSE(expression.dfa_match(text<TestFixture::utf>("b"), failed));
-		EXPECT_EQ(failed, match_error_codes::NoMatch);
+		EXPECT_EQ(failed, error_codes::NoMatch);
 		EXPECT_NE(failed, first);
 		EXPECT_EQ(typename TestFixture::dfa_result_type(), typename TestFixture::dfa_result_type());
 

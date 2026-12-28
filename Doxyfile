@@ -2548,7 +2548,6 @@ PREDEFINED             = __cplusplus=202302L \
                          _PCRE2CPP_HAS_UTF8=1 \
                          _PCRE2CPP_HAS_UTF16=1 \
                          _PCRE2CPP_HAS_UTF32=1 \
-                         _PCRE2CPP_HAS_EXCEPTIONS=1 \
                          _PCRE2CPP_HAS_ASSERTS=1 \
                          _PCRE2CPP_NOEXCEPT= \
                          "_PCRE2CPP_ENABLE_IF_TEMPLATE(class_name, condition)=template<class class_name>" \

@@ -39,7 +39,7 @@
  * @details A callout function returns an int: 0 continues the match, a positive value fails the match at the current
  * point (other possibilities are still tried), PCRE2_ERROR_NOMATCH abandons the match, a value less than or equal to
  * PCRE2_ERROR_CALLOUT_MAX (-1000) abandons it with this error code, any other negative value with
- * match_error_codes::Callout. A substitution callout returns 0 to accept the replacement, a positive value to keep the
+ * error_codes::Callout. A substitution callout returns 0 to accept the replacement, a positive value to keep the
  * matched text instead and a negative value to keep the matched text and stop (the rest of the text is copied).
  * @{
  */

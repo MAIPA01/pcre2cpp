@@ -23,12 +23,11 @@ option(PCRE2CPP_ENABLE_CLANG_FORMAT 			"Add clang-format targets (pcre2cpp_forma
 option(PCRE2CPP_INSTALL 						"Enables installation of this project" 													${PROJECT_IS_TOP_LEVEL})
 option(PCRE2CPP_INSTALL_TEST 					"Builds tests against installed pcre2cpp (CMAKE_PREFIX_PATH must point to it)" 			OFF)
 
-option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 3.0.0)" 			OFF)
+option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 3.1.0)" 			OFF)
 option(PCRE2CPP_PCRE2_EXTERNAL 					"Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50)" 			OFF)
 option(PCRE2CPP_PCRE2_JIT 						"Build the downloaded PCRE2 with JIT support where the CPU supports it" 				ON)
 
 option(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE 		"Makes every assert of pcre2cpp (void)0 in release builds (NDEBUG)" 					OFF)
-option(PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS 	"Throws exceptions instead of asserts" 													OFF)
 option(PCRE2CPP_DISABLE_UTF8 					"Disables UTF-8 support (8-bit PCRE2 library)" 											OFF)
 option(PCRE2CPP_DISABLE_UTF16 					"Disables UTF-16 support (16-bit PCRE2 library)" 										OFF)
 option(PCRE2CPP_DISABLE_UTF32 					"Disables UTF-32 support (32-bit PCRE2 library)" 										OFF)

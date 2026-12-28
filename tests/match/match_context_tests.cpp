@@ -89,7 +89,7 @@ namespace pcre2cpp::test {
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>(std::string(30, 'a') + "c"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::MatchLimit);
+		EXPECT_EQ(result.get_error_code(), error_codes::MatchLimit);
 		EXPECT_TRUE(expression.match(text<TestFixture::utf>("ab")));
 	}
 
@@ -100,7 +100,7 @@ namespace pcre2cpp::test {
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>(std::string(100, 'a')), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::DepthLimit);
+		EXPECT_EQ(result.get_error_code(), error_codes::DepthLimit);
 	}
 
 	TYPED_TEST(match_context_tests, heap_limit) {
@@ -110,7 +110,7 @@ namespace pcre2cpp::test {
 		expression.set_match_context(context);
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(expression.match(text<TestFixture::utf>(std::string(10'000, 'a')), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::HeapLimit);
+		EXPECT_EQ(result.get_error_code(), error_codes::HeapLimit);
 	}
 
 	TYPED_TEST(match_context_tests, offset_limit) {
@@ -126,7 +126,7 @@ namespace pcre2cpp::test {
 		without.set_match_context(context);
 		typename TestFixture::result_type result;
 		EXPECT_FALSE(without.match(text<TestFixture::utf>("xxa"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::BadOffsetLimit);
+		EXPECT_EQ(result.get_error_code(), error_codes::BadOffsetLimit);
 	}
 
 	TYPED_TEST(match_context_tests, callout_gets_data_of_the_match) {
@@ -195,13 +195,13 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(TestFixture::with_callout("(?C1)a|b", 1).match(text<TestFixture::utf>("ab")));
 		// no match
 		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_NOMATCH).match(text<TestFixture::utf>("a"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::NoMatch);
+		EXPECT_EQ(result.get_error_code(), error_codes::NoMatch);
 		// application error codes
 		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_CALLOUT_MAX - 5).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(static_cast<int>(result.get_error_code()), PCRE2_ERROR_CALLOUT_MAX - 5);
 		// other negative values
 		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", -5).match(text<TestFixture::utf>("a"), result));
-		EXPECT_EQ(result.get_error_code(), match_error_codes::Callout);
+		EXPECT_EQ(result.get_error_code(), error_codes::Callout);
 	}
 
 	TYPED_TEST(match_context_tests, auto_callouts) {

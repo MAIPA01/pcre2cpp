@@ -13,7 +13,6 @@
  */
 
 #pragma once
-#pragma once
 #ifndef _PCRE2CPP_MATCH_OFFSETS_HPP_
 #define _PCRE2CPP_MATCH_OFFSETS_HPP_
 
@@ -52,9 +51,11 @@ namespace pcre2cpp::utils {
 
 	/// @brief Creates match data with the allocator of the pattern (nullptr when it cannot be allocated).
 	template<utf_type Utf>
-	[[nodiscard]] match_data_ptr<Utf> create_match_data(const basic_pattern_data<Utf>& pattern, const uint32_t pairs) noexcept {
-		return match_data_ptr<Utf>(pcre2_data<Utf>::match_data_create(pairs,
+	[[nodiscard]] match_data_ptr<Utf> create_match_data(const basic_pattern_data<Utf>& pattern, const uint32_t pairs) {
+		match_data_ptr<Utf> match_data(pcre2_data<Utf>::match_data_create(pairs,
 		  pattern.get_general_context().template get_native<Utf>()));
+		rethrow_pending_exception();
+		return match_data;
 	}
 
 	/**
@@ -99,7 +100,7 @@ namespace pcre2cpp::utils {
 		 * @param pattern compiled pattern
 		 * @param pairs needed pairs of offsets
 		 */
-		basic_match_scratch(const basic_pattern_data<Utf>& pattern, const uint32_t pairs) noexcept {
+		basic_match_scratch(const basic_pattern_data<Utf>& pattern, const uint32_t pairs) {
 				if (pattern.get_general_context().is_default()) {
 					_slot& slot = _thread_slot();
 						if (!slot.busy) {
@@ -162,8 +163,9 @@ namespace pcre2cpp::utils {
 	/**
 	 * @brief Matches of one text: the results of basic_regex::match, match_all and matches refer to it.
 	 * @details Copied matches (match, match_all): every match has 2 offsets for every pair (the whole match and the
-	 * groups), the start character (pcre2_get_startchar) and the offset and the options of its search (substitute with a
-	 * match searches it again); the marks (pcre2_get_mark) are kept only when a match has a mark. A live match (matches): the one match is read from the own match data, nothing is copied.
+	 * groups), the start character (pcre2_get_startchar) and the offset and the options of its search (substitute with
+	 * a match searches it again); the marks (pcre2_get_mark) are kept only when a match has a mark. A live match
+	 * (matches): the one match is read from the own match data, nothing is copied.
 	 * @tparam Utf UTF type
 	 */
 	template<utf_type Utf>
@@ -236,7 +238,7 @@ namespace pcre2cpp::utils {
 		}
 
 		/// @brief Makes the matches live: creates own match data (false when it cannot be allocated).
-		[[nodiscard]] bool make_live() noexcept {
+		[[nodiscard]] bool make_live() {
 				if (match_data == nullptr) {
 					match_data = create_match_data(*pattern, static_cast<uint32_t>(pairs));
 						if (match_data == nullptr) { return false; }
@@ -290,7 +292,7 @@ namespace pcre2cpp::utils {
 			: pattern(std::move(compiled)), match_data(create_match_data(*pattern, initial_pairs)) {}
 
 		/// @brief Creates match data with twice as many pairs (false when it cannot be allocated).
-		[[nodiscard]] bool grow() noexcept {
+		[[nodiscard]] bool grow() {
 			pairs *= 2;
 			match_data = create_match_data(*pattern, pairs);
 			return match_data != nullptr;

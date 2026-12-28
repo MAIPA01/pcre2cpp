@@ -31,10 +31,8 @@ namespace pcre2cpp::test {
 		EXPECT_LE(_PCRE2CPP_HAS_REFLECTION, _PCRE2CPP_HAS_CXX26);
 	}
 
-	TEST(config, error_handling_mode_matches_variant) {
+	TEST(config, asserts_match_variant) {
 		const std::string variant = PCRE2CPP_TEST_VARIANT;
-		EXPECT_EQ(_PCRE2CPP_HAS_EXCEPTIONS == 1, variant == "exceptions");
-		EXPECT_NE(_PCRE2CPP_HAS_EXCEPTIONS, _PCRE2CPP_HAS_ASSERTS);
 		EXPECT_EQ(asserts_log, variant == "default" || variant == "utf16_only");
 	}
 

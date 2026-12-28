@@ -19,9 +19,8 @@
 #include <pcre2cpp/config.hpp>
 #include <pcre2cpp/memory/allocator.hpp>
 #include <pcre2cpp/types.hpp>
+#include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
-
-#include <mstd/config.hpp>
 
 #include <array>
 #include <cstddef>
@@ -54,7 +53,8 @@ namespace pcre2cpp {
 	 * context is copied into the compiled patterns); the allocator itself (e.g. the referenced standard allocator) has
 	 * to outlive them. The executable memory of JIT is allocated by JIT itself. A default constructed context uses the
 	 * allocator of PCRE2 (malloc and free). The functions can be called by several threads at the same time when the
-	 * regexes are used by several threads.
+	 * regexes are used by several threads. An exception thrown by the allocate function is rethrown by the function of
+	 * pcre2cpp after PCRE2 returns; the deallocate function cannot throw (like the one of a standard allocator).
 	 */
 	class general_context {
 		/// @brief Size of the header of a block (the size of the block: PCRE2 frees a block without its size).
@@ -101,13 +101,13 @@ namespace pcre2cpp {
 		/// @brief Allocator and native contexts (nullptr: the allocator of PCRE2).
 		std::shared_ptr<_data> _data_ptr;
 
-		/// @brief Allocation function of PCRE2: a block with its size in the header (an exception is nullptr).
+		/// @brief Allocation function of PCRE2: a block with its size in the header (an exception is kept, nullptr stops PCRE2).
 		static void* _allocate(const size_t size, void* const data) noexcept {
 				if (size > std::numeric_limits<size_t>::max() - _header_size) { return nullptr; }
 			const size_t total = size + _header_size;
-			void* block		   = nullptr;
-			_MSTD_TRY { block = static_cast<_data*>(data)->allocator.allocate(total); }
-			_MSTD_CATCH_ALL { return nullptr; }
+			void* const block =
+			  utils::run_callback([&]() -> void* { return static_cast<_data*>(data)->allocator.allocate(total); },
+				static_cast<void*>(nullptr));
 				if (block == nullptr) { return nullptr; }
 			std::memcpy(block, &total, sizeof(total));
 			return static_cast<std::byte*>(block) + _header_size;
@@ -119,15 +119,15 @@ namespace pcre2cpp {
 			std::byte* const block = static_cast<std::byte*>(pointer) - _header_size;
 			size_t total		   = 0;
 			std::memcpy(&total, block, sizeof(total));
-			_MSTD_TRY { static_cast<_data*>(data)->allocator.deallocate(block, total); }
-			// NOLINTNEXTLINE(bugprone-empty-catch): a free function of PCRE2 cannot report errors
-			_MSTD_CATCH_ALL {}
+			static_cast<_data*>(data)->allocator.deallocate(block, total);
 		}
 
-		/// @brief Creates the native context of a code unit width with the allocator (throws std::bad_alloc, stops the program without exceptions).
+		/// @brief Creates the native context of a code unit width with the allocator. A constructor cannot return an error, so
+		/// an allocator which returns nullptr is std::bad_alloc (std::abort without exceptions) like in operator new.
 		template<utf_type Utf>
 		[[nodiscard]] auto* _create_native() const {
 			auto* const context = utils::pcre2_data<Utf>::general_context_create(&_allocate, &_deallocate, _data_ptr.get());
+			utils::rethrow_pending_exception();
 				if (context == nullptr) {
 #ifdef __cpp_exceptions
 					throw std::bad_alloc();
@@ -147,6 +147,7 @@ namespace pcre2cpp {
 		 * general_context(pcre2cpp::allocator::of<std::allocator<char>>())).
 		 * @param alloc allocator functions
 		 * @throws std::bad_alloc when the allocator cannot allocate the contexts of PCRE2
+		 * @throws any exception thrown by the allocator (also by every function which allocates with it)
 		 */
 		explicit general_context(const pcre2cpp::allocator& alloc) : _data_ptr(std::make_shared<_data>(alloc)) {
 			// the native contexts are allocated by the allocator too: without them the allocator of PCRE2 would be used

@@ -80,7 +80,7 @@ namespace pcre2cpp::test {
 
 	/// @brief True when pcre2cpp_assert writes messages (not with PCRE2CPP_DISABLE_ASSERT_ON_RELEASE in release builds).
 	inline constexpr bool asserts_log =
-#if _PCRE2CPP_HAS_ASSERTS && !(defined(NDEBUG) && defined(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE))
+#if !(defined(NDEBUG) && defined(PCRE2CPP_DISABLE_ASSERT_ON_RELEASE))
 	  true;
 #else
 	  false;
@@ -142,11 +142,8 @@ namespace pcre2cpp::test {
 
 } // namespace pcre2cpp::test
 
-/// @brief Expects that the statement fails an assert with the message (asserts mode) or throws EXCEPTION (exceptions mode).
-#if _PCRE2CPP_HAS_EXCEPTIONS
-#define PCRE2CPP_EXPECT_MISUSE(statement, exception, message) EXPECT_THROW(statement, exception)
-#else
-#define PCRE2CPP_EXPECT_MISUSE(statement, exception, message)                                            \
+/// @brief Expects that the statement fails an assert with the message.
+#define PCRE2CPP_EXPECT_MISUSE(statement, message)                                                       \
 		do {                                                                                             \
 			const std::string captured = ::pcre2cpp::test::capture_stderr([&]() -> void { statement; }); \
 				if constexpr (::pcre2cpp::test::asserts_log) {                                           \
@@ -154,15 +151,5 @@ namespace pcre2cpp::test {
 				}                                                                                        \
 				else { EXPECT_TRUE(captured.empty()) << captured; }                                      \
 	} while (false)
-#endif
-
-/// @brief Expects that wrong external data (e.g. serialized patterns) throw EXCEPTION only in the exceptions mode and are never
-/// reported with an assert (the error is in the result).
-#if _PCRE2CPP_HAS_EXCEPTIONS
-#define PCRE2CPP_EXPECT_DATA_ERROR(statement, exception) EXPECT_THROW(statement, exception)
-#else
-#define PCRE2CPP_EXPECT_DATA_ERROR(statement, exception)                          \
-	EXPECT_EQ(::pcre2cpp::test::capture_stderr([&]() -> void { statement; }), "")
-#endif
 
 #endif // _PCRE2CPP_TESTS_PCH_HPP_
