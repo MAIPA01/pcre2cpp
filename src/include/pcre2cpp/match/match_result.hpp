@@ -82,7 +82,8 @@ namespace pcre2cpp {
 
 	/// @brief Matched group: its offset in the matched value and its size.
 	struct sub_match_value {
-		/// @brief Offset of the group relative to the beginning of the matched value.
+		/// @brief Offset of the group relative to the beginning of the matched value (bad_offset for a group in a lookbehind,
+		/// which starts before the match).
 		size_t relative_offset;
 		/// @brief Size of the group.
 		size_t size;
@@ -212,14 +213,18 @@ namespace pcre2cpp {
 		/// @brief Returns the searched text.
 		[[nodiscard]] string_view_type _group_text() const noexcept { return _text(); }
 
-		/// @brief Returns the offset of the group relative to the search offset (bad_offset without value).
-		[[nodiscard]] size_t _relative_offset_at(const size_t idx) const noexcept {
-			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _search_offset() : bad_offset;
+		/// @brief Returns the offset of a group from another offset (bad_offset when the group has no value or starts before it).
+		[[nodiscard]] size_t _offset_from(const size_t idx, const size_t base) const noexcept {
+			return this->_has_sub_value(idx) && this->_sub_start(idx) >= base ? this->_sub_start(idx) - base : bad_offset;
 		}
 
-		/// @brief Returns the offset of the group in the matched value (bad_offset without value).
+		/// @brief Returns the offset of a group from the search offset (bad_offset when it has no value or starts before it).
+		[[nodiscard]] size_t _relative_offset_at(const size_t idx) const noexcept { return _offset_from(idx, _search_offset()); }
+
+		/// @brief Returns the offset of a group from the start of the match (bad_offset when it has no value or starts before
+		/// it).
 		[[nodiscard]] size_t _in_result_offset_at(const size_t idx) const noexcept {
-			return this->_has_sub_value(idx) ? this->_sub_start(idx) - _match_start() : bad_offset;
+			return has_value() ? _offset_from(idx, _match_start()) : bad_offset;
 		}
 
 		/// @brief Returns true for the same match of the same text (the same offsets of a view of the same text) or the same
@@ -260,7 +265,7 @@ namespace pcre2cpp {
 					pcre2cpp_assert(false, "Subexpression index {} out of bounds or has no value", idx);
 					return sub_match_value { bad_offset, 0 };
 				}
-			return sub_match_value { this->_sub_start(idx) - _match_start(), this->_sub_size(idx) };
+			return sub_match_value { _in_result_offset_at(idx), this->_sub_size(idx) };
 		}
 
 	public:
@@ -308,9 +313,10 @@ namespace pcre2cpp {
 		/// @brief Returns the offset of the matched value from the beginning of the text (bad_offset without value).
 		[[nodiscard]] size_t get_result_global_offset() const noexcept { return has_value() ? _match_start() : bad_offset; }
 
-		/// @brief Returns the offset of the matched value relative to the search offset (bad_offset without value).
+		/// @brief Returns the offset of the matched value relative to the search offset (bad_offset without value or
+		/// when \\K moved the start before the search offset).
 		[[nodiscard]] size_t get_result_relative_offset() const noexcept {
-			return has_value() ? _match_start() - _search_offset() : bad_offset;
+			return has_value() && _match_start() >= _search_offset() ? _match_start() - _search_offset() : bad_offset;
 		}
 
 		/// @brief Returns the size of the matched value (0 without value).
@@ -347,7 +353,7 @@ namespace pcre2cpp {
 		[[nodiscard]] sub_match_values get_sub_results() const noexcept {
 			return { *this, [](const basic_match_result& result, const size_t idx) -> std::optional<sub_match_value> {
 						if (!result._has_sub_value(idx)) { return std::nullopt; }
-					return sub_match_value { result._sub_start(idx) - result._match_start(), result._sub_size(idx) };
+					return sub_match_value { result._in_result_offset_at(idx), result._sub_size(idx) };
 					} };
 		}
 
@@ -427,7 +433,8 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the offset of the group relative to the search offset.
 		 * @param id index or name of the group
-		 * @return offset (bad_offset when the group has no value, assert for an unknown name)
+		 * @return offset (bad_offset when the group has no value or starts before the search offset, assert
+		 * for an unknown name)
 		 */
 		[[nodiscard]] size_t get_sub_result_relative_offset(const sub_result_id_type& id) const noexcept {
 			return _relative_offset_at(_sub_index(id));
@@ -436,7 +443,8 @@ namespace pcre2cpp {
 		/**
 		 * @brief Returns the offset of the group in the matched value.
 		 * @param id index or name of the group
-		 * @return offset (bad_offset when the group has no value, assert for an unknown name)
+		 * @return offset (bad_offset when the group has no value or starts before the match, assert
+		 * for an unknown name)
 		 */
 		[[nodiscard]] size_t get_sub_result_in_result_offset(const sub_result_id_type& id) const noexcept {
 			return _in_result_offset_at(_sub_index(id));

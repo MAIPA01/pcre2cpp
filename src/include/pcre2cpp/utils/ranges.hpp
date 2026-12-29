@@ -173,8 +173,7 @@ namespace pcre2cpp::utils {
 
 	/**
 	 * @brief Groups of a match (base of a result type): read from the offsets of the match, the first pair is the match.
-	 * @details A group has a value when both of its offsets are set and it does not start before the match (when the
-	 * start of the match is set).
+	 * @details A group has a value when both of its offsets are set. It can start before the match (in a lookbehind).
 	 * @tparam Result result type with _group_offsets() (the offsets of the pairs), _group_pairs() (the number of the
 	 * pairs, 0 without them) and _group_text() (the searched text); with an Id other than size_t also _sub_index(id) (the
 	 * index of a group, an assert for an unknown group) and get_sub_result_index(name) (bad_offset for an
@@ -205,7 +204,7 @@ namespace pcre2cpp::utils {
 			const size_t* const offsets = _self()._group_offsets();
 			const size_t start			= offsets[2 * (idx + 1)];
 			const size_t end			= offsets[(2 * (idx + 1)) + 1];
-			return start != bad_offset && end != bad_offset && (offsets[0] == bad_offset || start >= offsets[0]);
+			return start != bad_offset && end != bad_offset;
 		}
 
 		/// @brief Returns the start of the group (only when it has a value).

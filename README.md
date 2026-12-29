@@ -43,7 +43,7 @@ information about patterns and the library and every option of PCRE2, in UTF-8, 
   warnings.
 - **Dependencies**: [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50 (an installed PCRE2: 10.47 or newer) and
   [mstd](https://github.com/MAIPA01/mstd)
-  3.2.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
+  3.3.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
   and `PCRE2CPP_MSTD_EXTERNAL`).
 - **CMake**: 3.23+ (3.28+ for C++ modules).
 
@@ -84,10 +84,11 @@ const bool valid = pcre2cpp::is_pattern_valid(user_pattern);
 If the regex will be needed later, it is better to use `try_compile` at once, because it compiles the pattern only once
 (`is_pattern_valid` and then a constructor compile it twice).
 
-The same type is returned by `regex_cache::try_get`, `utf_safe_string_view::try_create`, `convert_pattern`, `substitute`,
-`serialize`, `deserialize` and `get_serialized_patterns_count`. A match without a result is not an error: `match` returns
-`false` and the result has its code (`get_error_code()`). Check the result before `value()` or `error()`: reading the one
-which is not there fails an assert (undefined behavior in release builds).
+The same type is returned by `regex_cache::try_get`, `utf_safe_string_view::try_create`, `convert_pattern`,
+`substitute`, `replace`, `serialize`, `deserialize` and `get_serialized_patterns_count`. A match without a result is not
+an error: `match` returns `false` and the result has its code (`get_error_code()`). Check the result before `value()` or
+`error()`: reading the one which is not there fails an assert (undefined behavior in release builds). A result can be
+compared with an error code: `regex::try_compile(user_pattern) == error_codes::MissingClosingParenthesis`.
 
 pcre2cpp has no exceptions of its own and works without them (`-fno-exceptions`). Only exceptions of the C++ standard
 library (e.g. `std::bad_alloc`) and of your functions (callouts, recursion guards, allocators) pass through it, the
@@ -101,7 +102,7 @@ If you want to use installed libraries instead of the ones downloaded with CPM
 |:--------------------------|:-----------------------------------------------------------------------------|:-------:|
 | `PCRE2CPP_PCRE2_EXTERNAL` | Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50) |   OFF   |
 | `PCRE2CPP_PCRE2_JIT`      | Build the downloaded PCRE2 with JIT support where the CPU supports it        |   ON    |
-| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.2.0)   |   OFF   |
+| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.3.0)   |   OFF   |
 
 The downloaded PCRE2 is the newest release tested by CI (10.50). `-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another
 release.
@@ -367,7 +368,7 @@ for (std::string_view part : comma.split("x, y,,z")) {} // "x", "y", "", "z"
 comma.split("x, y,,z", 1);                                  // "x", "y,,z"
 comma.split("x, y,,z", 0, pcre2cpp::split_options_bits::SkipEmpty); // "x", "y", "z"
 
-pair.replace(text, [](const pcre2cpp::match_result& match) { return fmt::format("{:value}={:key}", match, match); });
+pair.replace(text, [](const pcre2cpp::match_result& match) { return fmt::format("{:value}={:key}", match, match); }).value();
 // "1=a 22=bb"
 ```
 

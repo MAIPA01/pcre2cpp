@@ -70,6 +70,13 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(copy.match(text<TestFixture::utf>("baa")));
 	}
 
+	TYPED_TEST(jit_tests, compiled_modes_are_kept) {
+		auto expression = TestFixture::make("abc");
+		ASSERT_TRUE(expression.jit_compile(jit_options_bits::Complete));
+		ASSERT_TRUE(expression.jit_compile(jit_options_bits::PartialHard));
+		EXPECT_EQ(expression.get_jit_options(), jit_options_bits::Complete | jit_options_bits::PartialHard);
+	}
+
 	TYPED_TEST(jit_tests, partial_modes) {
 		auto expression = TestFixture::make("abc");
 		ASSERT_TRUE(expression.jit_compile(jit_options_bits::Complete | jit_options_bits::PartialHard));

@@ -206,8 +206,7 @@ namespace {
 		const pcre2cpp::regex expression = make_regex(state, jit);
 		const std::string_view text		 = long_text();
 			for (auto _ : state) {
-				std::string output =
-				  expression.replace(text, [](const pcre2cpp::match_result&) { return std::string_view("<>"); });
+				auto output = expression.replace(text, [](const pcre2cpp::match_result&) { return std::string_view("<>"); });
 				benchmark::DoNotOptimize(output);
 			}
 	}

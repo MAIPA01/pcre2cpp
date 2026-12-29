@@ -410,5 +410,6 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(expression.substitute(subject, TestFixture::s("b")).error().code, error_codes::NoMemory);
 		expression.set_match_context(context);
 		EXPECT_TRUE(expression.match(subject));
+		EXPECT_TRUE(expression.dfa_match(subject, dfa)) << "the result of a failed allocation can be used again";
 	}
 } // namespace pcre2cpp::test

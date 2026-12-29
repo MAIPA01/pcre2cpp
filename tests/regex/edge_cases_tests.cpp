@@ -2,6 +2,7 @@
 // growing DFA data, default and moved objects.
 #include <pch.hpp>
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -56,11 +57,103 @@ namespace pcre2cpp::test {
 		EXPECT_FALSE(expression.match_all(subject, all));
 		auto range = expression.matches(subject);
 		EXPECT_EQ(range.begin(), range.end());
-		EXPECT_EQ(range.get_error_code(), error_codes::None);
+		// the same error as in pcre2_substitute
+		EXPECT_EQ(range.get_error_code(), error_codes::BadSubsPattern);
+		const auto keep = [](const auto& match) { return match.get_result_value(); };
+		EXPECT_TRUE(expression.replace(subject, keep) == error_codes::BadSubsPattern);
 		typename TestFixture::result_type result;
 		ASSERT_TRUE(expression.match(subject, result));
 		EXPECT_EQ(result.get_result_size(), 0u) << "the end is not before the start";
 		EXPECT_EQ(result.get_result_global_offset(), 3u);
+	}
+
+	TYPED_TEST(edge_cases_tests, k_before_the_previous_match) {
+		const auto expression = TestFixture::with_lookaround_k("(?<=\\Ka)b|a");
+		const auto subject	  = TestFixture::t("abab");
+		// a wrong text is never returned
+		EXPECT_TRUE(expression.replace(subject, [](const auto& match) { return match.get_result_value(); }) ==
+					error_codes::BadSubsPattern);
+		size_t size = 0;
+			for (const auto part : expression.split(subject)) { size += part.size(); }
+		EXPECT_EQ(size, 0u) << "every character is in a separator";
+		typename TestFixture::result_type result;
+		ASSERT_TRUE(expression.match(subject, result, 1));
+		EXPECT_EQ(result.get_result_global_offset(), 0u);
+		EXPECT_EQ(result.get_result_relative_offset(), TestFixture::result_type::bad_offset) << "before the search offset";
+	}
+
+	TYPED_TEST(edge_cases_tests, group_in_a_lookbehind) {
+		const typename TestFixture::regex_type expression(TestFixture::s("(?<=(?<before>a))b"));
+		const auto subject = TestFixture::t("xab");
+		typename TestFixture::result_type result;
+		ASSERT_TRUE(expression.match(subject, result));
+		EXPECT_TRUE(result.has_sub_value(0));
+		EXPECT_EQ(result.get_sub_result_value(TestFixture::s("before")), TestFixture::s("a"));
+		EXPECT_EQ(result.get_sub_result_global_offset(0), 1u);
+		EXPECT_EQ(result.get_sub_result_relative_offset(0), 1u);
+		EXPECT_EQ(result.get_sub_result_in_result_offset(0), TestFixture::result_type::bad_offset) << "before the match";
+		EXPECT_EQ(result.get_sub_result(0).relative_offset, TestFixture::result_type::bad_offset);
+		EXPECT_EQ(result.get_sub_result(0).size, 1u);
+		EXPECT_EQ(expression.substitute(subject, TestFixture::s("<$1>"))->value, TestFixture::s("xa<a>"));
+		// a group before the search offset
+		ASSERT_TRUE(expression.match(subject, result, 2));
+		EXPECT_EQ(result.get_sub_result_value(0), TestFixture::s("a"));
+		EXPECT_EQ(result.get_sub_result_relative_offset(0), TestFixture::result_type::bad_offset);
+	}
+
+	TYPED_TEST(edge_cases_tests, error_during_a_replacement_is_returned) {
+		// the first match is found, the second search exceeds the limit
+		typename TestFixture::regex_type expression(TestFixture::s("(a+)+$|x"));
+		basic_match_context<TestFixture::utf> context;
+		context.set_match_limit(50);
+		expression.set_match_context(context);
+		const auto subject = TestFixture::t("x aaaaaaaaaaaaaaaaaaaaaaab x");
+		const auto hash	   = [](const auto&) { return TestFixture::s("#"); };
+		EXPECT_TRUE(expression.replace(subject, hash) == error_codes::MatchLimit);
+		EXPECT_TRUE(expression.replace(TestFixture::t("x"), hash) == TestFixture::s("#"));
+		EXPECT_TRUE(expression.replace(TestFixture::t("x"), hash, 5) == error_codes::BadOffset);
+
+		// a match found without the limit is searched again with it
+		typename TestFixture::result_type found;
+		const typename TestFixture::regex_type unlimited(TestFixture::s("(a+)+$|x"));
+		const auto last = TestFixture::t("aab aab aab aaaaab aaaaa");
+		ASSERT_TRUE(unlimited.match(last, found));
+		EXPECT_TRUE(expression.substitute(found, TestFixture::s("#")) == error_codes::MatchLimit);
+	}
+
+	TYPED_TEST(edge_cases_tests, copy_of_a_started_split) {
+		const typename TestFixture::regex_type expression(TestFixture::s(","));
+		const auto subject = TestFixture::t("1,2,3");
+		auto parts		   = std::make_unique<basic_split_range<TestFixture::utf>>(expression.split(subject));
+		auto part		   = parts->begin();
+		++part;
+		EXPECT_EQ(*part, TestFixture::s("2"));
+		auto copy = *parts;
+		parts.reset();
+		auto copied = copy.begin();
+		EXPECT_EQ(*copied, TestFixture::s("2"));
+		++copied;
+		EXPECT_EQ(*copied, TestFixture::s("3"));
+		++copied;
+		EXPECT_EQ(copied, copy.end());
+	}
+
+	TYPED_TEST(edge_cases_tests, substitution_in_a_substitute_callout) {
+		typename TestFixture::regex_type outer(TestFixture::s("a"));
+		const typename TestFixture::regex_type inner(TestFixture::s("b"));
+		const auto subject = TestFixture::t("a-a-a");
+		size_t calls	   = 0;
+		basic_match_context<TestFixture::utf> context;
+		context.set_substitute_callout([&](const auto& block) -> int {
+			EXPECT_EQ(block.get_input(), subject);
+			EXPECT_TRUE(inner.substitute(TestFixture::t("b"), TestFixture::s("c")).has_value());
+			++calls;
+			return 0;
+		});
+		outer.set_match_context(context);
+		EXPECT_EQ(outer.substitute(subject, TestFixture::s("#"), 0, substitute_options_bits::Global)->value,
+		  TestFixture::s("#-#-#"));
+		EXPECT_EQ(calls, 3u);
 	}
 
 	TYPED_TEST(edge_cases_tests, results_used_again) {

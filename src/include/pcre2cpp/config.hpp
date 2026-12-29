@@ -70,7 +70,7 @@
 #pragma region LAST_UPDATE
 /// @brief Date of the last update (day, month, year).
 /// @{
-#define PCRE2CPP_LAST_UPDATE_DAY   26
+#define PCRE2CPP_LAST_UPDATE_DAY   29
 #define PCRE2CPP_LAST_UPDATE_MONTH 12
 #define PCRE2CPP_LAST_UPDATE_YEAR  2026
 /// @}

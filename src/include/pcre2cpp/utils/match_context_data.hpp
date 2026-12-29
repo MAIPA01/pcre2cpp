@@ -266,11 +266,27 @@ namespace pcre2cpp::utils {
 			stacks.stacks.clear();
 		}
 
-		/**
-		 * @brief Sets the length of the text of the next substitution (for the substitution callout).
-		 * @param length length of the text
-		 */
-		static void set_subject_length(const size_t length) noexcept { _subject_length() = length; }
+		/// @brief Keeps the length of the text of a substitution during its call (a callout can run another substitution).
+		class subject_guard {
+			/// @brief Length of the outer substitution.
+			size_t _previous;
+
+		public:
+			/// @brief Sets the length of the text.
+			explicit subject_guard(const size_t length) noexcept : _previous(std::exchange(_subject_length(), length)) {}
+
+			/// @brief Deleted: the guard belongs to one call.
+			subject_guard(const subject_guard&)			   = delete;
+			/// @brief Deleted: the guard belongs to one call.
+			subject_guard(subject_guard&&)				   = delete;
+			/// @brief Deleted: the guard belongs to one call.
+			subject_guard& operator=(const subject_guard&) = delete;
+			/// @brief Deleted: the guard belongs to one call.
+			subject_guard& operator=(subject_guard&&)	   = delete;
+
+			/// @brief Restores the length of the outer substitution.
+			~subject_guard() noexcept { _subject_length() = _previous; }
+		};
 	};
 } // namespace pcre2cpp::utils
 

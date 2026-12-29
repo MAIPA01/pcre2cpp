@@ -28,5 +28,13 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(null, error_type { error_codes::Null });
 		EXPECT_NE(null, with_offset);
 		EXPECT_NE(null, error_type());
+		EXPECT_EQ(null, error_codes::Null);
+		EXPECT_NE(null, error_codes::NoMatch);
+
+		// a result with the error, false for a value
+		const mstd::expected<int, error_type> wrong = mstd::unexpected(null);
+		EXPECT_TRUE(wrong == error_codes::Null);
+		EXPECT_TRUE(wrong != error_codes::NoMatch);
+		EXPECT_FALSE((mstd::expected<int, error_type>(1) == error_codes::None));
 	}
 } // namespace pcre2cpp::test

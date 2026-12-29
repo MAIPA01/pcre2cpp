@@ -44,9 +44,13 @@ int main() {
 		}
 	std::cout << '\n';
 
-	const std::string doubled = pair.replace(text, [](const pcre2cpp::match_result& match) {
-		return fmt::format("{:key}={}", match, 2 * std::stoi(std::string(match.get_sub_result_value("value"))));
-	});
+	const std::string doubled =
+	  pair
+		.replace(text,
+		  [](const pcre2cpp::match_result& match) {
+			  return fmt::format("{:key}={}", match, 2 * std::stoi(std::string(match.get_sub_result_value("value"))));
+		  })
+		.value();
 	std::cout << "replaced: " << doubled << '\n';
 
 	pcre2cpp::match_result last;

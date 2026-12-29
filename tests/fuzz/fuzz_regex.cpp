@@ -115,7 +115,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, const size_t size) {
 		if (replaced.has_value()) {
 			require(replaced->substitutions_count == results.size());
 			// replace with a function gives the same text
-			const std::string with_function = expression.replace(subject,
+			const auto with_function = expression.replace(subject,
 			  [](const pcre2cpp::match_result& match) { return "<" + std::string(match.get_result_value()) + ">"; });
 			require(with_function == replaced->value);
 			// substitute with the first match found before gives the same text

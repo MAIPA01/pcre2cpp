@@ -29,6 +29,7 @@
 
 #include <pcre2.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -222,7 +223,7 @@ namespace pcre2cpp {
 					_finish(match_code == PCRE2_ERROR_NOMATCH ? error_codes::None : static_cast<error_codes>(match_code));
 				}
 				// \K in a lookahead can set the start after the end: such a match has no value
-				else if (block->ovector[1] < block->ovector[0]) { _finish(error_codes::None); }
+				else if (block->ovector[1] < block->ovector[0]) { _finish(error_codes::BadSubsPattern); }
 			_regex->_rethrow_exception();
 		}
 
@@ -269,8 +270,6 @@ namespace pcre2cpp {
 
 		/// @brief Matches of the separator.
 		basic_match_range<Utf> _matches;
-		/// @brief Current match.
-		typename basic_match_range<Utf>::iterator _match;
 		/// @brief Maximum number of splits (0: no limit).
 		size_t _max_splits = 0;
 		/// @brief Number of the separators used.
@@ -300,7 +299,7 @@ namespace pcre2cpp {
 		void _next_separator() {
 			_in_groups = false;
 			++_splits;
-			++_match;
+			_matches._advance();
 		}
 
 		/// @brief Moves to the next part (also an empty one).
@@ -311,7 +310,7 @@ namespace pcre2cpp {
 				}
 				if (!_started) {
 					_started = true;
-					_match	 = _matches.begin();
+					static_cast<void>(_matches.begin());
 						// no parts without a regex
 						if (_matches.get_error_code() == error_codes::Null) {
 							_done = true;
@@ -319,21 +318,22 @@ namespace pcre2cpp {
 						}
 				}
 				if (_in_groups) {
-						if (_group < _match->get_sub_results_count()) {
-							_current = _match->get_sub_result_value(_group++);
+						if (_group < _matches._current.get_sub_results_count()) {
+							_current = _matches._current.get_sub_result_value(_group++);
 							return;
 						}
 					_next_separator();
 				}
 			const string_view_type text = _matches._text;
-				if (_match == _matches.end() || (_max_splits != 0 && _splits == _max_splits)) {
+				if (_matches._done || (_max_splits != 0 && _splits == _max_splits)) {
 					_current = text.substr(_position);
 					_last	 = true;
 					return;
 				}
-			const size_t start = _match->get_result_global_offset();
+			// \K in a lookbehind can move the start before the previous separator
+			const size_t start = std::max(_matches._current.get_result_global_offset(), _position);
 			_current		   = text.substr(_position, start - _position);
-			_position		   = start + _match->get_result_size();
+			_position		   = _matches._current.get_result_global_offset() + _matches._current.get_result_size();
 				if ((_options & static_cast<uint32_t>(split_options_bits::KeepGroups)) != 0) {
 					_in_groups = true;
 					_group	   = 0;

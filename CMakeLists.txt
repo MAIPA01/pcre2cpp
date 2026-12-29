@@ -23,7 +23,7 @@ option(PCRE2CPP_ENABLE_CLANG_FORMAT 			"Add clang-format targets (pcre2cpp_forma
 option(PCRE2CPP_INSTALL 						"Enables installation of this project" 													${PROJECT_IS_TOP_LEVEL})
 option(PCRE2CPP_INSTALL_TEST 					"Builds tests against installed pcre2cpp (CMAKE_PREFIX_PATH must point to it)" 			OFF)
 
-option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 3.2.0)" 			OFF)
+option(PCRE2CPP_MSTD_EXTERNAL 					"Use an installed mstd (find_package, tested and compatible version: 3.3.0)" 			OFF)
 option(PCRE2CPP_PCRE2_EXTERNAL 					"Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50)" 			OFF)
 option(PCRE2CPP_PCRE2_JIT 						"Build the downloaded PCRE2 with JIT support where the CPU supports it" 				ON)
 

@@ -38,7 +38,7 @@ major version was increased (the installed package is compatible only with the s
 - `general_context` is created from a `pcre2cpp::allocator` (raw functions with user data or a standard allocator), not
   from two `std::function`s.
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
-- mstd 3.2.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
+- mstd 3.3.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
   (`bool any = options;` needs `static_cast<bool>(options)`), a failed assert stops debug builds also with GCC and Clang.
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
   were removed. C++17 is still the minimum, older standards fail with `#error`.
@@ -72,8 +72,9 @@ major version was increased (the installed package is compatible only with the s
 
 - `basic_error<Utf>` (`error`): the code of an error (`error_codes`), its offset and `get_message()`. Returned in
   `mstd::expected` (`std::expected` for every standard) by `basic_regex::try_compile`, `serialize`, `deserialize`,
-  `get_serialized_patterns_count` and `substitute`, `regex_cache::try_get`, `utf_safe_string_view::try_create` and
-  `convert_pattern`.
+  `get_serialized_patterns_count`, `substitute` and `replace`, `regex_cache::try_get`,
+  `utf_safe_string_view::try_create` and `convert_pattern`. It can be compared with a code:
+  `result == error_codes::NoMemory`.
 - JIT: `basic_regex::jit_compile(jit_options)` (modes `Complete`, `PartialSoft`, `PartialHard`), `is_jit_compiled()`,
   `get_jit_options()`, `is_jit_available()` and `jit_free_unused_memory()`. The regex gets a new compiled pattern, so
   copies used by other threads are not affected. Matches use `pcre2_jit_match` (the JIT fast path) when every check of
@@ -129,10 +130,11 @@ major version was increased (the installed package is compatible only with the s
   data of the range without copies, the start character and the mark only when they are asked for) and
   `split(text, options)` (`basic_split_range`, the parts between the matches like `re.split` of Python); input ranges
   for range-based for loops, `std::ranges::view`s since C++20. A temporary regex or text is refused at compile time.
-- `basic_regex::replace(text, function, offset, options)`: every match replaced by the text returned by a function.
+- `basic_regex::replace(text, function, offset, options)`: every match replaced by the text returned by a function, or
+  the error which stopped the search.
 - `basic_utf_safe_string_view` (`utf_safe_string_view`): the UTF of a text is checked once by PCRE2
-  (`try_create()` returns the error of an invalid text), every function of a regex accepts it and does not check the text again (this
-  also allows the JIT fast path).
+  (`try_create()` returns the error of an invalid text), every function of a regex accepts it and does not check the
+  text again (this also allows the JIT fast path).
 - `fmt::formatter` of UTF-8 match results: `{}` the match, `{:1}` a group, `{:name}` a named group, a format of the
   string after a second colon (`{:name:>6}`).
 - `pcre2cpp::allocator`: allocator functions of raw functions or an adapter of any standard allocator (e.g.

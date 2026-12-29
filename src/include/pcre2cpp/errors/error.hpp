@@ -112,6 +112,16 @@ namespace pcre2cpp {
 			return left.code == right.code && left.offset == right.offset;
 		}
 
+		/// @brief Returns true when the error has the code (also mstd::expected == error_codes, false for a value).
+		[[nodiscard]] friend constexpr bool operator==(const basic_error& error, const error_codes error_code) noexcept {
+			return error.code == error_code;
+		}
+
+		/// @brief Returns true when the error has another code.
+		[[nodiscard]] friend constexpr bool operator!=(const basic_error& error, const error_codes error_code) noexcept {
+			return !(error == error_code);
+		}
+
 		/// @brief Returns true for another code or offset.
 		[[nodiscard]] friend constexpr bool operator!=(const basic_error& left, const basic_error& right) noexcept {
 			return !(left == right);
