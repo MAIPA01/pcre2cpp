@@ -43,7 +43,7 @@ information about patterns and the library and every option of PCRE2, in UTF-8, 
   warnings.
 - **Dependencies**: [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50 (an installed PCRE2: 10.47 or newer) and
   [mstd](https://github.com/MAIPA01/mstd)
-  3.1.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
+  3.2.0 (with [fmt](https://github.com/fmtlib/fmt)), downloaded automatically with CPM (see `PCRE2CPP_PCRE2_EXTERNAL`
   and `PCRE2CPP_MSTD_EXTERNAL`).
 - **CMake**: 3.23+ (3.28+ for C++ modules).
 
@@ -69,8 +69,8 @@ exist): they write a message to stderr and stop debug builds (`_DEBUG` in MSVC, 
 release builds the function returns an empty value.
 
 Data from outside of the program can be wrong in a correct program. The functions for it return
-`pcre2cpp::expected<value, pcre2cpp::error>` (the names of `std::expected`, in every standard) without an assert. An error
-has the code of PCRE2 (`error_codes`), the offset of the error and `get_message()`:
+`mstd::expected<value, pcre2cpp::error>` (`std::expected` for every standard) without an assert. An error has the code of
+PCRE2 (`error_codes`), the offset of the error and `get_message()`:
 
 ```cpp
 // recommended for a pattern of a user, a file, ...
@@ -86,8 +86,8 @@ If the regex will be needed later, it is better to use `try_compile` at once, be
 
 The same type is returned by `regex_cache::try_get`, `utf_safe_string_view::try_create`, `convert_pattern`, `substitute`,
 `serialize`, `deserialize` and `get_serialized_patterns_count`. A match without a result is not an error: `match` returns
-`false` and the result has its code (`get_error_code()`). `value()` of an error (and
-`error()` of a value) is a wrong use: it fails an assert and stops the program (`std::abort`), check the result first.
+`false` and the result has its code (`get_error_code()`). Check the result before `value()` or `error()`: reading the one
+which is not there fails an assert (undefined behavior in release builds).
 
 pcre2cpp has no exceptions of its own and works without them (`-fno-exceptions`). Only exceptions of the C++ standard
 library (e.g. `std::bad_alloc`) and of your functions (callouts, recursion guards, allocators) pass through it, the
@@ -101,7 +101,7 @@ If you want to use installed libraries instead of the ones downloaded with CPM
 |:--------------------------|:-----------------------------------------------------------------------------|:-------:|
 | `PCRE2CPP_PCRE2_EXTERNAL` | Use an installed PCRE2 (find_package, 10.47 or newer, tested version: 10.50) |   OFF   |
 | `PCRE2CPP_PCRE2_JIT`      | Build the downloaded PCRE2 with JIT support where the CPU supports it        |   ON    |
-| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.1.0)   |   OFF   |
+| `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.2.0)   |   OFF   |
 
 The downloaded PCRE2 is the newest release tested by CI (10.50). `-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another
 release.
@@ -182,8 +182,7 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
 
 - `basic_regex<Utf>` (`regex`, `u8regex`, `u16regex`, `u32regex`): compiled pattern, `is_valid()` and the compile
   error (`get_error()`), number of groups, `try_compile()` for a pattern which can be wrong.
-- `expected<Value, Error>` with the names of `std::expected` and `basic_error<Utf>` (`error`): the code of PCRE2, the offset
-  and the message of an error.
+- `basic_error<Utf>` (`error`): the code of PCRE2, the offset and the message of an error, returned in `mstd::expected`.
 - `match` (anywhere after an offset), `match_at` (exactly at an offset, anchored), `match_all` (every match, like the
   `/g` modifier of Perl, also with empty matches and UTF characters), `matches` (a lazy range of every match, read
   without copies), `split` (a lazy range of the parts between the matches) and `replace` (every match replaced by the

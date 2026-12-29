@@ -20,13 +20,14 @@
 
 #include <pcre2cpp/errors/error.hpp>
 #include <pcre2cpp/errors/error_codes.hpp>
-#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/assert.hpp>
 #include <pcre2cpp/utils/match_offsets.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
+
+#include <mstd/expected.hpp>
 
 #include <pcre2.h>
 
@@ -111,8 +112,10 @@ namespace pcre2cpp {
 		 * @param text text
 		 * @return view of the text or the error (error_codes::Utf8Err1 and similar)
 		 */
-		static expected<basic_utf_safe_string_view, basic_error<Utf>> try_create(const string_view_type text) {
-				if (const basic_error<Utf> error = _check(text); error.code != error_codes::None) { return unexpected(error); }
+		static mstd::expected<basic_utf_safe_string_view, basic_error<Utf>> try_create(const string_view_type text) {
+				if (const basic_error<Utf> error = _check(text); error.code != error_codes::None) {
+					return mstd::unexpected(error);
+				}
 			basic_utf_safe_string_view view;
 			view._text = text;
 			return view;

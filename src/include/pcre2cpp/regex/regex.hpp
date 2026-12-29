@@ -20,7 +20,6 @@
 
 #include <pcre2cpp/errors/error.hpp>
 #include <pcre2cpp/errors/error_codes.hpp>
-#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/match/callout.hpp>
 #include <pcre2cpp/match/dfa_match_result.hpp>
 #include <pcre2cpp/match/match_context.hpp>
@@ -43,6 +42,7 @@
 #include <pcre2cpp/utils/pcre2_data.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
 
+#include <mstd/expected.hpp>
 #include <mstd/hash.hpp>
 
 #include <pcre2.h>
@@ -96,7 +96,7 @@ namespace pcre2cpp {
 		/// @brief Error with its offset.
 		using error_type			 = basic_error<Utf>;
 		/// @brief Result of a substitution: the new text with the number of replacements or the error.
-		using substitute_result_type = expected<basic_substitute_result<Utf>, error_type>;
+		using substitute_result_type = mstd::expected<basic_substitute_result<Utf>, error_type>;
 		/// @brief Settings of matching.
 		using match_context_type	 = basic_match_context<Utf>;
 		/// @brief A callout of the pattern.
@@ -181,8 +181,9 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Returns the error of a function (its offset only for an error with a position).
-		[[nodiscard]] static unexpected<error_type> _error(const error_codes code, const size_t offset = error_type::bad_offset) {
-			return unexpected<error_type>(error_type { code, offset });
+		[[nodiscard]] static mstd::unexpected<error_type> _error(const error_codes code,
+		  const size_t offset = error_type::bad_offset) {
+			return mstd::unexpected<error_type>(error_type { code, offset });
 		}
 
 		/**
@@ -387,7 +388,7 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Serializes compiled codes.
-		static expected<std::vector<uint8_t>, error_type> _serialize(std::vector<const _code_type*>& codes,
+		static mstd::expected<std::vector<uint8_t>, error_type> _serialize(std::vector<const _code_type*>& codes,
 		  _general_type* const general) {
 				if (codes.empty()) { return {}; }
 			uint8_t* bytes = nullptr;
@@ -428,10 +429,10 @@ namespace pcre2cpp {
 		}
 
 		/// @brief Compiles a pattern with an optional compile context or returns the error.
-		static expected<basic_regex, error_type> _try_compile(const string_view_type pattern, const compile_options opts,
+		static mstd::expected<basic_regex, error_type> _try_compile(const string_view_type pattern, const compile_options opts,
 		  const compile_context* const context) {
 			auto compiled = std::make_shared<const _pattern_data_t>(pattern, opts.value(), context);
-				if (!compiled->is_valid()) { return unexpected(compiled->get_error()); }
+				if (!compiled->is_valid()) { return mstd::unexpected(compiled->get_error()); }
 			return basic_regex(std::move(compiled));
 		}
 
@@ -443,7 +444,7 @@ namespace pcre2cpp {
 		 * @param opts compile options
 		 * @return regex or the error with its offset in the pattern
 		 */
-		static expected<basic_regex, error_type> try_compile(const string_view_type pattern,
+		static mstd::expected<basic_regex, error_type> try_compile(const string_view_type pattern,
 		  const compile_options opts = compile_options_bits::None) {
 			return _try_compile(pattern, opts, nullptr);
 		}
@@ -456,7 +457,7 @@ namespace pcre2cpp {
 		 * @return regex or the error with its offset in the pattern
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
-		static expected<basic_regex, error_type> try_compile(const string_view_type pattern, const compile_options opts,
+		static mstd::expected<basic_regex, error_type> try_compile(const string_view_type pattern, const compile_options opts,
 		  const compile_context& context) {
 			return _try_compile(pattern, opts, &context);
 		}
@@ -1095,7 +1096,7 @@ namespace pcre2cpp {
 		 * endianness), JIT code is not serialized.
 		 * @return serialized pattern or the error (assert and error_codes::Null for an invalid regex)
 		 */
-		expected<std::vector<uint8_t>, error_type> serialize() const {
+		mstd::expected<std::vector<uint8_t>, error_type> serialize() const {
 			pcre2cpp_assert(is_valid(), "Cannot serialize an invalid regex");
 				if (!is_valid()) { return _error(error_codes::Null); }
 			std::vector<const _code_type*> codes { _pattern->get_code() };
@@ -1110,7 +1111,7 @@ namespace pcre2cpp {
 		 * @return serialized patterns (empty for an empty vector) or the error (assert and error_codes::Null when a regex is
 		 * invalid)
 		 */
-		static expected<std::vector<uint8_t>, error_type> serialize(const std::vector<basic_regex>& regexes,
+		static mstd::expected<std::vector<uint8_t>, error_type> serialize(const std::vector<basic_regex>& regexes,
 		  const general_context& context = general_context()) {
 			std::vector<const _code_type*> codes;
 			codes.reserve(regexes.size());
@@ -1127,7 +1128,7 @@ namespace pcre2cpp {
 		 * @param bytes serialized patterns
 		 * @return number of patterns or the error (error_codes::BadSerializedData, BadMagic, BadMode)
 		 */
-		static expected<size_t, error_type> get_serialized_patterns_count(const bytes_view_type& bytes) noexcept {
+		static mstd::expected<size_t, error_type> get_serialized_patterns_count(const bytes_view_type& bytes) noexcept {
 				if (bytes.size() < _serialized_header_size) { return _error(error_codes::BadSerializedData); }
 			const int32_t count = _pcre2_data_t::serialize_get_number_of_codes(bytes.data());
 				if (count <= 0) { return _error(count == 0 ? error_codes::BadSerializedData : static_cast<error_codes>(count)); }
@@ -1141,10 +1142,10 @@ namespace pcre2cpp {
 		 * @param context allocator of the patterns (and of the memory of the regexes)
 		 * @return regexes in the order of serialization or the error
 		 */
-		static expected<std::vector<basic_regex>, error_type> deserialize(const bytes_view_type& bytes,
+		static mstd::expected<std::vector<basic_regex>, error_type> deserialize(const bytes_view_type& bytes,
 		  const general_context& context = general_context()) {
 			const auto count = get_serialized_patterns_count(bytes);
-				if (!count) { return unexpected(count.error()); }
+				if (!count) { return mstd::unexpected(count.error()); }
 			std::vector<_code_type*> codes(*count, nullptr);
 			std::vector<_code_ptr> owned(*count);
 			const int32_t decoded = _pcre2_data_t::serialize_decode(codes.data(), static_cast<int32_t>(*count), bytes.data(),

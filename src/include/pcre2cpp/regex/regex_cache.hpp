@@ -19,7 +19,6 @@
 #include <pcre2cpp/config.hpp>
 
 #include <pcre2cpp/errors/error.hpp>
-#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/regex/compile_context.hpp>
 #include <pcre2cpp/regex/compile_options.hpp>
 #include <pcre2cpp/regex/jit_options.hpp>
@@ -27,6 +26,7 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
+#include <mstd/expected.hpp>
 #include <mstd/hash.hpp>
 
 #include <cstddef>
@@ -181,7 +181,7 @@ namespace pcre2cpp {
 		 * @return regex of the pattern or the error with its offset in the pattern
 		 * @throws any exception thrown by the recursion guard of the compile context
 		 */
-		expected<regex_type, basic_error<Utf>> try_get(const string_view_type pattern,
+		mstd::expected<regex_type, basic_error<Utf>> try_get(const string_view_type pattern,
 		  const compile_options opts = compile_options_bits::None) {
 			const _key key { pattern, opts };
 			{

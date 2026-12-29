@@ -20,13 +20,13 @@
 
 #include <pcre2cpp/errors/error.hpp>
 #include <pcre2cpp/errors/error_codes.hpp>
-#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/memory/general_context.hpp>
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
 
 #include <mstd/enums.hpp>
+#include <mstd/expected.hpp>
 #include <mstd/flags.hpp>
 
 #include <pcre2.h>
@@ -160,14 +160,14 @@ namespace pcre2cpp {
 	 * @return the PCRE2 pattern or the error (its offset is the offset in the converted pattern)
 	 */
 	template<utf_type Utf = default_utf_type>
-	expected<typename utils::pcre2_data<Utf>::string_type, basic_error<Utf>> convert_pattern(
+	mstd::expected<typename utils::pcre2_data<Utf>::string_type, basic_error<Utf>> convert_pattern(
 	  const typename utils::pcre2_data<Utf>::string_view_type pattern, const convert_options opts,
 	  const convert_context& context = convert_context()
 	) {
 		using pcre2_data_t = utils::pcre2_data<Utf>;
 		using char_type	   = typename pcre2_data_t::string_char_type;
 		const auto error   = [](const int code, const size_t offset = basic_error<Utf>::bad_offset) -> auto {
-			return unexpected(basic_error<Utf> { static_cast<error_codes>(code), offset });
+			return mstd::unexpected(basic_error<Utf> { static_cast<error_codes>(code), offset });
 		};
 
 		struct deleter {

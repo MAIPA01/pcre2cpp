@@ -29,7 +29,6 @@
 #include <pcre2cpp/convert/convert_pattern.hpp>
 #include <pcre2cpp/errors/error.hpp>
 #include <pcre2cpp/errors/error_codes.hpp>
-#include <pcre2cpp/errors/expected.hpp>
 #include <pcre2cpp/info/pcre2_config.hpp>
 #include <pcre2cpp/match/callout.hpp>
 #include <pcre2cpp/match/dfa_match_result.hpp>

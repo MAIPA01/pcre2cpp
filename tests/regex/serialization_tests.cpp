@@ -103,7 +103,7 @@ namespace pcre2cpp::test {
 		std::optional<typename TestFixture::regex_type> expression;
 		static_cast<void>(capture_stderr([&]() -> void { expression.emplace(TestFixture::make("(")); }));
 		ASSERT_TRUE(expression.has_value());
-		expected<std::vector<uint8_t>, basic_error<TestFixture::utf>> bytes;
+		mstd::expected<std::vector<uint8_t>, basic_error<TestFixture::utf>> bytes;
 		PCRE2CPP_EXPECT_MISUSE(bytes = expression->serialize(), "Cannot serialize an invalid regex");
 		EXPECT_EQ(bytes.error().code, error_codes::Null);
 		bytes = {};

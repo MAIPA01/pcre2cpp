@@ -12,7 +12,7 @@ major version was increased (the installed package is compatible only with the s
 - pcre2cpp has no exceptions of its own: the `PCRE2CPP_CHANGE_ASSERTS_TO_EXCEPTIONS` option and define, the component
   `exceptions`, `basic_pcre2cpp_exception`, `basic_regex_exception`, `basic_match_result_exception`, `throw_error()` and
   the header `<pcre2cpp/exceptions/exceptions.hpp>` were removed. A wrong use is an assert, a function whose data can be
-  wrong returns `expected` with the error (see Added). Exceptions of the C++ standard library (e.g. `std::bad_alloc`) and
+  wrong returns `mstd::expected` with the error (see Added). Exceptions of the C++ standard library (e.g. `std::bad_alloc`) and
   of functions of the user (callouts, recursion guards, allocators) still pass through.
 
   | Old                                                           | New                                                      |
@@ -38,7 +38,7 @@ major version was increased (the installed package is compatible only with the s
 - `general_context` is created from a `pcre2cpp::allocator` (raw functions with user data or a standard allocator), not
   from two `std::function`s.
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
-- mstd 3.1.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
+- mstd 3.2.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
   (`bool any = options;` needs `static_cast<bool>(options)`), a failed assert stops debug builds also with GCC and Clang.
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
   were removed. C++17 is still the minimum, older standards fail with `#error`.
@@ -70,11 +70,10 @@ major version was increased (the installed package is compatible only with the s
 
 ### Added
 
-- `expected<Value, Error>` (`<pcre2cpp/errors/expected.hpp>`): a value or an error with the names of `std::expected`
-  (`has_value()`, `value()`, `error()`, `value_or()`, `operator*`, `operator->`, `unexpected`), in every standard, and
-  `basic_error<Utf>` (`error`): the code (`error_codes`), the offset and `get_message()`. Returned by
-  `basic_regex::try_compile`, `serialize`, `deserialize`, `get_serialized_patterns_count` and `substitute`,
-  `regex_cache::try_get`, `utf_safe_string_view::try_create` and `convert_pattern`.
+- `basic_error<Utf>` (`error`): the code of an error (`error_codes`), its offset and `get_message()`. Returned in
+  `mstd::expected` (`std::expected` for every standard) by `basic_regex::try_compile`, `serialize`, `deserialize`,
+  `get_serialized_patterns_count` and `substitute`, `regex_cache::try_get`, `utf_safe_string_view::try_create` and
+  `convert_pattern`.
 - JIT: `basic_regex::jit_compile(jit_options)` (modes `Complete`, `PartialSoft`, `PartialHard`), `is_jit_compiled()`,
   `get_jit_options()`, `is_jit_available()` and `jit_free_unused_memory()`. The regex gets a new compiled pattern, so
   copies used by other threads are not affected. Matches use `pcre2_jit_match` (the JIT fast path) when every check of
