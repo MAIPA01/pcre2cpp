@@ -239,6 +239,23 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(expression.match(text));
 	}
 
+	TYPED_TEST(match_context_tests, exception_of_callout_ends_a_range) {
+		auto expression = TestFixture::make("a(?C1)");
+		size_t calls	= 0;
+		typename TestFixture::context_type context;
+		context.set_callout([&](const typename TestFixture::block_type&) -> int {
+			if (++calls % 2 == 0) { throw std::runtime_error("callout"); }
+		return 0;
+		});
+		expression.set_match_context(context);
+		const auto text = TestFixture::s("a,a,a");
+		auto matches	= expression.matches(text);
+		auto match		= matches.begin();
+		EXPECT_THROW(++match, std::runtime_error);
+		EXPECT_EQ(match, matches.end());
+		EXPECT_EQ(calls, 2u);
+	}
+
 	TYPED_TEST(match_context_tests, callouts_of_copies_and_dfa) {
 		size_t calls	= 0;
 		auto expression = TestFixture::make("a(?C1)");

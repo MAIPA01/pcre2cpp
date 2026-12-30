@@ -196,8 +196,11 @@ namespace pcre2cpp {
 				// another thread could compile the same pattern in the meantime
 				if (const regex_type* const cached = _touch(key)) { return *cached; }
 				if (_capacity == 0) { return expression; }
-			_entries.push_front(_entry { _string_type(pattern), key.options, *expression });
-			_index.emplace(_key { _entries.front().pattern, key.options }, _entries.begin());
+			// an exception of an allocation leaves the cache unchanged
+			_entries_type added;
+			added.push_front(_entry { _string_type(pattern), key.options, *expression });
+			_index.emplace(_key { added.front().pattern, key.options }, added.begin());
+			_entries.splice(_entries.begin(), added);
 			_trim();
 			return expression;
 		}

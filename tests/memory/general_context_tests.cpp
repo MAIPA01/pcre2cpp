@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <memory_resource>
@@ -16,6 +17,12 @@
 #include <vector>
 
 namespace pcre2cpp::test {
+	static_assert(utils::allocator_functions<std::allocator<char>>::blocks(0) == 1);
+	static_assert(utils::allocator_functions<std::allocator<char>>::blocks(sizeof(std::max_align_t) + 1) == 2);
+	static_assert(utils::allocator_functions<std::allocator<char>>::blocks(std::numeric_limits<size_t>::max()) ==
+					(std::numeric_limits<size_t>::max() / sizeof(std::max_align_t)) + 1,
+	  "no overflow");
+
 	/// @brief Allocator which counts its blocks (raw functions with user data).
 	struct counting_allocator {
 		/// @brief Live blocks with their sizes.
@@ -213,7 +220,9 @@ namespace pcre2cpp::test {
 			EXPECT_THROW(static_cast<void>(expression.match(subject)), std::bad_alloc);
 			EXPECT_THROW(expression.match(subject, result), std::bad_alloc);
 			EXPECT_THROW(expression.match_all(subject, all), std::bad_alloc);
-			EXPECT_THROW(static_cast<void>(expression.matches(subject).begin()), std::bad_alloc);
+			auto range = expression.matches(subject);
+			EXPECT_THROW(static_cast<void>(range.begin()), std::bad_alloc);
+			EXPECT_EQ(range.begin(), range.end()) << "an exception ends the range";
 			EXPECT_THROW(expression.dfa_match(subject, dfa), std::bad_alloc);
 			EXPECT_THROW(static_cast<void>(expression.substitute(subject, TestFixture::s("b"))), std::bad_alloc);
 			EXPECT_THROW(static_cast<void>(expression.jit_compile()), std::bad_alloc);

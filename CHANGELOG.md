@@ -38,7 +38,7 @@ major version was increased (the installed package is compatible only with the s
 - `general_context` is created from a `pcre2cpp::allocator` (raw functions with user data or a standard allocator), not
   from two `std::function`s.
 - PCRE2 10.50 instead of 10.47 (an installed PCRE2 has to be 10.47 or newer, `#error` for older versions).
-- mstd 3.3.0 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
+- mstd 3.3.1 instead of 1.5.6 (mstd detects the C++ standard itself). `flags::operator bool` is `explicit`
   (`bool any = options;` needs `static_cast<bool>(options)`), a failed assert stops debug builds also with GCC and Clang.
 - The C++ standard is detected automatically: the `PCRE2CPP_ENABLE_CXX20` option, define and the `CXX20` component
   were removed. C++17 is still the minimum, older standards fail with `#error`.

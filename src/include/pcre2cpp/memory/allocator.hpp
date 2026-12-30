@@ -79,7 +79,7 @@ namespace pcre2cpp {
 
 			/// @brief Returns the number of blocks of size bytes.
 			[[nodiscard]] static constexpr size_t blocks(const size_t size) noexcept {
-				return std::max<size_t>(1, (size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
+				return std::max<size_t>(1, (size / sizeof(std::max_align_t)) + (size % sizeof(std::max_align_t) != 0 ? 1 : 0));
 			}
 
 			/// @brief Allocates size bytes.

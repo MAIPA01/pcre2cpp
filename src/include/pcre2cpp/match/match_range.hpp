@@ -193,6 +193,8 @@ namespace pcre2cpp {
 		/// @brief Searches the next match.
 		void _advance() {
 				if (_done) { return; }
+			// an exception (of an allocation or a callout) ends the range
+			_done				 = true;
 			_offsets_type* block = _current._offsets.get();
 				if (_started) {
 						if (!regex_type::_next(block->ovector, block->match_data.get(), _offset, _next_options)) {
@@ -225,6 +227,7 @@ namespace pcre2cpp {
 				// \K in a lookahead can set the start after the end: such a match has no value
 				else if (block->ovector[1] < block->ovector[0]) { _finish(error_codes::BadSubsPattern); }
 			_regex->_rethrow_exception();
+			_done = _error != error_codes::None || match_code < 0;
 		}
 
 	public:
