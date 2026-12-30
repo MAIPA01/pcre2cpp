@@ -16,6 +16,14 @@
 
 module;
 
+#include <mstd/assert_base.hpp>
+// GCC 15 cannot link std::source_location::current() of an inline function of a module (undefined .Lsrc_loc), so its
+// asserts have no source location
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ < 16
+#undef _MSTD_GET_CURRENT_SOURCE_LOCATION
+#define _MSTD_GET_CURRENT_SOURCE_LOCATION ::std::source_location()
+#endif
+
 #include <pcre2cpp/pcre2cpp.hpp>
 
 export module pcre2cpp;

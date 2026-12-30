@@ -177,7 +177,8 @@ Macros (`pcre2cpp_assert`, `PCRE2CPP_VERSION`, ...) cannot be exported by module
 (`import mstd;` or `<mstd/flags.hpp>`). The module file is generated from the headers by
 `tools/modules/generate_module.py`. Build modules with GCC with optimizations (e.g. `Release`): without them {fmt}
 (used by mstd) uses `#pragma GCC optimize`, which GCC cannot write to a module
-([GCC bug 108080](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=108080)).
+([GCC bug 108080](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=108080)). Asserts of a module built with GCC 15 are written
+without the source location (a bug of GCC 15).
 
 ## Features
 

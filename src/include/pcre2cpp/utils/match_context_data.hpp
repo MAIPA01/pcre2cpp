@@ -24,6 +24,7 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/callbacks.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/thread_object.hpp>
 
 #include <pcre2.h>
 
@@ -106,10 +107,7 @@ namespace pcre2cpp::utils {
 		};
 
 		/// @brief Returns the JIT stacks of this thread.
-		[[nodiscard]] static _thread_jit_stacks& _thread_stacks() noexcept {
-			thread_local _thread_jit_stacks thread_stacks;
-			return thread_stacks;
-		}
+		[[nodiscard]] static _thread_jit_stacks& _thread_stacks() noexcept { return thread_object<_thread_jit_stacks>(); }
 
 		/// @brief Returns the JIT stack of the current call in this thread (pcre2_jit_stack_assign), nullptr: the stack of
 		/// PCRE2 (32 KiB on the machine stack) when it cannot be allocated.

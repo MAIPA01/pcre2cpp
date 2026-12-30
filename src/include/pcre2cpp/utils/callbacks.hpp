@@ -18,6 +18,8 @@
 
 #include <pcre2cpp/config.hpp>
 
+#include <pcre2cpp/utils/thread_object.hpp>
+
 #include <exception>
 #include <utility>
 
@@ -31,14 +33,8 @@ namespace pcre2cpp::utils {
 	/**
 	 * @brief Exception of a function called by PCRE2 in this thread: a callout, a recursion guard or an allocator (an
 	 * exception cannot pass through the C code of PCRE2).
-	 * @details A template only for the modules of MSVC 14.52: a thread_local object of an inline function which is not a
-	 * template breaks linking of a program which imports the module (LNK2019 __tlregdtor).
 	 */
-	template<class = void>
-	[[nodiscard]] std::exception_ptr& pending_exception() noexcept {
-		thread_local std::exception_ptr exception;
-		return exception;
-	}
+	[[nodiscard]] inline std::exception_ptr& pending_exception() noexcept { return thread_object<std::exception_ptr>(); }
 
 	/**
 	 * @brief Runs a function called by PCRE2, an exception is kept for rethrow_pending_exception().

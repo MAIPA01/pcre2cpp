@@ -21,6 +21,7 @@
 #include <pcre2cpp/types.hpp>
 #include <pcre2cpp/utils/pattern_data.hpp>
 #include <pcre2cpp/utils/pcre2_data.hpp>
+#include <pcre2cpp/utils/thread_object.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -82,10 +83,7 @@ namespace pcre2cpp::utils {
 		};
 
 		/// @brief Returns the match data of this thread.
-		[[nodiscard]] static _slot& _thread_slot() noexcept {
-			thread_local _slot thread_slot;
-			return thread_slot;
-		}
+		[[nodiscard]] static _slot& _thread_slot() noexcept { return thread_object<_slot>(); }
 
 		/// @brief Own match data (a custom allocator or a nested call).
 		match_data_ptr<Utf> _own;

@@ -39,6 +39,14 @@ if(_PCRE2CPP_DOWNLOAD_MSTD OR _PCRE2CPP_DOWNLOAD_PCRE2 OR _PCRE2CPP_DOWNLOAD_GTE
 	include(${CMAKE_CURRENT_LIST_DIR}/get_cpm.cmake)
 endif()
 
+# region DLL_DIRECTORY
+# Windows looks for the DLLs of a program next to it: with shared libraries every program and DLL is in one directory
+# (the same as the one of GoogleTest)
+if(PROJECT_IS_TOP_LEVEL AND WIN32 AND BUILD_SHARED_LIBS AND NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+endif()
+# endregion
+
 # region MSTD
 # mstd::flags (compile and match options), mstd assert macros; mstd adds fmt itself. Downloaded mstd and fmt are installed
 # together with pcre2cpp, an external mstd is not.

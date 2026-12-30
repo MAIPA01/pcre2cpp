@@ -55,5 +55,6 @@
 #include <pcre2cpp/utils/pcre2_data.hpp>
 #include <pcre2cpp/utils/ranges.hpp>
 #include <pcre2cpp/utils/string_utils.hpp>
+#include <pcre2cpp/utils/thread_object.hpp>
 
 #endif // _PCRE2CPP_PCRE2CPP_HPP_

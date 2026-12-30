@@ -177,12 +177,13 @@ namespace pcre2cpp::test {
 			return block.get_substitution_number() == 2 ? 1 : block.get_substitution_number() == 3 ? -1 : 0;
 		});
 		expression.set_match_context(context);
-		const auto result = expression.substitute(TestFixture::s("a1b2c3d4"), TestFixture::s(std::string(40, '#')), 0,
-		  substitute_options_bits::Global);
+		const std::string replacement(40, '#');
+		const auto result =
+		  expression.substitute(TestFixture::s("a1b2c3d4"), TestFixture::s(replacement), 0, substitute_options_bits::Global);
 		ASSERT_TRUE(result.has_value());
 		const std::vector<uint32_t> expected_numbers { 1, 2, 3 };
 		EXPECT_EQ(numbers, expected_numbers) << "every callout is called once";
-		EXPECT_EQ(result->value, TestFixture::s("a" + std::string(40, '#') + "b2c3d4"));
+		EXPECT_EQ(result->value, TestFixture::s("a1b2c3d4").replace(1, 1, TestFixture::s(replacement)));
 		EXPECT_EQ(result->substitutions_count, 3u);
 	}
 
