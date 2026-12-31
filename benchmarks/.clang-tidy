@@ -1,0 +1,10 @@
+---
+# BM_<what>_<variant> is the naming convention of Google Benchmark (also the loop variable _), the same seed gives the
+# same data in every run
+InheritParentConfig: true
+Checks: >-
+  -bugprone-random-generator-seed,
+  -clang-analyzer-deadcode.DeadStores
+
+CheckOptions:
+  readability-identifier-naming.FunctionIgnoredRegexp: '^BM_[a-z0-9_]+$'

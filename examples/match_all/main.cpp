@@ -1,21 +1,20 @@
+// Finds every match in a text (like the /g modifier of Perl).
+// Output:
+// 23 at: 7
+// 3 at: 17
 #include <pcre2cpp/pcre2cpp.hpp>
-#include <iostream>
 
-using namespace std;
-using namespace pcre2cpp;
+#include <iostream>
+#include <vector>
 
 int main() {
-	regex expression("\\d+");
+	const pcre2cpp::regex expression("\\d+");
 
-	std::vector<match_result> results;
-	if (expression.match_all("Ala ma 23 lata i 3 koty", results)) { // is true
-		cout << "Match 0 result: " << results[0].get_result_value()
-		<< " at: " << results[0].get_result_global_offset()
-		<< ", Match 1 result: " << results[1].get_result_value()
-		<< " at: " << results[1].get_result_global_offset() << endl;
-
-		// Should print: "Match 0 result: 23 at: 7, Match 1 result: 3 at: 17"
-	}
-
+	std::vector<pcre2cpp::match_result> results;
+		if (expression.match_all("Ala ma 23 lata i 3 koty", results)) {
+				for (const auto& result : results) {
+					std::cout << result.get_result_value() << " at: " << result.get_result_global_offset() << '\n';
+				}
+		}
 	return 0;
 }
