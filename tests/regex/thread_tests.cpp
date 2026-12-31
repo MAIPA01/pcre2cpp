@@ -49,6 +49,19 @@ namespace pcre2cpp::test {
 		EXPECT_EQ(failures.load(), 0u);
 	}
 
+	TEST(thread_object, is_destroyed_with_the_thread) {
+		static std::atomic<size_t> destroyed { 0 };
+
+		struct object {
+			bool used = false;
+
+			~object() { ++destroyed; }
+		};
+
+		std::thread([]() -> void { utils::thread_object<object>().used = true; }).join();
+		EXPECT_EQ(destroyed.load(), 1u);
+	}
+
 	TYPED_TEST(thread_tests, exceptions_of_callouts_stay_in_their_threads) {
 		// the callout throws for odd digits: every thread gets only the exceptions of its own searches
 		typename TestFixture::regex_type expression(TestFixture::s("(\\d)(?C1)"));

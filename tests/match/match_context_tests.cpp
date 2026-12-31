@@ -196,12 +196,14 @@ namespace pcre2cpp::test {
 		// no match
 		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_NOMATCH).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), error_codes::NoMatch);
+#ifdef PCRE2_ERROR_CALLOUT_MAX // PCRE2 10.50 or newer, older versions return every negative value unchanged
 		// application error codes
 		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", PCRE2_ERROR_CALLOUT_MAX - 5).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(static_cast<int>(result.get_error_code()), PCRE2_ERROR_CALLOUT_MAX - 5);
 		// other negative values
 		EXPECT_FALSE(TestFixture::with_callout("(?C1)a", -5).match(text<TestFixture::utf>("a"), result));
 		EXPECT_EQ(result.get_error_code(), error_codes::Callout);
+#endif
 	}
 
 	TYPED_TEST(match_context_tests, auto_callouts) {

@@ -72,6 +72,8 @@ jobs:
           - { name: msvc-2022, std: 20, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
           - { name: msvc-2022, std: 23, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
           - { name: msvc-2022, std: 26, os: windows-2022, cc: cl, cxx: cl, shared: "OFF" }
+          # the oldest supported PCRE2 (PCRE2CPP_PCRE2_MIN_VERSION)
+          - { name: gcc pcre2-10.47, std: 20, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14, shared: "OFF", pcre2: "-DPCRE2CPP_PCRE2_VERSION=10.47" }
           # shared PCRE2 (DLLs next to the tests on Windows)
           - { name: gcc,  os: ubuntu-24.04,   cc: gcc-14, cxx: g++-14, std: 20, shared: "ON" }
           - { name: msvc, os: windows-latest, cc: cl,     cxx: cl,     std: 20, shared: "ON" }
@@ -96,12 +98,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: third_party
-          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/third_party.cmake', 'cmake/get_cpm.cmake') }}
+          key: cpm-${{ runner.os }}${{ matrix.pcre2 }}-${{ hashFiles('cmake/third_party.cmake', 'cmake/get_cpm.cmake') }}
       - name: Configure
         run: >
           cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER=${{ matrix.cc }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cxx == 'cl' && matrix.std == 26 && env.MSVC_CXX26 || format('-DCMAKE_CXX_STANDARD={0}', matrix.std) }}
-          -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_SHARED_LIBS=${{ matrix.shared }}
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_SHARED_LIBS=${{ matrix.shared }} ${{ matrix.pcre2 }}
       # -k 0: the log has the errors of every file, not only of the first one
       - run: cmake --build build --config Debug -- -k 0
       - run: ctest --test-dir build -C Debug --output-on-failure

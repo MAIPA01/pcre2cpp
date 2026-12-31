@@ -73,7 +73,7 @@ namespace pcre2cpp::test {
 		EXPECT_TRUE(escaped.match(TestFixture::s("a*")));
 		EXPECT_FALSE(escaped.match(TestFixture::s("ab")));
 
-		context.set_glob_escape('!');
+		context.set_glob_escape('x');
 		const auto result = convert_pattern<TestFixture::utf>(TestFixture::s("a"), convert_options_bits::Glob, context);
 		ASSERT_FALSE(result.has_value());
 		EXPECT_EQ(result.error().code, error_codes::BadData);

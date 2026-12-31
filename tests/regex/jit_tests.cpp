@@ -198,10 +198,10 @@ namespace pcre2cpp::test {
 		ASSERT_TRUE(limited.jit_compile());
 		limited.set_match_context(context);
 		EXPECT_TRUE(limited.match(subject));
+#ifdef PCRE2_ERROR_BADOFFSETLIMITVALUE // older versions of PCRE2 accept a limit after the end of the text
 		context.set_offset_limit(10);
 		limited.set_match_context(context);
 		EXPECT_FALSE(limited.match(subject, result));
-#ifdef PCRE2_ERROR_BADOFFSETLIMITVALUE
 		EXPECT_EQ(result.get_error_code(), error_codes::BadOffsetLimitValue);
 #endif
 	}

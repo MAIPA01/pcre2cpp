@@ -27,15 +27,19 @@
 namespace pcre2cpp::utils {
 #ifndef _WIN32
 	/// @cond
+	// a member of a class: GCC does not call the destructor of a thread_local variable template
 	template<class T>
-	inline thread_local T thread_object_storage {};
+	struct thread_object_storage {
+		static inline thread_local T value {};
+	};
+
 	/// @endcond
 #endif
 
 	/**
 	 * @brief Returns the object of type T of this thread, it is destroyed at the end of the thread.
 	 * @details GCC cannot import a module with a thread_local object of a function when the program includes <cxxabi.h>
-	 * (conflicting noexcept of __cxa_thread_atexit), so it is an object of the namespace. On Windows it is an object of
+	 * (conflicting noexcept of __cxa_thread_atexit), so it is a static member of a class. On Windows it is an object of
 	 * the function: MinGW cannot link the other one and MSVC creates it in every thread of the program.
 	 * @tparam T type of the object (one object of a type in a thread)
 	 */
@@ -45,7 +49,7 @@ namespace pcre2cpp::utils {
 		thread_local T object {};
 		return object;
 #else
-		return thread_object_storage<T>;
+		return thread_object_storage<T>::value;
 #endif
 	}
 } // namespace pcre2cpp::utils

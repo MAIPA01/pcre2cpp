@@ -86,8 +86,8 @@ namespace pcre2cpp::test {
 	TEST(enums, every_error_code_of_pcre2_has_a_name) {
 			// a new version of PCRE2 with a new error code fails here: the code has to be added to error_codes
 			for (int code = -200; code != 400; ++code) {
-				// PCRE2 has a message for 0 (no error) and for 100 (the start of the compile errors)
-				const bool known = !generate_error_message<default_utf_type>(code).empty() && code != 100;
+				// 0 (no error) has a message only in new versions of PCRE2, 100 is the start of the compile errors
+				const bool known = code == 0 || (!generate_error_message<default_utf_type>(code).empty() && code != 100);
 				EXPECT_EQ(has_name<error_codes>(code), known) << code;
 			}
 	}

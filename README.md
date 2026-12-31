@@ -104,8 +104,8 @@ If you want to use installed libraries instead of the ones downloaded with CPM
 | `PCRE2CPP_PCRE2_JIT`      | Build the downloaded PCRE2 with JIT support where the CPU supports it        |   ON    |
 | `PCRE2CPP_MSTD_EXTERNAL`  | Use an installed mstd (find_package, tested and compatible version: 3.3.1)   |   OFF   |
 
-The downloaded PCRE2 is the newest release tested by CI (10.50). `-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another
-release.
+The downloaded PCRE2 is the newest release (10.50), CI also tests the oldest supported one (10.47).
+`-DPCRE2CPP_PCRE2_VERSION=x.y` downloads another release.
 
 ### Project developing options
 
